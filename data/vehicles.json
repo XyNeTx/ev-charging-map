@@ -1,0 +1,14 @@
+[
+  {
+    "id": "deepal-s07-gen1",
+    "name": "Deepal S07 รุ่นแรก",
+    "dcConnector": "CCS2",
+    "acConnector": "Type2",
+    "batteryKwh": 66.8,
+    "maxDcKw": null,
+    "maxAcKw": null,
+    "kmPerPercent": 4,
+    "climbPercentPer100m": 1,
+    "descentPercentPer100m": 0.6
+  }
+]

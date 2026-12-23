@@ -10,8 +10,9 @@
     "dev": "next dev",
     "build": "next build",
     "check:quick": "next typegen && tsc --noEmit && oxlint --type-aware --deny-warnings --report-unused-disable-directives",
+    "validate": "node scripts/validate.ts",
     "test": "vitest run",
-    "check": "npm run check:quick && npm test && npm run build"
+    "check": "npm run check:quick && npm run validate && npm test && npm run build"
   },
   "dependencies": {
     "@turf/length": "^7.5.1",
