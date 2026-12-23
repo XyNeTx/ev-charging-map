@@ -84,6 +84,7 @@
     order: -1;
     flex: none;
     height: max(150px, 33dvh);
+    isolation: isolate;
     background: var(--color-lavender);
   }
   .shell-panel {
@@ -97,12 +98,6 @@
   .shell-panel:has(+ .shell-map) {
     margin-top: -24px;
     border-radius: var(--radius-panel) var(--radius-panel) 0 0;
-  }
-  .shell-map .maplibregl-ctrl-bottom-left {
-    bottom: 24px;
-  }
-  .shell-map .maplibregl-ctrl-attrib {
-    font: 400 0.6875rem / 1.4 var(--font-sans);
   }
   .pin {
     animation: pin-in 180ms var(--ease-main);
@@ -118,6 +113,20 @@
   }
   .sheet::backdrop {
     background: rgb(44 36 64 / 0.4);
+  }
+}
+
+/* อยู่นอก layer เพราะต้องชนะ CSS ของ MapLibre */
+.shell-map .maplibregl-map {
+  font: inherit;
+}
+.shell-map .maplibregl-ctrl-attrib {
+  font-size: 0.6875rem;
+  line-height: 1.4;
+}
+@media (max-width: 1023px) {
+  .shell-map .maplibregl-ctrl-bottom-left {
+    bottom: 24px;
   }
 }
 
@@ -139,9 +148,6 @@
   .shell-panel:has(+ .shell-map) {
     margin-top: 0;
     border-radius: 0;
-  }
-  .shell-map .maplibregl-ctrl-bottom-left {
-    bottom: 0;
   }
 }
 

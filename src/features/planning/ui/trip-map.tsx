@@ -12,6 +12,8 @@ const THAILAND: Bounds = [97.3, 5.6, 105.7, 20.5]
 /** MapLibre ใช้ CSS variable ไม่ได้ จึงอ่านค่า token ตอนเปิดแผนที่ */
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(`--color-${name}`).trim()
 const readColors = () => ({ ground: token('ground'), lavender: token('lavender'), surface: token('surface'), plum: token('plum'), route: token('route'), lowRoute: token('low-route'), control: token('control') })
+/** ตัว build ย้ายไฟล์ของไลบรารี ค่าเริ่มต้นจึงหา worker ไม่เจอ */
+const WORKER_URL = new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).href
 const DRAW_MS = 800
 const DRIVE_MS = 1500
 const ZOOM_MS = 400
@@ -41,14 +43,16 @@ const lines = (parts: LngLat[][]) => ({ type: 'Feature' as const, properties: {}
 
 export function TripMap({ styleUrl, ends, track, parts, open, pins, dots, planning, routeKey, picking, onPick, onOpenStop, onFail }: TripMapProps) {
   const map = useRef<MapRef>(null)
+  /** style พร้อม เริ่มซูมและวาดเส้นได้ ไม่ต้องรอภาพแผนที่ครบ */
   const [ready, setReady] = useState(false)
+  const [loaded, setLoaded] = useState(false)
   const [color] = useState(readColors)
   const reduced = useReducedMotion()
   const progress = useProgress(`${ready} ${planning} ${routeKey}`, planning ? DRIVE_MS : DRAW_MS)
   const shownKm = (track?.totalKm ?? 0) * (ready ? progress : 1)
 
   const drawn = useMemo(() => {
-    const cut = (kinds: readonly RoutePart['kind'][], uptoKm: number) => (track ? lines(parts.filter((p) => kinds.includes(p.kind) && p.fromKm < uptoKm).flatMap((p) => sliceTrack(track, p.fromKm, Math.min(p.toKm, uptoKm)))) : null)
+    const cut = (kinds: readonly RoutePart['kind'][], uptoKm: number) => lines(track ? parts.filter((p) => kinds.includes(p.kind) && p.fromKm < uptoKm).flatMap((p) => sliceTrack(track, p.fromKm, Math.min(p.toKm, uptoKm))) : [])
     return { casing: cut(['route', 'low'], shownKm), route: cut(['route'], shownKm), low: cut(['low'], shownKm), after: cut(['after'], shownKm) }
   }, [track, parts, shownKm])
   const opened = useMemo(() => (track && open ? sliceTrack(track, open.fromKm, open.toKm) : []), [track, open])
@@ -74,46 +78,42 @@ export function TripMap({ styleUrl, ends, track, parts, open, pins, dots, planni
     <MapView
       ref={map}
       mapStyle={styleUrl}
+      workerUrl={WORKER_URL}
       initialViewState={{ bounds: THAILAND, fitBoundsOptions: { padding: 12 } }}
       attributionControl={false}
       dragRotate={false}
       touchPitch={false}
       cursor={picking ? 'crosshair' : 'grab'}
-      onLoad={({ target }) => {
+      onStyleData={({ target }) => {
+        if (ready) return
         target.touchZoomRotate.disableRotation()
         if (target.getLayer('background')) target.setPaintProperty('background', 'background-color', color.ground)
         if (target.getLayer('water')) target.setPaintProperty('water', 'fill-color', color.lavender)
         setReady(true)
       }}
-      // หลังโหลดแล้ว error มักเป็นแผ่นภาพบางส่วน แผนที่ยังใช้ได้
-      onError={() => {
-        if (!ready) onFail()
+      onLoad={() => setLoaded(true)}
+      // ภาพบางแผ่นหรือ error หลังโหลดแล้ว แผนที่ยังใช้ได้
+      onError={(e) => {
+        if (!loaded && !('sourceId' in e)) onFail()
       }}
       onClick={(e) => {
         if (picking) onPick([e.lngLat.lng, e.lngLat.lat])
       }}
     >
       <AttributionControl compact={false} position="bottom-left" />
-      {drawn.after && (
-        <Source id="after" type="geojson" data={drawn.after}>
-          <Layer id="after" type="line" paint={{ 'line-color': color.control, 'line-width': 4, 'line-dasharray': [1.5, 1.5] }} />
-        </Source>
-      )}
-      {drawn.casing && (
-        <Source id="casing" type="geojson" data={drawn.casing}>
-          <Layer id="casing" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': color.surface, 'line-width': 9 }} />
-        </Source>
-      )}
-      {drawn.route && (
-        <Source id="route" type="geojson" data={drawn.route}>
-          <Layer id="route" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': color.route, 'line-width': 4 }} />
-        </Source>
-      )}
-      {drawn.low && (
-        <Source id="low" type="geojson" data={drawn.low}>
-          <Layer id="low" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': color.lowRoute, 'line-width': 5 }} />
-        </Source>
-      )}
+      {/* ทุกชั้นต้องสร้างพร้อมกันแม้ยังว่าง เพราะชั้นที่สร้างทีหลังจะทับชั้นก่อน */}
+      <Source id="after" type="geojson" data={drawn.after}>
+        <Layer id="after" type="line" paint={{ 'line-color': color.control, 'line-width': 4, 'line-dasharray': [1.5, 1.5] }} />
+      </Source>
+      <Source id="casing" type="geojson" data={drawn.casing}>
+        <Layer id="casing" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': color.surface, 'line-width': 9 }} />
+      </Source>
+      <Source id="route" type="geojson" data={drawn.route}>
+        <Layer id="route" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': color.route, 'line-width': 4 }} />
+      </Source>
+      <Source id="low" type="geojson" data={drawn.low}>
+        <Layer id="low" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': color.lowRoute, 'line-width': 5 }} />
+      </Source>
       <Source id="open" type="geojson" data={lines(opened)}>
         <Layer id="open" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': color.plum, 'line-width': 6 }} />
       </Source>

@@ -8,7 +8,7 @@ import { shownPercent } from '../domain/battery.ts'
 import type { Evaluation, Trip } from '../domain/trip.ts'
 import { leftText, pointWarnings } from './point-text.ts'
 import { RoadCar } from './road-car.tsx'
-import { RoadGauge } from './road-gauge.tsx'
+import { Road, RoadGauge } from './road-gauge.tsx'
 import { Credits, type AnswerText } from './trip-answer.tsx'
 
 const SPEAK_AFTER_MS = 500
@@ -99,6 +99,7 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
           </div>
         </Row>
         <li role="presentation">
+          <Road />
           <RoadCar parkedAt={parkedAt} />
         </li>
       </ol>

@@ -23,7 +23,7 @@ export function RoadCar({ parkedAt }: { parkedAt: number | null }) {
     return () => watcher.disconnect()
   }, [parkedAt])
   return (
-    <div ref={car} aria-hidden className="pointer-events-none absolute left-[15px] z-1 transition-[translate] duration-800 ease-main" style={{ top: FROM_TOP, translate: `0 ${top}px`, height: CAR_HEIGHT }}>
+    <div ref={car} aria-hidden className="pointer-events-none absolute left-[15px] z-2 transition-[translate] duration-800 ease-main" style={{ top: FROM_TOP, translate: `0 ${top}px`, height: CAR_HEIGHT }}>
       <svg width="18" height={CAR_HEIGHT} viewBox="0 0 18 30">
         <rect x="1" y="1" width="16" height="28" rx="6" className="fill-ink" />
         <rect x="3.5" y="7" width="11" height="5" rx="2" className="fill-lavender" />
