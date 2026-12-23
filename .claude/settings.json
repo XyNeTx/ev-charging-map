@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "deny": ["Edit(/tests/expected-battery.json)"]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node .claude/check-on-stop.mjs", "timeout": 120 }
+        ]
+      }
+    ]
+  }
+}

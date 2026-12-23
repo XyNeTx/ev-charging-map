@@ -1,0 +1,22 @@
+{
+  "settings": { "kmPerPercent": 4, "reservePercent": 15, "climbPercentPer100m": 1.0, "descentPercentPer100m": 0.6 },
+  "flat": [
+    { "name": "กรุงเทพ → ลพบุรี", "start": 100, "km": 210, "detourStraightKm": 0, "arrive": 47.5, "status": "ok" },
+    { "name": "ลพบุรี → เพชรบูรณ์", "start": 85, "km": 235, "detourStraightKm": 0, "arrive": 26.25, "status": "ok" },
+    { "name": "จุดห่างเส้นทาง 2 กม.", "start": 100, "km": 100, "detourStraightKm": 2, "arrive": 74.35, "status": "ok" },
+    { "name": "จุดห่างเส้นทาง 10 กม.", "start": 100, "km": 100, "detourStraightKm": 10, "arrive": 71.75, "status": "ok" },
+    { "name": "ออกจากจุดที่ห่าง 2 กม. หลังชาร์จ", "start": 80, "startDetourStraightKm": 2, "km": 100, "detourStraightKm": 0, "arrive": 54.35, "status": "ok" },
+    { "name": "เท่ากับแบตสำรองพอดี", "start": 25, "km": 40, "detourStraightKm": 0, "arrive": 15, "status": "ok" },
+    { "name": "ต่ำกว่าแบตสำรอง", "start": 20, "km": 40, "detourStraightKm": 0, "arrive": 10, "status": "low" },
+    { "name": "หมดพอดี", "start": 10, "km": 40, "detourStraightKm": 0, "arrive": 0, "status": "unreachable" },
+    { "name": "ติดลบ เก็บค่าจริงไว้", "start": 10, "km": 80, "detourStraightKm": 0, "arrive": -10, "status": "unreachable" }
+  ],
+  "elevation": [
+    { "name": "ขึ้นเขา 1,000 ม.", "start": 100, "segments": [{ "km": 45, "climbM": 1000, "descentM": 0 }], "arrive": 78.75 },
+    { "name": "ลงเขา 1,000 ม.", "start": 80, "segments": [{ "km": 45, "climbM": 0, "descentM": 1000 }], "arrive": 74.75 },
+    { "name": "แบตเต็มแล้วลงเขา", "start": 100, "segments": [{ "km": 4, "climbM": 0, "descentM": 1000 }], "arrive": 100 },
+    { "name": "ลงก่อนขึ้น แบตเกือบเต็ม", "start": 98, "segments": [{ "km": 4, "climbM": 0, "descentM": 1000 }, { "km": 4, "climbM": 1000, "descentM": 0 }], "arrive": 89 },
+    { "name": "ขึ้นก่อนลง", "start": 98, "segments": [{ "km": 4, "climbM": 1000, "descentM": 0 }, { "km": 4, "climbM": 0, "descentM": 1000 }], "arrive": 92 },
+    { "name": "ขึ้นลงสลับกัน", "start": 100, "segments": [{ "km": 8, "climbM": 500, "descentM": 0 }, { "km": 8, "climbM": 0, "descentM": 500 }, { "km": 8, "climbM": 500, "descentM": 0 }, { "km": 8, "climbM": 0, "descentM": 500 }], "arrive": 88 }
+  ]
+}
