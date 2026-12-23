@@ -1,24 +1,5 @@
 [
-  {
-    "id": "altervim-lotus-bueng-sam-phan",
-    "osmId": null,
-    "name": "Lotus's บึงสามพัน",
-    "operator": "Altervim",
-    "lat": 15.7934054,
-    "lng": 101.0047464,
-    "reason": "ยังไม่พบแหล่งของผู้ให้บริการที่ยืนยันสาขานี้ Saifah ระบุ DC 150 kW 2 หัว และ AC 11 kW 1 หัว แต่ไม่บอกชนิดหัว พิกัดเป็นตำแหน่งห้างจาก OpenStreetMap",
-    "sources": [
-      {
-        "url": "https://www.openstreetmap.org/way/1147863818",
-        "publisher": "OpenStreetMap contributors",
-        "license": "ODbL 1.0",
-        "supports": [
-          "coordinates"
-        ],
-        "checkedAt": "2026-12-23T14:14:52.031Z"
-      }
-    ],
-    "foundAt": "2026-12-23T14:14:52.031Z",
-    "status": "pending"
-  }
+{"id":"altervim-lotus-bueng-sam-phan","osmId":null,"name":"Lotus's บึงสามพัน","operator":"Altervim","lat":15.7934054,"lng":101.0047464,"reason":"ยังไม่พบแหล่งของผู้ให้บริการที่ยืนยันสาขานี้ Saifah ระบุ DC 150 kW 2 หัว และ AC 11 kW 1 หัว แต่ไม่บอกชนิดหัว พิกัดเป็นตำแหน่งห้างจาก OpenStreetMap","sources":[{"url":"https://www.openstreetmap.org/way/1147863818","publisher":"OpenStreetMap contributors","license":"ODbL 1.0","supports":["coordinates"],"checkedAt":"2026-12-23T14:14:52.031Z"}],"foundAt":"2026-12-23T14:14:52.031Z","status":"pending"},
+{"id":"pea-volta-no-263","osmId":null,"name":"PEA VOLTA รัตภูมิ","operator":"PEA VOLTA","lat":7.1249958,"lng":99.6454156,"reason":"พิกัดในไฟล์ PEA ห่างจากอำเภอรัตภูมิ จังหวัดสงขลา ราว 70 กม. ต้องหาพิกัดที่ถูก","sources":[{"url":"https://www.pea.co.th/sites/default/files/images/volta/PEA_VOLTA_May_2024.xlsx","publisher":"การไฟฟ้าส่วนภูมิภาค (PEA)","license":"© PEA ไม่พบเงื่อนไขการนำไปใช้ซ้ำ","supports":["name","operator","placeName"],"checkedAt":"2024-05-31T00:00:00+07:00"}],"foundAt":"2026-12-23T15:14:39.262Z","status":"pending"},
+{"id":"pea-volta-no-264","osmId":null,"name":"PEA VOLTA บันนังสตา","operator":"PEA VOLTA","lat":6.571186,"lng":100.643794,"reason":"พิกัดในไฟล์ PEA ห่างจากอำเภอบันนังสตา จังหวัดยะลา ราว 70 กม. ต้องหาพิกัดที่ถูก","sources":[{"url":"https://www.pea.co.th/sites/default/files/images/volta/PEA_VOLTA_May_2024.xlsx","publisher":"การไฟฟ้าส่วนภูมิภาค (PEA)","license":"© PEA ไม่พบเงื่อนไขการนำไปใช้ซ้ำ","supports":["name","operator","placeName"],"checkedAt":"2024-05-31T00:00:00+07:00"}],"foundAt":"2026-12-23T15:14:39.262Z","status":"pending"}
 ]
