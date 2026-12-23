@@ -74,6 +74,9 @@
   .sheet {
     animation: sheet-in 200ms var(--ease-main);
   }
+  .toast {
+    animation: sheet-in 180ms var(--ease-main);
+  }
   .sheet::backdrop {
     background: rgb(44 36 64 / 0.4);
   }

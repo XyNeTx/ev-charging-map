@@ -1,7 +1,8 @@
 import type { FetchFailure } from '../../../shared/http/fetch-json.ts'
 import type { RouteOption } from '../../routing/domain/route.ts'
-import type { TripPlan } from '../application/plan-trip.ts'
+import type { Answer } from '../application/plan-view.ts'
 import { shownPercent } from '../domain/battery.ts'
+import type { Stop } from '../domain/trip.ts'
 
 const FAR_FROM_ROAD_KM = 1
 
@@ -43,34 +44,29 @@ export function RouteNotices({ routes, offRoad }: NoticesProps) {
   )
 }
 
-function answer({ plan, evaluation, trip }: TripPlan): { title: string; note: string; low: boolean } {
-  if (!plan.complete) return { title: `วางแผนได้ถึง กม. ${plan.reachKm.toFixed(0)}`, note: 'หลังจากนี้ไม่พบจุดในข้อมูลของเรา อาจมีจุดที่เรายังไม่รู้', low: true }
-  const left = `เหลือ ${shownPercent(evaluation.end.arrive ?? 0)}%`
-  if (plan.stops.length === 0) return { title: 'ถึงได้โดยไม่ต้องชาร์จ', note: left, low: false }
-  return { title: `ต้องแวะชาร์จ ${plan.stops.length} ครั้ง`, note: `ถ้าชาร์จตามแผน ถึงแล้ว${left} ไม่ต่ำกว่าแบตสำรอง ${trip.reservePercent}%`, low: false }
+export type AnswerText = { title: string; note: string; tone: '' | 'text-low' | 'text-danger' }
+
+export function answerText(answer: Answer, end: string, reserve: number): AnswerText {
+  if (answer.kind === 'ok') return { title: answer.stops === 0 ? 'ไม่ต้องแวะชาร์จ' : `แวะชาร์จ ${answer.stops} ครั้ง`, note: `ถึง${end}แล้วเหลือ ${shownPercent(answer.arrive)}%`, tone: '' }
+  if (answer.kind === 'stuck') return { title: `วางแผนได้ถึง กม. ${answer.km.toFixed(0)}`, note: 'หลังจากนี้ไม่พบจุดในข้อมูลของเรา อาจมีจุดที่เรายังไม่รู้', tone: 'text-low' }
+  if (answer.kind === 'empty') return { title: 'แบตไม่พอ', note: `จะหมดราว กม. ${answer.km.toFixed(0)}`, tone: 'text-danger' }
+  return { title: 'แบตไม่พอ', note: `จะต่ำกว่าแบตสำรอง ${reserve}%`, tone: 'text-low' }
 }
 
-export function TripAnswer({ km, tripPlan }: { km: number; tripPlan: TripPlan | null }) {
-  const result = tripPlan && answer(tripPlan)
-  const unverified = tripPlan?.plan.stops.filter((s) => !s.point.station.verified).length ?? 0
+/** จุดที่ผู้ใช้ต้องไปเช็กเองก่อนออก */
+export function UnverifiedNotice({ stops }: { stops: readonly Stop[] }) {
+  const count = stops.filter((s) => !s.point.station.verified).length
+  if (count === 0) return null
+  return <p className="rounded-control bg-low-tint p-4 text-low">{`มี ${count} จุดที่ยังไม่ได้ตรวจ เช็กในแอปผู้ให้บริการก่อนออก`}</p>
+}
+
+export function Credits({ battery }: { battery: boolean }) {
   return (
-    <div className="grid gap-3">
-      <output className="block">
-        <span className="block text-muted">{km.toFixed(0)} กม.</span>
-        {result && (
-          <>
-            <span className={`block text-title font-light ${result.low ? 'text-low' : ''}`}>{result.title}</span>
-            <span className="block">{result.note}</span>
-          </>
-        )}
-      </output>
-      {unverified > 0 && <p className="rounded-control bg-low-tint p-4 text-low">{`มี ${unverified} จุดที่ยังไม่ได้ตรวจ เช็กในแอปผู้ให้บริการก่อนออก`}</p>}
-      <p className="text-note text-muted">
-        {tripPlan && 'แบตเป็นค่าประมาณแบบทางราบ '}เส้นทางและจุดชาร์จบางส่วน{' '}
-        <a href="https://www.openstreetmap.org/copyright" className="underline">
-          © OpenStreetMap contributors
-        </a>
-      </p>
-    </div>
+    <p className="text-note text-muted">
+      {battery && 'แบตเป็นค่าประมาณแบบทางราบ '}เส้นทางและจุดชาร์จบางส่วน{' '}
+      <a href="https://www.openstreetmap.org/copyright" className="underline">
+        © OpenStreetMap contributors
+      </a>
+    </p>
   )
 }

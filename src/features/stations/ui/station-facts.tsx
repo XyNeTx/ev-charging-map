@@ -1,0 +1,56 @@
+import type { ReactNode } from 'react'
+import type { MapStation } from '../domain/merge.ts'
+import type { Connector } from '../domain/schema.ts'
+import { matchingChargers } from '../domain/usable.ts'
+import { dataDate, describeChargers } from './labels.ts'
+
+const ACCESS = { public: 'เปิดให้คนทั่วไป', customer: 'เฉพาะลูกค้าของสถานที่', restricted: 'ไม่เปิดให้คนทั่วไป' }
+const UNKNOWN = 'ไม่ทราบ'
+
+type Props = { station: MapStation; connector: Connector | null; maxDcKw: number | null; road: string }
+
+function chargingPower(station: MapStation, connector: Connector | null, maxDcKw: number | null): string {
+  const known = matchingChargers(station, connector).flatMap((c) => (c.kw === null ? [] : [c.kw]))
+  if (known.length === 0) return UNKNOWN
+  const best = Math.max(...known)
+  return `${Math.min(best, maxDcKw ?? best)} kW ต่อหัว เป็นค่าสูงสุด ไม่ใช่ความเร็วจริง`
+}
+
+export function StationFacts({ station: s, connector, maxDcKw, road }: Props) {
+  const own = s.verified ? s.station : null
+  return (
+    <dl className="divide-y divide-line">
+      <Fact name="ที่ตั้ง">{own?.placeName ?? UNKNOWN}</Fact>
+      <Fact name="จากเส้นทาง">{road}</Fact>
+      <Fact name="หัวชาร์จ">{describeChargers(s.chargers)}</Fact>
+      <Fact name="กำลังที่รถใช้ได้">{chargingPower(s, connector, maxDcKw)}</Fact>
+      <Fact name="การเข้าใช้">{s.access === null ? UNKNOWN : ACCESS[s.access]}</Fact>
+      <Fact name="เวลาเปิด">{s.openHours ?? UNKNOWN}</Fact>
+      <Fact name="ที่มา">
+        {dataDate(s)}
+        {own ? (
+          own.sources.map((source) => (
+            <a key={source.url} href={source.url} target="_blank" rel="noreferrer" className="block underline">
+              {source.publisher}
+            </a>
+          ))
+        ) : (
+          <a href={`https://www.openstreetmap.org/${s.key}`} target="_blank" rel="noreferrer" className="block underline">
+            ดูใน OpenStreetMap
+          </a>
+        )}
+      </Fact>
+      {own?.parkingNote && <Fact name="ที่จอด">{own.parkingNote}</Fact>}
+      {own?.note && <Fact name="หมายเหตุ">{own.note}</Fact>}
+    </dl>
+  )
+}
+
+function Fact({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[7rem_1fr] gap-3 py-3">
+      <dt className="text-muted">{name}</dt>
+      <dd>{children}</dd>
+    </div>
+  )
+}

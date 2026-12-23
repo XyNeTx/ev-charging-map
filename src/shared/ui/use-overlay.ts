@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 
 /**
- * แผ่นที่เปิดซ้อนหน้า ปุ่ม back ของเครื่องปิดแผ่นบนสุด โดยไม่เปลี่ยน URL
- * ปิดทุกทางผ่าน history เพื่อให้จำนวนครั้งที่กด back ตรงกับจำนวนแผ่น
+ * หน้าหรือแผ่นที่เปิดซ้อนกัน ปุ่ม back ของเครื่องปิดอันบนสุด โดยไม่เปลี่ยน URL
+ * ปิดทุกทางผ่าน history เพื่อให้จำนวนครั้งที่กด back ตรงกับจำนวนที่ซ้อนอยู่
  */
 export function useOverlay<T>() {
   const [stack, setStack] = useState<readonly T[]>([])
@@ -16,5 +16,5 @@ export function useOverlay<T>() {
     setStack((s) => [...s, overlay])
   }, [])
   const close = useCallback(() => window.history.back(), [])
-  return { top: stack.at(-1) ?? null, open, close }
+  return { stack, open, close }
 }
