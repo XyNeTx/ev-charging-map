@@ -47,6 +47,8 @@ export function segmentsOf(trip: Trip, stops: readonly Stop[]): Segment[] {
     const toKm = to?.km ?? trip.totalKm
     const at = (km: number, offKm: number) => (reached ? arrive(trip, from, { km, offKm }) : null)
     const inside = (km: number) => km >= from.km && km < toKm
+    // ดูจากขา ไม่ใช่ กม. เพราะจุดใกล้ปลายทางมี กม. เท่ากับจุดกลับรถพอดีได้
+    const turnsHere = (stops[i - 1]?.point.leg ?? 0) === 0 && (to?.leg ?? 1) === 1
     const stopKeys = [stops[i - 1], stops[i]].map((s) => s?.point)
     return {
       driveKm: detourKm(from.offKm) + drivenKm(from.km, toKm, trip.ferries) + detourKm(to?.offKm ?? 0),
@@ -54,7 +56,7 @@ export function segmentsOf(trip: Trip, stops: readonly Stop[]): Segment[] {
       arrive: (to ? arrivals[i] : end)?.arrive ?? null,
       points: trip.points.filter((p) => inside(p.km) && !stopKeys.includes(p)).map((point) => ({ point, arrive: at(point.km, point.offKm) })),
       gaps: gaps.filter((g) => inside(g.fromKm)),
-      turn: trip.turnKm !== null && inside(trip.turnKm) ? { arrive: at(trip.turnKm, 0) } : undefined,
+      turn: trip.turnKm !== null && turnsHere ? { arrive: at(trip.turnKm, 0) } : undefined,
     }
   })
 }

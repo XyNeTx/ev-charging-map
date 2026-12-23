@@ -93,6 +93,9 @@ describe('ช่วงระหว่างจุดแวะ', () => {
     const t = tripOf(400, [at(150)], {}, [go, reversed(go)])
     const segments = segmentsOf(t, [{ point: pointAt(t, 150, 1), chargeTo: 80 }])
     expect(segments.map((s) => s.turn?.arrive)).toEqual([50, undefined])
+    const end = tripOf(400, [station({ id: 'k201', ...beside(201) })], {}, [go, reversed(go)])
+    const turns = (leg: number) => segmentsOf(end, [{ point: pointAt(end, 201, leg), chargeTo: 80 }]).map((s) => s.turn !== undefined)
+    expect([turns(0), turns(1)]).toEqual([[false, true], [true, false]])
   })
 })
 
