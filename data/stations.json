@@ -178,5 +178,69 @@
       }
     ],
     "ownerVerifiedAt": null
+  },
+  {
+    "id": "elex-phetchabun-rajabhat-university",
+    "osmId": null,
+    "name": "EleX by EGAT มหาวิทยาลัยราชภัฏเพชรบูรณ์",
+    "operator": "EleX by EGAT",
+    "placeName": "มหาวิทยาลัยราชภัฏเพชรบูรณ์",
+    "placeType": "other",
+    "lat": 16.4546038,
+    "lng": 101.1459187,
+    "coordPrecision": "venue",
+    "access": "public",
+    "chargers": [
+      {
+        "type": "DC",
+        "connector": "CCS2",
+        "kw": null,
+        "count": 3
+      },
+      {
+        "type": "DC",
+        "connector": "CHAdeMO",
+        "kw": null,
+        "count": 1
+      }
+    ],
+    "openHours": null,
+    "parkingNote": "ตู้ DC อยู่ข้างอาคารสิรินธร พิกัดเป็นจุดกลางมหาวิทยาลัย",
+    "note": "ตู้ 100 kW 2 เครื่อง รวม 4 หัว ไม่ทราบกำลังสูงสุดต่อหัว ประกาศของมหาวิทยาลัยไม่ระบุวันที่ เช็กสถานะในแอป EleXA ก่อนไป",
+    "status": "active",
+    "sources": [
+      {
+        "url": "https://ev.pcru.ac.th/news/%E0%B9%80%E0%B8%9B%E0%B8%B4%E0%B8%94%E0%B9%83%E0%B8%AB%E0%B9%89%E0%B8%9A%E0%B8%A3%E0%B8%B4%E0%B8%81%E0%B8%B2%E0%B8%A3%E0%B9%81%E0%B8%A5%E0%B9%89%E0%B8%A7%E0%B8%A7%E0%B8%B1%E0%B8%99%E0%B8%99%E0%B8%B5/294/",
+        "publisher": "มหาวิทยาลัยราชภัฏเพชรบูรณ์",
+        "license": "ไม่พบเงื่อนไขการนำไปใช้ซ้ำ",
+        "supports": [
+          "placeName",
+          "access",
+          "chargers",
+          "status"
+        ],
+        "checkedAt": "2026-12-23T14:14:52.031Z"
+      },
+      {
+        "url": "https://egatev.egat.co.th/our-services/elex-by-egat/",
+        "publisher": "การไฟฟ้าฝ่ายผลิตแห่งประเทศไทย (EGAT)",
+        "license": "ไม่พบเงื่อนไขการนำไปใช้ซ้ำ",
+        "supports": [
+          "name",
+          "operator"
+        ],
+        "checkedAt": "2026-12-23T14:14:52.031Z"
+      },
+      {
+        "url": "https://www.openstreetmap.org/way/1464335062",
+        "publisher": "OpenStreetMap contributors",
+        "license": "ODbL 1.0",
+        "supports": [
+          "coordinates"
+        ],
+        "checkedAt": "2026-12-23T14:14:52.031Z"
+      }
+    ],
+    "ownerVerifiedAt": null
   }
 ]
