@@ -1,0 +1,130 @@
+import { describe, expect, test } from 'vitest'
+import { fromRefs, placeStop, recordEdit, removeStop, replanRest, setChargeTo, stopRefsSchema, toRefs, undoEdit, type PlanEdit } from '../src/features/planning/application/plan-edit.ts'
+import { answerOf, changeOptions, NO_FILTER, passes, segmentsOf } from '../src/features/planning/application/plan-view.ts'
+import { autoPlan } from '../src/features/planning/domain/auto-plan.ts'
+import { shownPercent } from '../src/features/planning/domain/battery.ts'
+import { createTrip, type Stop, type Trip } from '../src/features/planning/domain/trip.ts'
+import { gaugeShapes } from '../src/features/planning/ui/gauge.ts'
+import type { RouteOption } from '../src/features/routing/domain/route.ts'
+import { mergeStations } from '../src/features/stations/domain/merge.ts'
+import type { Station } from '../src/features/stations/domain/schema.ts'
+import { beside, northRoute, osmStation, reversed, station } from './builders.ts'
+
+const NOW = new Date('2026-12-23T12:00:00+07:00')
+const at = (km: number, over: Partial<Station> = {}) => station({ id: `k${km}`, ...beside(km), ...over })
+const tripOf = (km: number, stations: Station[], over: Partial<Pick<Trip, 'startPercent' | 'reservePercent'>> = {}, legs: RouteOption[] = [northRoute(km)]) =>
+  createTrip(legs, mergeStations(stations, [], new Set()), { startPercent: 100, reservePercent: 15, kmPerPercent: 4, dcConnector: 'CCS2', now: NOW, ...over })
+const pointAt = (t: Trip, km: number, leg = 0) => {
+  const point = t.points.find((p) => p.station.key === `k${km}` && p.leg === leg)
+  if (!point) throw new Error(String(km))
+  return point
+}
+const stop = (t: Trip, km: number, chargeTo = 80): Stop => ({ point: pointAt(t, km), chargeTo })
+const kms = (stops: readonly Stop[]) => stops.map((s) => Math.round(s.point.km))
+
+const long = tripOf(1000, [200, 330, 450, 580, 700, 820].map((km) => at(km)))
+const auto = autoPlan(long).stops
+
+describe('กฎของหน้าจอ (design-handoff หัวข้อ 5)', () => {
+  test('1. ปัด % ลงเสมอ', () => {
+    expect(shownPercent(14.7)).toBe(14)
+  })
+  test('2. ไปไม่ถึงจุดแวะ: ช่วงหลังจากนั้นไม่มี % และคำตอบบอก กม. ที่หมด', () => {
+    const low = { ...long, startPercent: 40 }
+    const stops = [stop(low, 330), stop(low, 580)]
+    const [first, second, last] = segmentsOf(low, stops)
+    expect(first?.leave).toBe(40)
+    expect(second).toMatchObject({ leave: null, arrive: null })
+    expect(second?.points.every((p) => p.arrive === null)).toBe(true)
+    expect(last).toMatchObject({ leave: null, arrive: null })
+    expect(answerOf(low, stops)).toEqual({ kind: 'stuck', km: 100 })
+  })
+  test('3. จุดแวะที่เก็บไว้ใช้ได้เฉพาะเมื่อยังอยู่บนเส้นทาง', () => {
+    expect(fromRefs(long, toRefs(auto))).toEqual(auto)
+    expect(fromRefs(tripOf(1000, [at(330)]), toRefs(auto))).toBeNull()
+    expect(stopRefsSchema.safeParse([{ key: 'a', leg: 3, chargeTo: 80 }]).success).toBe(false)
+  })
+  test('4. เปลี่ยนหรือเพิ่มจุด จุดก่อนหน้าไม่เปลี่ยน จุดหลังจัดใหม่', () => {
+    expect(kms(auto)).toEqual([330, 580, 820])
+    expect(kms(placeStop(long, auto, 1, pointAt(long, 450)))).toEqual([330, 450, 700, 820])
+    expect(kms(placeStop(long, auto, null, pointAt(long, 200)))).toEqual([200, 450, 700, 820])
+    expect(kms(placeStop(long, auto, null, pointAt(long, 700)))).toEqual([330, 580, 700, 820])
+  })
+  test('5. เอาจุดออกหรือปรับ "ชาร์จถึง" ไม่จัดใหม่เอง แต่บอกว่าจัดที่เหลือได้', () => {
+    const removed = removeStop(auto, 1)
+    expect(kms(removed)).toEqual([330, 820])
+    expect(answerOf(long, removed)).toMatchObject({ kind: 'empty' })
+    expect(kms(replanRest(long, removed).stops)).toEqual([330, 580, 820])
+    const less = setChargeTo(auto, 0, 70)
+    expect(kms(less)).toEqual([330, 580, 820])
+    expect(answerOf(long, less)).toEqual({ kind: 'low' })
+  })
+  test('6. หน้าเปลี่ยนจุดแสดงเฉพาะจุดที่ไปถึงได้ จุดต่ำกว่าสำรองอยู่ท้าย', () => {
+    const t = tripOf(1000, [200, 300, 360, 390, 450].map((km) => at(km)))
+    expect(changeOptions(t, [stop(t, 300)], 0).map((o) => [Math.round(o.point.km), o.low])).toEqual([[300, false], [200, false], [390, true], [360, true]])
+  })
+})
+
+describe('คำตอบบนสุดของแผน', () => {
+  test('แบตพอ', () => {
+    expect(answerOf(long, auto)).toMatchObject({ kind: 'ok', stops: 3 })
+    expect(answerOf(tripOf(100, []), [])).toMatchObject({ kind: 'ok', stops: 0 })
+  })
+  test('ไม่พบจุดที่ไปต่อได้', () => {
+    const t = tripOf(700, [at(300)])
+    const answer = answerOf(t, autoPlan(t).stops)
+    expect(answer.kind === 'stuck' && Math.round(answer.km)).toBe(560)
+  })
+})
+
+describe('ช่วงระหว่างจุดแวะ', () => {
+  test('ระยะ จุดระหว่างทาง และช่วงที่ไม่พบจุด', () => {
+    const t = tripOf(400, [at(100), at(300), at(350)])
+    const [first, last] = segmentsOf(t, [stop(t, 300)])
+    expect(first?.driveKm).toBeCloseTo(300, 0)
+    expect(first?.points.map((p) => Math.round(p.point.km))).toEqual([100])
+    expect(first?.gaps.map((g) => Math.round(g.driveKm))).toEqual([100, 200])
+    expect(first?.points[0]?.arrive).toBeCloseTo(75, 0)
+    expect(last?.points.map((p) => Math.round(p.point.km))).toEqual([350])
+    expect(last?.gaps).toEqual([])
+  })
+  test('ไป-กลับ บอกแบตตอนถึงปลายทางในช่วงที่กลับรถ', () => {
+    const go = northRoute(200)
+    const t = tripOf(400, [at(150)], {}, [go, reversed(go)])
+    const segments = segmentsOf(t, [{ point: pointAt(t, 150, 1), chargeTo: 80 }])
+    expect(segments.map((s) => s.turn?.arrive)).toEqual([50, undefined])
+    const end = tripOf(400, [station({ id: 'k201', ...beside(201) })], {}, [go, reversed(go)])
+    const turns = (leg: number) => segmentsOf(end, [{ point: pointAt(end, 201, leg), chargeTo: 80 }]).map((s) => s.turn !== undefined)
+    expect([turns(0), turns(1)]).toEqual([[false, true], [true, false]])
+  })
+})
+
+test('เลิกทำ: กลับไปก่อนเปลี่ยน และลาก slider ต่อเนื่องนับครั้งเดียว', () => {
+  const start: PlanEdit = { stops: toRefs(auto), undo: null }
+  const a = recordEdit(start, setChargeTo(auto, 0, 85), 'x', 'charge-0')
+  const b = recordEdit(a, setChargeTo(auto, 0, 90), 'x', 'charge-0')
+  expect(b.stops[0]?.chargeTo).toBe(90)
+  expect(undoEdit(b)).toEqual(start)
+  const c = recordEdit(b, removeStop(auto, 1), 'y', 'remove')
+  expect(undoEdit(c)).toEqual({ stops: b.stops, undo: null })
+})
+
+const dc = (kw: number | null, count: number | null) => [{ type: 'DC' as const, connector: 'CCS2' as const, kw, count }]
+const verified = (chargers: Station['chargers']) => mergeStations([station({ chargers })], [], new Set())[0]!
+
+describe('filter ในหน้าเปลี่ยนจุด', () => {
+  const osm = mergeStations([], [osmStation({ operator: 'EA' })], new Set())[0]!
+  test('4 หัว, 150 kW, ตรวจแล้ว และผู้ให้บริการ ค่าที่ไม่รู้ไม่ผ่าน', () => {
+    expect([dc(50, 4), dc(50, 3), dc(50, null)].map((c) => passes(verified(c), 'CCS2', { ...NO_FILTER, hub: true }))).toEqual([true, false, false])
+    expect([dc(150, 1), dc(120, 1), dc(null, 1)].map((c) => passes(verified(c), 'CCS2', { ...NO_FILTER, fast: true }))).toEqual([true, false, false])
+    expect([verified(dc(50, 1)), osm].map((s) => passes(s, 'CCS2', { ...NO_FILTER, verified: true }))).toEqual([true, false])
+    expect([verified(dc(50, 1)), osm].map((s) => passes(s, 'CCS2', { ...NO_FILTER, operator: 'EA' }))).toEqual([false, true])
+  })
+})
+
+test('แถบแบต: แยกส่วนต่ำกว่าสำรอง และ 0% ไม่มีความกว้าง', () => {
+  expect(gaugeShapes(80, 20, 15).map((s) => s.low)).toEqual([false])
+  expect(gaugeShapes(35, -5, 15).map((s) => s.low)).toEqual([false, true])
+  expect(gaugeShapes(10, 80, 15).map((s) => s.low)).toEqual([true, false])
+  expect(gaugeShapes(100, 0, 15)[1]?.points).toBe('21.75,85.00 26.25,85.00 24.00,100.00 24.00,100.00')
+})

@@ -9,3 +9,19 @@ export const services = {
   /** null = ซ่อนปุ่มแจ้งข้อมูลผิด */
   reportUrl: null,
 } as const
+
+/** หน้าแอปทางการของผู้ให้บริการ operators เทียบกับชื่อในข้อมูลแบบตัวพิมพ์เล็ก ไม่มีในนี้ = ซ่อนปุ่ม */
+export const operatorApps = [
+  {
+    name: 'PEA VOLTA',
+    operators: ['pea volta', 'pea', 'provincial electricity authority'],
+    appStore: 'https://apps.apple.com/th/app/pea-volta/id1503297093',
+    googlePlay: 'https://play.google.com/store/apps/details?id=com.pea.peavolta',
+  },
+  {
+    name: 'EleXA',
+    operators: ['elex by egat', 'elexa', 'elex', 'egat'],
+    appStore: 'https://apps.apple.com/th/app/elexa/id1557651291',
+    googlePlay: 'https://play.google.com/store/apps/details?id=egat.smd.ev',
+  },
+]

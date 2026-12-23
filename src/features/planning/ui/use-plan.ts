@@ -1,0 +1,47 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { z } from 'zod'
+import { readStored, writeStored } from '../../../shared/browser/storage.ts'
+import { fromRefs, recordEdit, stopRefsSchema, toRefs, undoEdit, type PlanEdit } from '../application/plan-edit.ts'
+import { autoPlan } from '../domain/auto-plan.ts'
+import type { Stop, Trip } from '../domain/trip.ts'
+
+const PLAN_KEY = 'plan'
+const session = () => window.sessionStorage
+const savedSchema = z.strictObject({ signature: z.string(), stops: stopRefsSchema })
+
+type Saved = { signature: string; edit: PlanEdit }
+
+function readSaved(): Saved | null {
+  const saved = readStored(session, PLAN_KEY, savedSchema)
+  return saved && { signature: saved.signature, edit: { stops: saved.stops, undo: null } }
+}
+
+/** จุดแวะที่ผู้ใช้แก้ไว้ ใช้ได้เฉพาะกับ signature เดิม (สถานที่ เส้นทาง แบต และรถ) เปลี่ยนแล้วจัดใหม่ให้เอง */
+export function usePlan(trip: Trip | null, signature: string) {
+  const [saved, setSaved] = useState<Saved | null>(readSaved)
+  const current = useMemo(() => {
+    if (!trip) return null
+    const mine = saved?.signature === signature ? saved.edit : null
+    const stops = mine && fromRefs(trip, mine.stops)
+    if (mine && stops) return { edit: mine, stops }
+    const auto = autoPlan(trip).stops
+    return { edit: { stops: toRefs(auto), undo: null }, stops: auto }
+  }, [trip, signature, saved])
+
+  useEffect(() => {
+    if (saved) writeStored(session, PLAN_KEY, { signature: saved.signature, stops: saved.edit.stops })
+  }, [saved])
+
+  const edit = current?.edit
+  const apply = useCallback(
+    (stops: readonly Stop[], message: string, tag: string) => {
+      if (edit) setSaved({ signature, edit: recordEdit(edit, stops, message, tag) })
+    },
+    [edit, signature],
+  )
+  const undo = useCallback(() => {
+    if (edit) setSaved({ signature, edit: undoEdit(edit) })
+  }, [edit, signature])
+  const forgetUndo = useCallback(() => setSaved((s) => s && { ...s, edit: { ...s.edit, undo: null } }), [])
+  return { stops: current?.stops ?? null, undoable: edit?.undo ?? null, apply, undo, forgetUndo }
+}

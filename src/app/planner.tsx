@@ -12,7 +12,7 @@ import { TripScreen, type Places } from '../features/planning/ui/trip-screen.tsx
 import { createRouteFinder } from '../features/routing/infrastructure/osrm.ts'
 import { mergeStations, rejectedOsmIds } from '../features/stations/domain/merge.ts'
 import { candidateSchema, osmFileSchema, stationSchema } from '../features/stations/domain/schema.ts'
-import { services } from '../shared/config.ts'
+import { operatorApps, services } from '../shared/config.ts'
 
 const stations = mergeStations(z.array(stationSchema).parse(stationsJson), osmFileSchema.parse(osmJson).stations, rejectedOsmIds(z.array(candidateSchema).parse(candidatesJson)))
 const vehicles = z.array(vehicleSchema).parse(vehiclesJson)
@@ -39,5 +39,5 @@ async function loadPlaces(): Promise<Places> {
 }
 
 export default function Planner() {
-  return <TripScreen findRoutes={find} searchElsewhere={searchElsewhere} loadPlaces={loadPlaces} stations={stations} vehicles={vehicles} />
+  return <TripScreen findRoutes={find} searchElsewhere={searchElsewhere} loadPlaces={loadPlaces} stations={stations} vehicles={vehicles} operatorApps={operatorApps} />
 }
