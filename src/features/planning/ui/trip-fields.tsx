@@ -1,56 +1,83 @@
+import { ArrowUp, Car, Circle, Undo2 } from 'lucide-react'
 import { useId } from 'react'
 import type { Place } from '../../places/domain/schema.ts'
 import { MIN_START_PERCENT } from '../application/trip-form.ts'
+import { CarTop } from './car-top.tsx'
 
 export function PlaceField({ end, place, onOpen }: { end: 'from' | 'to'; place: Place | null; onOpen: () => void }) {
-  const label = end === 'from' ? 'จาก' : 'ไป'
+  const Icon = end === 'from' ? Circle : ArrowUp
   return (
-    <button type="button" onClick={onOpen} className="button-soft flex min-h-15 w-full items-center gap-4 rounded-control bg-ground! py-2 pr-16 pl-4 text-left text-ink!">
-      <span aria-hidden className={`size-3.5 shrink-0 rounded-full border-[3px] ${end === 'from' ? 'border-ink' : 'border-plum bg-plum'}`} />
+    <button type="button" onClick={onOpen} className="flex min-h-16 w-full items-center gap-3 py-2 pr-16 pl-3 text-left -outline-offset-4">
+      <Icon aria-hidden size={32} strokeWidth={end === 'from' ? 5 : 3.5} className={`shrink-0 ${end === 'from' ? 'p-1' : ''}`} />
       <span className="min-w-0">
-        <span className="block text-note text-muted">{label}</span>
-        <span className={`block text-name ${place ? '' : 'text-muted-strong'}`}>{place?.name ?? (end === 'from' ? 'เลือกต้นทาง' : 'เลือกปลายทาง')}</span>
-        {place && place.detail !== '' && <span className="block text-note text-muted">{place.detail}</span>}
+        <span className="block text-note">{end === 'from' ? 'ออกจาก' : 'ไปที่'}</span>
+        <span className="block text-city font-semibold">{place?.name ?? 'แตะเพื่อเลือก'}</span>
+        {place && place.detail !== '' && <span className="block text-note">{place.detail}</span>}
       </span>
     </button>
   )
 }
 
-export function StartPercentSlider({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+/** ตำแหน่งกลางรถบนเลนที่ % นั้น */
+const onLane = (percent: number) => `calc(${(percent - MIN_START_PERCENT) / (100 - MIN_START_PERCENT)} * (100% - var(--car)) + var(--car) / 2)`
+
+type SliderProps = { value: number; reserve: number; onChange: (value: number) => void }
+
+export function StartPercentSlider({ value, reserve, onChange }: SliderProps) {
   const id = useId()
   return (
     <div>
-      <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={id}>แบตตอนออก</label>
-        <span className="text-big font-light">{value}%</span>
+      <div className="flex flex-wrap items-end justify-between gap-x-3">
+        <div>
+          <label htmlFor={id} className="text-lead font-semibold">
+            ตอนนี้แบตเหลือเท่าไร
+          </label>
+          <p className="text-muted">ลากรถไปทางซ้ายหรือขวา</p>
+        </div>
+        <span className="text-[2.75rem] leading-none font-bold">
+          {value}
+          <span className="text-title">%</span>
+        </span>
       </div>
-      <input
-        id={id}
-        type="range"
-        min={MIN_START_PERCENT}
-        max={100}
-        value={value}
-        aria-valuetext={`ออกด้วยแบต ${value} เปอร์เซ็นต์`}
-        onChange={(e) => onChange(e.target.valueAsNumber)}
-        className="mt-1 h-11 w-full cursor-pointer accent-plum"
-      />
+      <div className="lane mt-2">
+        <span aria-hidden className="hazard absolute inset-y-[7px] left-0 opacity-75" style={{ width: onLane(reserve) }} />
+        <span aria-hidden className="absolute top-2 w-(--car) -translate-x-1/2" style={{ left: onLane(value) }}>
+          <CarTop className="block w-full" />
+        </span>
+        <input id={id} type="range" min={MIN_START_PERCENT} max={100} value={value} aria-valuetext={`แบตเหลือ ${value} เปอร์เซ็นต์`} onChange={(e) => onChange(e.target.valueAsNumber)} />
+      </div>
     </div>
   )
 }
 
+const TILE = 'flex min-h-17 items-center gap-3 rounded-[0.875rem] border-3 px-3 py-2 text-left leading-tight'
+
 export function RoundTripSwitch({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
   return (
-    <label className="flex min-h-13 cursor-pointer items-center justify-between gap-3">
-      <span>ไป-กลับ</span>
-      <input
-        type="checkbox"
-        role="switch"
-        checked={checked}
-        aria-checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="relative h-7 w-12 shrink-0 cursor-pointer appearance-none rounded-full bg-control transition-colors duration-120 before:absolute before:top-1 before:left-1 before:size-5 before:rounded-full before:bg-surface before:transition-transform before:duration-120 checked:bg-plum checked:before:translate-x-5"
-      />
+    <label className={`${TILE} cursor-pointer has-focus-visible:outline-4 has-focus-visible:outline-offset-3 ${checked ? 'border-info bg-info/10' : 'border-ink'}`}>
+      <input type="checkbox" role="switch" checked={checked} aria-checked={checked} onChange={(e) => onChange(e.target.checked)} className="sr-only" />
+      <span aria-hidden className={`grid size-11 shrink-0 place-items-center rounded-full border-3 border-surface text-surface outline-2 ${checked ? 'bg-info outline-info' : 'bg-control outline-control'}`}>
+        <Undo2 size={22} strokeWidth={3} className="-rotate-90" />
+      </span>
+      <span>
+        <span className="block font-semibold">ไป-กลับ</span>
+        <span aria-hidden className="text-note text-muted">
+          {checked ? 'เปิดอยู่' : 'ปิดอยู่'}
+        </span>
+      </span>
     </label>
+  )
+}
+
+export function CarButton({ name, onOpen }: { name: string | null; onOpen: () => void }) {
+  return (
+    <button type="button" onClick={onOpen} className={`${TILE} border-ink`}>
+      <Car aria-hidden size={32} className="shrink-0" />
+      <span className="min-w-0">
+        <span className="block text-note text-muted">รถของคุณ</span>
+        <span className="block font-semibold">{name ?? 'เลือกรถ'}</span>
+      </span>
+    </button>
   )
 }
 
@@ -59,13 +86,13 @@ type RouteChoiceProps = { options: readonly { label: string; km: number }[]; sel
 export function RouteChoice({ options, selected, onSelect }: RouteChoiceProps) {
   return (
     <fieldset>
-      <legend className="mb-2 text-muted">เลือกเส้นทาง</legend>
-      <div className="grid grid-cols-2 gap-2">
+      <legend className="mb-2 text-lead font-semibold">ไปทางไหน</legend>
+      <div className="grid grid-cols-2 gap-2.5">
         {options.map(({ label, km }, i) => (
-          <label key={label} className="flex min-h-13 cursor-pointer flex-col justify-center rounded-control bg-ground px-4 py-2 has-checked:bg-selected has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink">
+          <label key={label} className="flex min-h-15 cursor-pointer flex-col justify-center rounded-control bg-ground px-3 py-2 leading-snug has-checked:bg-sign has-checked:text-surface has-focus-visible:outline-4 has-focus-visible:outline-offset-3 has-focus-visible:outline-ink">
             <input type="radio" name="route" checked={i === selected} onChange={() => onSelect(i)} className="sr-only" />
-            <span className={i === selected ? 'font-medium' : ''}>{label}</span>
-            <span className="text-note text-muted-strong">{km.toFixed(0)} กม.</span>
+            <span className="font-semibold">{label}</span>
+            <span>{km.toFixed(0)} กม.</span>
           </label>
         ))}
       </div>

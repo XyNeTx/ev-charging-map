@@ -4,10 +4,10 @@ import { answerOf, changeOptions, NO_FILTER, passes, segmentsOf } from '../src/f
 import { autoPlan } from '../src/features/planning/domain/auto-plan.ts'
 import { shownPercent } from '../src/features/planning/domain/battery.ts'
 import { createTrip, type Stop, type Trip } from '../src/features/planning/domain/trip.ts'
-import { gaugeStyle } from '../src/features/planning/ui/gauge.ts'
 import type { RouteOption } from '../src/features/routing/domain/route.ts'
 import { mergeStations } from '../src/features/stations/domain/merge.ts'
 import type { Station } from '../src/features/stations/domain/schema.ts'
+import { shortName, usableHeads } from '../src/features/stations/ui/labels.ts'
 import { beside, northRoute, osmStation, reversed, station } from './builders.ts'
 
 const NOW = new Date('2026-12-23T12:00:00+07:00')
@@ -122,10 +122,18 @@ describe('filter ในหน้าเปลี่ยนจุด', () => {
   })
 })
 
-test('แถบแบต: สีเปลี่ยนตรงแบตสำรอง และ 0% ไม่มีความกว้าง', () => {
-  const [ok, low] = ['var(--color-route)', 'var(--color-low-route)']
-  expect(gaugeStyle(80, 20, 15).background).toBe(`linear-gradient(${ok} 100%, ${ok} 100%)`)
-  expect(gaugeStyle(35, -5, 15).background).toBe(`linear-gradient(${ok} 57.14%, ${low} 57.14%)`)
-  expect(gaugeStyle(10, 80, 15).background).toBe(`linear-gradient(${low} 7.14%, ${ok} 7.14%)`)
-  expect(gaugeStyle(100, 0, 15).clipPath).toBe('polygon(8.33% 0%, 91.67% 0%, 50.00% 100%, 50.00% 100%)')
+const named = (over: Partial<Station>) => mergeStations([station(over)], [], new Set())[0]!
+
+describe('ข้อความของจุดชาร์จ', () => {
+  test('ตัดชื่อผู้ให้บริการที่นำหน้า', () => {
+    expect(shortName(named({ name: 'PEA VOLTA ตาก', operator: 'PEA VOLTA' }))).toBe('ตาก')
+    expect(shortName(named({ name: 'PEA VOLTAตาก', operator: 'PEA VOLTA' }))).toBe('PEA VOLTAตาก')
+    expect(shortName(named({ name: 'EleX', operator: 'EleX' }))).toBe('EleX')
+  })
+  test('บอกหัวที่ใช้ได้โดยไม่เดาจำนวน', () => {
+    expect(usableHeads(verified([...dc(50, 2), ...dc(null, 1)]), 'CCS2')).toBe('ใช้ได้ 3 หัว แรงสุด 50 kW')
+    expect(usableHeads(verified(dc(null, null)), 'CCS2')).toBe('ใช้ได้ ไม่ทราบจำนวนหัว')
+    expect(usableHeads(verified(dc(50, 2)), 'CHAdeMO')).toBe('ใช้กับรถคันนี้ไม่ได้')
+    expect(usableHeads(verified([]), 'CCS2')).toBe('ไม่ทราบชนิดหัว')
+  })
 })

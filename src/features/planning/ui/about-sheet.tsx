@@ -1,8 +1,16 @@
 import type { ReactNode } from 'react'
+import { Caution } from '../../../shared/ui/caution.tsx'
 import { Sheet } from '../../../shared/ui/sheet.tsx'
 
+const SIGNS = [
+  { name: 'ป้ายเขียว', color: 'border-surface bg-sign outline-2 outline-sign', meaning: 'จุดชาร์จที่มีแหล่งของผู้ให้บริการยืนยัน' },
+  { name: 'ป้ายส้ม', color: 'border-dashed border-surface bg-unsure outline-2 outline-unsure', meaning: 'อาสาสมัครบันทึกไว้ใน OpenStreetMap เรายังไม่ได้ยืนยัน อาจปิดไปแล้วหรือไม่มีจริง' },
+  { name: 'ป้ายเหลือง', color: 'border-ink bg-caution', meaning: 'เรื่องที่ควรระวัง' },
+  { name: 'ป้ายแดง', color: 'border-surface bg-danger outline-2 outline-danger', meaning: 'แบตไม่พอ หรือไปต่อไม่ได้' },
+]
+
 const SOURCES = [
-  { name: 'เส้นทาง จุดชาร์จที่ยังไม่ได้ตรวจ และสถานที่', by: '© OpenStreetMap contributors', license: 'ODbL 1.0', href: 'https://www.openstreetmap.org/copyright' },
+  { name: 'เส้นทาง จุดชาร์จที่ยังไม่ยืนยัน และสถานที่', by: '© OpenStreetMap contributors', license: 'ODbL 1.0', href: 'https://www.openstreetmap.org/copyright' },
   { name: 'แผนที่', by: 'OpenFreeMap, © OpenMapTiles', license: 'ข้อมูลจาก OpenStreetMap', href: 'https://openfreemap.org' },
   { name: 'ชื่อและพิกัดจังหวัด อำเภอ ตำบล', by: 'thai-province-data', license: 'MIT', href: 'https://github.com/kongvut/thai-province-data' },
   { name: 'พิกัดตำบลส่วนที่ขาดหรือคลาด (ปัดทศนิยม)', by: 'กรมแผนที่ทหาร และ OCHA', license: 'CC BY-IGO', href: 'https://data.humdata.org/dataset/cod-ab-tha' },
@@ -12,23 +20,34 @@ const SOURCES = [
 
 const SENT_TO = [
   { who: 'OSRM (router.project-osrm.org)', what: 'พิกัดต้นทางและปลายทาง เพื่อหาเส้นทาง' },
-  { who: 'Photon (photon.komoot.io)', what: 'คำที่พิมพ์ เฉพาะเมื่อกด "ค้นหาสถานที่อื่น"' },
+  { who: 'Photon (photon.komoot.io)', what: 'คำที่พิมพ์ เฉพาะเมื่อกด "ค้นหาเพิ่มจากอินเทอร์เน็ต"' },
   { who: 'OpenFreeMap', what: 'บริเวณแผนที่ที่กำลังดู เพื่อโหลดภาพแผนที่' },
   { who: 'Google Maps, Apple Maps และแอปผู้ให้บริการ', what: 'พิกัดจุดชาร์จ เฉพาะเมื่อกดปุ่มนั้น' },
 ]
 
 export function AboutSheet({ reportUrl, onClose }: { reportUrl: string | null; onClose: () => void }) {
   return (
-    <Sheet title="เกี่ยวกับ" onClose={onClose}>
+    <Sheet title="เว็บนี้ทำงานยังไง" tone="info" onClose={onClose}>
       <div className="grid gap-6">
-        <Part title="ตัวเลขแบตเป็นค่าประมาณ">
-          <p>คิดแบบทางราบจากค่ารถที่ตั้งไว้ ไม่รวมความเร็ว แอร์ ฝน น้ำหนัก และการขึ้นเขา ระยะเข้าจุดชาร์จเป็นค่าประมาณ ทริปแรกควรเผื่อแบตมากกว่าปกติ</p>
+        <Caution>เราไม่รู้ว่าหัวชาร์จว่างหรือเสียอยู่ เช็กในแอปผู้ให้บริการก่อนออกทุกครั้ง</Caution>
+        <Part title="สีของป้าย">
+          <ul className="grid gap-3">
+            {SIGNS.map(({ name, color, meaning }) => (
+              <li key={name} className="flex items-center gap-3">
+                <span aria-hidden className={`m-0.5 size-10 shrink-0 rounded-lg border-2 ${color}`} />
+                <span>
+                  <span className="block font-medium">{name}</span>
+                  <span className="text-muted">{meaning}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
         </Part>
-        <Part title="ไม่ใช่สถานะปัจจุบัน">
-          <p>เว็บนี้ไม่รู้ว่าหัวชาร์จว่างหรือเสียอยู่ เช็กในแอปผู้ให้บริการก่อนออกเสมอ ช่วงที่ขึ้นว่า &quot;ไม่พบจุดในข้อมูลของเรา&quot; อาจมีจุดที่เรายังไม่รู้</p>
+        <Part title="แบตเป็นค่าประมาณ">
+          <p>คิดบนทางราบจากค่ารถที่ตั้งไว้ ยังไม่รวมการขึ้นเขา ความเร็ว แอร์ ฝน และน้ำหนัก ระยะเข้าจุดชาร์จเป็นค่าประมาณ ทริปแรกควรเผื่อแบตมากกว่าปกติ</p>
         </Part>
-        <Part title="ตรวจแล้วกับยังไม่ได้ตรวจ">
-          <p>ตรวจแล้ว คือมีแหล่งของผู้ให้บริการยืนยัน เกิน 90 วันจะขึ้นว่าข้อมูลเก่า ส่วนยังไม่ได้ตรวจ คือข้อมูลที่อาสาสมัครใส่ใน OpenStreetMap จุดอาจปิดไปแล้วหรือไม่มีจริง</p>
+        <Part title="เราอาจไม่รู้จักทุกจุด">
+          <p>ช่วงที่ขึ้นว่า &quot;เราไม่พบจุดชาร์จ&quot; อาจมีจุดที่เรายังไม่รู้ ส่วนข้อมูลที่ตรวจไว้เกิน 90 วันจะขึ้นว่าข้อมูลเก่า</p>
         </Part>
         <Part title="ข้อมูลของคุณ">
           <p>ต้นทาง ปลายทาง และค่ารถเก็บใน browser เครื่องนี้ เราไม่มีเซิร์ฟเวอร์เก็บข้อมูล แต่ต้องส่งบางอย่างให้บริการเหล่านี้ ซึ่งอาจเก็บ log ของตัวเอง</p>
@@ -52,7 +71,7 @@ export function AboutSheet({ reportUrl, onClose }: { reportUrl: string | null; o
           </ul>
         </Part>
         {reportUrl !== null && (
-          <a href={reportUrl} target="_blank" rel="noreferrer" className="button-soft grid min-h-13 place-items-center rounded-control px-4 text-name">
+          <a href={reportUrl} target="_blank" rel="noreferrer" className="button-soft">
             แจ้งข้อมูลผิด
           </a>
         )}
@@ -64,7 +83,7 @@ export function AboutSheet({ reportUrl, onClose }: { reportUrl: string | null; o
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
-      <h3 className="mb-1 text-name font-medium">{title}</h3>
+      <h3 className="mb-1 text-lead font-semibold">{title}</h3>
       {children}
     </section>
   )

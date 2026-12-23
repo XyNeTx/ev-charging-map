@@ -6,6 +6,22 @@ export const connectorName = (connector: Connector | null) => (connector === nul
 
 export const stationName = (s: MapStation) => s.name ?? s.operator ?? 'จุดชาร์จไม่ทราบชื่อ'
 
+/** ชื่อที่ตัดผู้ให้บริการนำหน้าออก ใช้เมื่อแสดงผู้ให้บริการแยกบรรทัดอยู่แล้ว */
+export function shortName(s: MapStation): string {
+  const name = stationName(s)
+  return s.operator !== null && name.startsWith(`${s.operator} `) ? name.slice(s.operator.length + 1) : name
+}
+
+/** หัว DC ที่ใช้กับรถคันนี้ได้ */
+export function usableHeads(s: MapStation, connector: Connector | null): string {
+  const heads = matchingChargers(s, connector)
+  if (heads.length === 0) return s.chargers.length === 0 ? 'ไม่ทราบชนิดหัว' : 'ใช้กับรถคันนี้ไม่ได้'
+  const counts = heads.flatMap((c) => (c.count === null ? [] : [c.count]))
+  const powers = heads.flatMap((c) => (c.kw === null ? [] : [c.kw]))
+  const count = counts.length === heads.length ? `ใช้ได้ ${counts.reduce((a, b) => a + b, 0)} หัว` : 'ใช้ได้ ไม่ทราบจำนวนหัว'
+  return powers.length === 0 ? count : `${count} แรงสุด ${Math.max(...powers)} kW`
+}
+
 const describeCharger = ({ connector, kw, count }: Charger) => [connectorName(connector), kw === null ? '' : `${kw} kW`, count === null ? '' : `${count} หัว`].filter((x) => x !== '').join(' ')
 
 export const describeChargers = (chargers: readonly Charger[]) => (chargers.length === 0 ? 'ไม่ทราบชนิดหัว' : chargers.map(describeCharger).join(', '))
@@ -13,10 +29,10 @@ export const describeChargers = (chargers: readonly Charger[]) => (chargers.leng
 /** เรื่องที่ผู้ใช้ต้องรู้ก่อนเลือกจุดนี้ */
 export function stationWarnings(s: MapStation, connector: Connector | null, now: Date): string[] {
   const warnings: string[] = []
-  if (!s.verified) warnings.push('ยังไม่ได้ตรวจ')
+  if (!s.verified) warnings.push('ยังไม่ยืนยันว่ามีจริง')
   else if (s.station.status === 'unavailable') warnings.push('ใช้ไม่ได้ตอนตรวจล่าสุด')
-  else if (isStale(s.station, now)) warnings.push('ข้อมูลเก่า')
-  if (s.access === null) warnings.push('ไม่ทราบว่าเปิดให้คนทั่วไปไหม')
+  else if (isStale(s.station, now)) warnings.push('ข้อมูลเก่า เช็กในแอปก่อนไป')
+  if (s.access === null) warnings.push('ไม่แน่ใจว่าคนทั่วไปใช้ได้')
   if (s.access === 'customer') warnings.push('เฉพาะลูกค้าของสถานที่')
   if (s.access === 'restricted') warnings.push('ไม่เปิดให้คนทั่วไป')
   if (s.chargers.length > 0 && matchingChargers(s, connector).length === 0) warnings.push(`หัว ${[...new Set(s.chargers.map((c) => connectorName(c.connector)))].join(', ')} ใช้ชาร์จ DC กับรถคันนี้ไม่ได้`)
