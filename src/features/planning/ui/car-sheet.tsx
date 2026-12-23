@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react'
 import { useState, type ReactNode, type SubmitEvent } from 'react'
 import { Sheet } from '../../../shared/ui/sheet.tsx'
 import { CAR_FIELDS, parseCarInput, toCarInput, type CarErrors, type CarField, type CarInput, type CarSettings } from '../application/car-settings.ts'
@@ -8,10 +9,11 @@ const AC = ['Type2', 'GBT', 'other']
 const connectorName = (c: string) => (c === 'other' ? 'หัวอื่น' : c)
 
 const OTHER = 'other'
+const EXTRA = ['acConnector', 'batteryKwh', 'maxDcKw', 'maxAcKw'] as const
 
 type Props = { car: CarSettings | null; vehicles: readonly Vehicle[]; onSave: (car: CarSettings) => void; onAbout: () => void; onClose: () => void }
 
-/** ค่ามีผลเมื่อกด "ใช้ค่านี้" ปิดแผ่น = ไม่บันทึก */
+/** ค่ามีผลเมื่อกด "ใช้รถคันนี้" ปิดแผ่น = ไม่บันทึก */
 export function CarSheet({ car, vehicles, onSave, onAbout, onClose }: Props) {
   const [choice, setChoice] = useState(car ? (car.id ?? OTHER) : (vehicles[0]?.id ?? OTHER))
   const [errors, setErrors] = useState<CarErrors>({})
@@ -37,15 +39,15 @@ export function CarSheet({ car, vehicles, onSave, onAbout, onClose }: Props) {
     if (wrong) e.currentTarget.querySelector<HTMLElement>(`[name="${wrong}"]`)?.focus()
   }
 
-  const describe = (field: CarField) => ({ name: field, defaultValue: initial[field], 'aria-invalid': errors[field] !== undefined, 'aria-describedby': errors[field] === undefined ? undefined : `${field}-error` })
-  const number = (field: CarField, label: string) => (
-    <Row field={field} label={label} error={errors[field]}>
-      <input type="text" inputMode="decimal" autoComplete="off" {...describe(field)} className={CONTROL} />
+  const describe = (field: CarField, hint?: string) => ({ name: field, defaultValue: initial[field], 'aria-invalid': errors[field] !== undefined, 'aria-describedby': errors[field] !== undefined || hint !== undefined ? `${field}-note` : undefined })
+  const number = (field: CarField, label: string, hint?: string) => (
+    <Row field={field} label={label} hint={hint} error={errors[field]}>
+      <input type="text" inputMode="decimal" autoComplete="off" {...describe(field, hint)} className="field mt-1" />
     </Row>
   )
-  const connector = (field: CarField, label: string, options: readonly string[], empty: string) => (
-    <Row field={field} label={label} error={errors[field]}>
-      <select {...describe(field)} className={CONTROL}>
+  const connector = (field: CarField, label: string, options: readonly string[], empty: string, hint?: string) => (
+    <Row field={field} label={label} hint={hint} error={errors[field]}>
+      <select {...describe(field, hint)} className="field mt-1">
         <option value="">{empty}</option>
         {options.map((c) => (
           <option key={c} value={c}>
@@ -55,14 +57,15 @@ export function CarSheet({ car, vehicles, onSave, onAbout, onClose }: Props) {
       </select>
     </Row>
   )
+  const extraWrong = EXTRA.some((f) => errors[f] !== undefined)
 
   return (
-    <Sheet title="รถของฉัน" onClose={onClose}>
-      <form onSubmit={submit} noValidate>
+    <Sheet title="รถของคุณ" tone="info" onClose={onClose}>
+      <form onSubmit={submit} noValidate className="grid gap-4">
         <fieldset>
           <legend className="sr-only">เลือกรถ</legend>
-          {[...vehicles.map((v) => ({ id: v.id, name: v.name })), { id: OTHER, name: 'รถคันอื่น' }].map(({ id, name }) => (
-            <label key={id} className="mb-2 flex min-h-13 cursor-pointer items-center gap-3 rounded-control bg-ground px-4 py-2 has-checked:bg-selected">
+          {[...vehicles.map((v) => ({ id: v.id, name: v.name })), { id: OTHER, name: 'รถรุ่นอื่น' }].map(({ id, name }) => (
+            <label key={id} className="mb-2 flex min-h-14 cursor-pointer items-center gap-3 rounded-control border-3 border-line px-4 py-2 has-checked:border-sign has-checked:bg-sign/10">
               <input
                 type="radio"
                 name="choice"
@@ -71,51 +74,60 @@ export function CarSheet({ car, vehicles, onSave, onAbout, onClose }: Props) {
                   setChoice(id)
                   setErrors({})
                 }}
-                className="size-5 shrink-0 accent-plum"
+                className="size-6 shrink-0 accent-sign"
               />
               {name}
             </label>
           ))}
         </fieldset>
-        <div key={choice} className="mt-4 grid gap-4">
+        <div key={choice} className="grid gap-4">
           {!vehicle && (
             <Row field="name" label="ชื่อรถ" error={errors.name}>
-              <input type="text" autoComplete="off" {...describe('name')} className={CONTROL} />
+              <input type="text" autoComplete="off" {...describe('name')} className="field mt-1" />
             </Row>
           )}
-          {connector('dcConnector', 'หัวชาร์จ DC', DC, 'เลือกหัวชาร์จ')}
-          {number('kmPerPercent', 'แบต 1% วิ่งได้ (กม.)')}
-          {number('reservePercent', 'แบตสำรอง (%)')}
-          <h3 className="mt-2 text-muted">ไม่รู้ให้เว้นว่าง</h3>
-          {connector('acConnector', 'หัวชาร์จ AC', AC, 'ไม่ทราบ')}
-          {number('batteryKwh', 'ความจุแบต (kWh)')}
-          {number('maxDcKw', 'ชาร์จ DC สูงสุด (kW)')}
-          {number('maxAcKw', 'ชาร์จ AC สูงสุด (kW)')}
+          {connector('dcConnector', 'หัวชาร์จเร็ว (DC)', DC, 'เลือกหัวชาร์จ', 'รถใหม่ในไทยส่วนใหญ่เป็น CCS2')}
+          {number('kmPerPercent', 'แบต 1% วิ่งได้กี่กิโลเมตร', 'ไม่แน่ใจให้ใส่น้อยไว้ก่อน ระยะจริงขึ้นกับความเร็ว แอร์ และเส้นทาง')}
+          {number('reservePercent', 'อยากให้แบตเหลืออย่างน้อยกี่ %', 'เราจะหาจุดชาร์จก่อนแบตต่ำกว่านี้')}
+          {/* ช่องที่ผิดต้องมองเห็นได้เสมอ */}
+          <details key={String(extraWrong)} open={extraWrong} className="rounded-control border-3 border-line px-4">
+            <summary className="flex min-h-13 cursor-pointer items-center justify-between font-medium">
+              ข้อมูลเพิ่มเติม ไม่รู้ข้ามได้
+              <ChevronDown aria-hidden size={22} />
+            </summary>
+            <div className="grid gap-4 pt-1 pb-4">
+              {connector('acConnector', 'หัวชาร์จช้า (AC)', AC, 'ไม่ทราบ')}
+              {number('batteryKwh', 'ความจุแบต (kWh)')}
+              {number('maxDcKw', 'ชาร์จเร็วสูงสุด (kW)')}
+              {number('maxAcKw', 'ชาร์จช้าสูงสุด (kW)')}
+            </div>
+          </details>
         </div>
-        <p className="mt-4 text-note text-muted">ค่ารถเก็บในเครื่องนี้เท่านั้น ระยะจริงขึ้นกับความเร็ว แอร์ และเส้นทาง</p>
-        <button type="submit" className="button-main mt-4 min-h-13 w-full rounded-control px-4 text-name">
-          ใช้ค่านี้
+        <button type="submit" className="button-main">
+          ใช้รถคันนี้
         </button>
-        <button type="button" onClick={onAbout} className="mt-3 min-h-11 w-full text-plum underline underline-offset-4">
-          เกี่ยวกับเว็บนี้และที่มาของข้อมูล
+        <p className="text-center text-note text-muted">ค่ารถเก็บในเครื่องนี้เท่านั้น</p>
+        <button type="button" onClick={onAbout} className="button-soft">
+          เว็บนี้ทำงานยังไง และข้อมูลมาจากไหน
         </button>
       </form>
     </Sheet>
   )
 }
 
-const CONTROL = 'mt-1 block min-h-13 w-full rounded-control border border-control bg-surface px-4 text-name aria-invalid:border-danger'
+type RowProps = { field: CarField; label: string; hint?: string | undefined; error: string | undefined; children: ReactNode }
 
-function Row({ field, label, error, children }: { field: CarField; label: string; error: string | undefined; children: ReactNode }) {
+function Row({ field, label, hint, error, children }: RowProps) {
+  const note = error ?? hint
   return (
     <div>
-      <label>
+      <label className="font-medium">
         {label}
         {children}
       </label>
-      {error !== undefined && (
-        <p id={`${field}-error`} className="mt-1 text-note text-danger">
-          {error}
+      {note !== undefined && (
+        <p id={`${field}-note`} className={`mt-1 text-note ${error === undefined ? 'text-muted' : 'text-danger'}`}>
+          {note}
         </p>
       )}
     </div>

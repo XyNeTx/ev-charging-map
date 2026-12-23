@@ -1,4 +1,4 @@
-import { MapPin, Search } from 'lucide-react'
+import { Building2, BusFront, Landmark, MapPin, Plane, Search, ShoppingBag, Star, TrainFront, TreePalm, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Sheet } from '../../../shared/ui/sheet.tsx'
 import type { Place } from '../domain/schema.ts'
@@ -15,6 +15,27 @@ type Props = {
   /** ไม่มีแผนที่ = ไม่แสดงปุ่ม */
   onPickOnMap: (() => void) | null
   onClose: () => void
+}
+
+/** detail ขึ้นต้นด้วยประเภทของสถานที่เสมอ */
+const ICONS: readonly (readonly [RegExp, LucideIcon])[] = [
+  [/^(ตัวเมือง|อำเภอ|เขต |ตำบล|แขวง)/, Building2],
+  [/^สถานีรถไฟ/, TrainFront],
+  [/^สถานีขนส่ง/, BusFront],
+  [/^สนามบิน/, Plane],
+  [/^(วัด|ศาสนสถาน|โบราณสถาน|อนุสาวรีย์)/, Landmark],
+  [/^(ห้างสรรพสินค้า|ตลาด)/, ShoppingBag],
+  [/^(อุทยานแห่งชาติ|เขตอนุรักษ์|น้ำตก|หาด|น้ำพุร้อน|จุดชมวิว)/, TreePalm],
+  [/^(มหาวิทยาลัย|พิพิธภัณฑ์|สวนสัตว์|สวนสนุก|สถานที่ท่องเที่ยว)/, Star],
+]
+
+function PlaceIcon({ detail }: { detail: string }) {
+  const Icon = ICONS.find(([kind]) => kind.test(detail))?.[1] ?? MapPin
+  return (
+    <span aria-hidden className="m-0.5 grid size-11 shrink-0 place-items-center rounded-lg border-2 border-surface bg-info text-title font-bold text-surface outline-2 outline-info">
+      {detail.startsWith('โรงพยาบาล') ? 'H' : <Icon size={24} />}
+    </span>
+  )
 }
 
 type Elsewhere = { text: string; status: 'loading' | 'failed' } | { text: string; status: 'done'; places: Place[] }
@@ -77,51 +98,54 @@ export function PlaceSearch({ title, loadIndex, searchElsewhere, onPick, onPickO
   const nothing = query !== '' && results.length === 0 && (index !== null || current?.status === 'done')
   return (
     <Sheet title={title} onClose={onClose}>
-      <label className="flex min-h-13 items-center gap-3 rounded-control border border-control px-4 focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-ink">
-        <Search aria-hidden size={20} className="shrink-0 text-muted" />
-        <span className="sr-only">ชื่ออำเภอ จังหวัด หรือตำบล</span>
+      <label className="field flex items-center gap-3 focus-within:outline-4 focus-within:outline-caution">
+        <Search aria-hidden size={24} className="shrink-0" />
+        <span className="sr-only">ชื่อสถานที่ อำเภอ จังหวัด หรือตำบล</span>
         <input
           ref={input}
           type="text"
           autoComplete="off"
           enterKeyHint="search"
-          placeholder="ชื่ออำเภอ จังหวัด หรือตำบล"
+          placeholder="เช่น เพชรบูรณ์ หรือ ผาซ่อนแก้ว"
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             onEnter(e)
             onArrow(e)
           }}
-          className="w-full min-w-0 bg-transparent py-3 text-name outline-none placeholder:text-muted"
+          className="w-full min-w-0 bg-transparent py-3 outline-none placeholder:text-muted"
         />
       </label>
       {onPickOnMap && query === '' && (
-        <button type="button" onClick={onPickOnMap} className="button-soft mt-3 flex min-h-13 w-full items-center justify-center gap-2 rounded-control px-4 text-name">
-          <MapPin aria-hidden size={20} />
-          เลือกบนแผนที่
+        <button type="button" onClick={onPickOnMap} className="button-soft mt-3 w-full">
+          <MapPin aria-hidden size={22} />
+          แตะเลือกบนแผนที่
         </button>
       )}
-      <ul ref={list} aria-label="ผลการค้นหา" className="mt-3">
+      <ul ref={list} aria-label="ผลการค้นหา" className="mt-3 divide-y divide-line">
         {results.map((place) => (
           <li key={`${place.name} ${place.detail} ${place.at.join()}`}>
-            <button type="button" onClick={() => onPick(place)} onKeyDown={onArrow} className="min-h-11 w-full rounded-control px-4 py-2.5 text-left hover:bg-ground focus-visible:bg-selected">
-              <span className="block text-name">{place.name}</span>
-              <span className="block text-note text-muted-strong">{place.detail}</span>
+            <button type="button" onClick={() => onPick(place)} onKeyDown={onArrow} className="flex w-full items-center gap-3 rounded-control py-2.5 text-left hover:bg-ground">
+              <PlaceIcon detail={place.detail} />
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">{place.name}</span>
+                <span className="block text-note text-muted">{place.detail}</span>
+              </span>
             </button>
           </li>
         ))}
       </ul>
       <output className="mt-2 block text-muted">
         {results.length > 0 && <span className="sr-only">{`พบ ${results.length} รายการ กด Enter เพื่อเลือก ${results[0]?.name ?? ''}`}</span>}
-        {indexFailed && <span className="block">โหลดรายชื่อสถานที่ไม่ได้ ใช้ปุ่มค้นหาสถานที่อื่นแทนได้</span>}
+        {indexFailed && <span className="block">โหลดรายชื่อสถานที่ไม่ได้ ใช้ปุ่มค้นหาเพิ่มจากอินเทอร์เน็ตแทนได้</span>}
         {!index && !indexFailed && query !== '' && <span className="block">กำลังโหลดรายชื่อสถานที่</span>}
         {nothing && <span className="block">{`ไม่เจอ "${query}" ${current ? 'ลองพิมพ์ชื่อเต็มหรือชื่อภาษาอังกฤษ' : 'ลองพิมพ์ชื่ออำเภอหรือจังหวัด'}`}</span>}
-        {current?.status === 'failed' && <span className="block text-low">ค้นหาสถานที่อื่นไม่ได้ตอนนี้ ลองใหม่อีกครั้ง</span>}
+        {current?.status === 'failed' && <span className="block text-danger">ค้นหาเพิ่มไม่ได้ตอนนี้ ลองใหม่อีกครั้ง</span>}
       </output>
       {query !== '' && current?.status !== 'done' && (
         <>
-          <button type="button" onClick={() => void askElsewhere()} disabled={current?.status === 'loading'} className="button-soft mt-3 min-h-13 w-full rounded-control px-4 text-name">
-            {current?.status === 'loading' ? 'กำลังค้นหา' : 'ค้นหาสถานที่อื่น'}
+          <button type="button" onClick={() => void askElsewhere()} disabled={current?.status === 'loading'} className="button-soft mt-3 w-full">
+            {current?.status === 'loading' ? 'กำลังค้นหา' : 'ค้นหาเพิ่มจากอินเทอร์เน็ต'}
           </button>
           <p className="mt-2 text-note text-muted">ส่งคำที่พิมพ์ไปค้นหาที่ Photon (photon.komoot.io)</p>
         </>
