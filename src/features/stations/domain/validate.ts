@@ -1,12 +1,12 @@
-import { distanceKm, insideRings, type LngLat } from '../geo/distance.ts'
-import type { Candidate, Station, Vehicle } from './schema.ts'
+import { distanceKm, insideRings, type LngLat } from '../../../shared/geo/distance.ts'
+import type { Candidate, Station } from './schema.ts'
 
 export type Report = { errors: string[]; warnings: string[] }
 
 type Input = {
   stations: readonly Station[]
   candidates: readonly Candidate[]
-  vehicles: readonly Vehicle[]
+  vehicles: readonly { id: string }[]
   thailand: readonly (readonly LngLat[])[]
 }
 

@@ -1,6 +1,9 @@
 import { z } from 'zod'
-import { boundarySchema, candidateSchema, osmFileSchema, placesFileSchema, stationSchema, vehicleSchema } from '../src/data/schema.ts'
-import { validateData } from '../src/data/validate.ts'
+import { boundarySchema } from '../src/shared/geo/boundary.ts'
+import { candidateSchema, osmFileSchema, stationSchema } from '../src/features/stations/domain/schema.ts'
+import { placesFileSchema } from '../src/features/places/domain/schema.ts'
+import { vehicleSchema } from '../src/features/planning/domain/vehicle.ts'
+import { validateData } from '../src/features/stations/domain/validate.ts'
 import { readJson } from './read-json.ts'
 
 const [stations, candidates, vehicles, boundary, places, osm] = await Promise.all([

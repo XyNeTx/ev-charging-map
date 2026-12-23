@@ -1,4 +1,4 @@
-import type { RouteOption } from '../routing/osrm.ts'
+import type { RouteOption } from '../../routing/domain/route.ts'
 
 export type Ferries = RouteOption['ferries']
 export type BatteryStatus = 'ok' | 'low' | 'unreachable'

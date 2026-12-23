@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test, vi } from 'vitest'
-import { boundarySchema, placesFileSchema } from '../src/data/schema.ts'
-import { insideRings } from '../src/geo/distance.ts'
-import { geocode } from '../src/places/geocoder.ts'
-import { buildIndex, exactPlaces, placeLabel, searchPlaces } from '../src/places/search.ts'
+import { boundarySchema } from '../src/shared/geo/boundary.ts'
+import { placesFileSchema } from '../src/features/places/domain/schema.ts'
+import { insideRings } from '../src/shared/geo/distance.ts'
+import { geocode } from '../src/features/places/infrastructure/photon.ts'
+import { buildIndex, exactPlaces, placeLabel, searchPlaces } from '../src/features/places/domain/search.ts'
 
 const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
 const file = placesFileSchema.parse(read('../data/places.json'))

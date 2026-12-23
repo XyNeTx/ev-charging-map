@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest'
 import boundary from '../data/thailand-boundary.json'
-import { boundarySchema, stationSchema } from '../src/data/schema.ts'
-import { validateData } from '../src/data/validate.ts'
-import { distanceKm, insideRings } from '../src/geo/distance.ts'
+import { boundarySchema } from '../src/shared/geo/boundary.ts'
+import { stationSchema } from '../src/features/stations/domain/schema.ts'
+import { validateData } from '../src/features/stations/domain/validate.ts'
+import { distanceKm, insideRings } from '../src/shared/geo/distance.ts'
 import { candidate, station } from './builders.ts'
 
 const thailand = boundarySchema.parse(boundary).rings

@@ -2,23 +2,30 @@
 //   npm run trip -- --from ลพบุรี --to เพชรบูรณ์ --via ชัยบาดาล --round --soc 85 --vehicle deepal-s07-gen1
 import { parseArgs } from 'node:util'
 import { z } from 'zod'
-import { services } from '../src/config/services.ts'
-import { mergeStations, type MapStation } from '../src/data/merge.ts'
-import { candidateSchema, osmFileSchema, placesFileSchema, stationSchema, vehicleSchema } from '../src/data/schema.ts'
-import type { LngLat } from '../src/geo/distance.ts'
-import { ServiceError } from '../src/net/fetch-json.ts'
-import type { OnRoute } from '../src/plan/along.ts'
-import { DEFAULT_RESERVE_PERCENT, shownPercent } from '../src/plan/battery.ts'
-import { alternatives, autoPlan, createTrip, evaluate, isStale, longGaps, nextIfUnavailable } from '../src/plan/plan.ts'
-import { buildIndex, exactPlaces, placeLabel, type Place, type PlaceIndex } from '../src/places/search.ts'
-import { routesVia } from '../src/routing/label.ts'
-import { createRouteFinder, type RouteOption } from '../src/routing/osrm.ts'
+import { placesFileSchema } from '../src/features/places/domain/schema.ts'
+import { buildIndex, exactPlaces, placeLabel, type Place, type PlaceIndex } from '../src/features/places/domain/search.ts'
+import { findLegs, planLegs, type LegsResult, type TripPlan } from '../src/features/planning/application/plan-trip.ts'
+import type { OnRoute } from '../src/features/planning/domain/along.ts'
+import { DEFAULT_RESERVE_PERCENT, shownPercent } from '../src/features/planning/domain/battery.ts'
+import { alternatives, nextIfUnavailable } from '../src/features/planning/domain/fallback.ts'
+import { vehicleSchema, type Vehicle } from '../src/features/planning/domain/vehicle.ts'
+import { routesVia } from '../src/features/routing/domain/label.ts'
+import type { RouteOption } from '../src/features/routing/domain/route.ts'
+import { createRouteFinder } from '../src/features/routing/infrastructure/osrm.ts'
+import { mergeStations, rejectedOsmIds } from '../src/features/stations/domain/merge.ts'
+import { candidateSchema, osmFileSchema, stationSchema } from '../src/features/stations/domain/schema.ts'
+import { isStale } from '../src/features/stations/domain/usable.ts'
+import { services } from '../src/shared/config.ts'
+import { ServiceError } from '../src/shared/http/fetch-json.ts'
 import { readJson } from './read-json.ts'
 
 const FAR_FROM_ROAD_KM = 1
 
 /** ข้อผิดพลาดที่ผู้ใช้แก้เองได้ พิมพ์เฉพาะข้อความ */
 class UsageError extends Error {}
+
+type Journey = { from: Place; to: Place; via: Place | null; round: boolean }
+type Request = Journey & { soc: number; vehicle: Vehicle }
 
 function findPlace(index: PlaceIndex, option: string, text: string | undefined): Place {
   if (text === undefined) throw new UsageError(`ต้องใส่ --${option}`)
@@ -28,97 +35,108 @@ function findPlace(index: PlaceIndex, option: string, text: string | undefined):
   return place
 }
 
-const finder = createRouteFinder({ baseUrl: services.osrmBaseUrl })
-
-async function findLeg(from: Place, to: Place, via: Place | null): Promise<RouteOption> {
-  const result = await finder.find(from.at, to.at)
-  const title = `${from.name} → ${to.name}`
-  if (result.status !== 'ok') throw new UsageError(`${title}: ไม่มีเส้นทางขับรถ`)
-  const { snapKm } = result
-  for (const [place, km] of [[from, snapKm.from], [to, snapKm.to]] as const) {
-    if (km > FAR_FROM_ROAD_KM) console.log(`เตือน  ${place.name} ห่างถนน ${km.toFixed(1)} กม. ไม่ได้รวมในแผน`)
-  }
-  const at: LngLat | undefined = via?.at
-  const [route] = at ? routesVia(result.routes, at) : result.routes
-  if (!route) throw new UsageError(`${title}: ไม่มีเส้นทางที่ผ่าน ${via?.name ?? ''} ใน ${result.routes.length} เส้นที่ได้`)
-  if (route.ferries.length > 0) console.log(`เตือน  ${title} ต้องข้ามเรือ ไม่ได้คิดแบตช่วงบนเรือ`)
-  return route
-}
-
-const { values } = parseArgs({
-  options: {
-    from: { type: 'string' },
-    to: { type: 'string' },
-    via: { type: 'string' },
-    round: { type: 'boolean', default: false },
-    soc: { type: 'string' },
-    vehicle: { type: 'string' },
-  },
-})
-
-async function main(): Promise<void> {
-  const [stations, candidates, vehicles, osm, places] = await Promise.all([
-    readJson('data/stations.json', z.array(stationSchema)),
-    readJson('data/candidates.json', z.array(candidateSchema)),
-    readJson('data/vehicles.json', z.array(vehicleSchema)),
-    readJson('data/osm-stations.json', osmFileSchema),
-    readJson('data/places.json', placesFileSchema),
-  ])
+async function readRequest(): Promise<Request> {
+  const { values } = parseArgs({
+    options: {
+      from: { type: 'string' },
+      to: { type: 'string' },
+      via: { type: 'string' },
+      round: { type: 'boolean', default: false },
+      soc: { type: 'string' },
+      vehicle: { type: 'string' },
+    },
+  })
+  const [vehicles, places] = await Promise.all([readJson('data/vehicles.json', z.array(vehicleSchema)), readJson('data/places.json', placesFileSchema)])
   const soc = z.coerce.number().min(5).max(100).safeParse(values.soc)
   if (!soc.success) throw new UsageError('--soc ต้องเป็น % แบตตอนออก 5 ถึง 100')
   const vehicle = vehicles.find((v) => v.id === values.vehicle)
   if (!vehicle) throw new UsageError(`--vehicle ต้องเป็น ${vehicles.map((v) => v.id).join(', ')}`)
-
   const index = buildIndex(places)
-  const from = findPlace(index, 'from', values.from)
-  const to = findPlace(index, 'to', values.to)
-  const via = values.via === undefined ? null : findPlace(index, 'via', values.via)
-  const legs = [await findLeg(from, to, via)]
-  if (values.round) legs.push(await findLeg(to, from, via))
+  return {
+    from: findPlace(index, 'from', values.from),
+    to: findPlace(index, 'to', values.to),
+    via: values.via === undefined ? null : findPlace(index, 'via', values.via),
+    round: values.round,
+    soc: soc.data,
+    vehicle,
+  }
+}
 
-  const now = new Date()
-  const rejected = new Set(candidates.flatMap((c) => (c.status === 'rejected' && c.osmId !== null ? [c.osmId] : [])))
-  const trip = createTrip(legs, mergeStations(stations, osm.stations, rejected), {
-    startPercent: soc.data,
-    reservePercent: DEFAULT_RESERVE_PERCENT,
-    dcConnector: vehicle.dcConnector,
-    kmPerPercent: vehicle.kmPerPercent,
-    now,
-  })
-  const plan = autoPlan(trip)
-  const result = evaluate(trip, plan.stops)
+async function readStations() {
+  const [stations, candidates, osm] = await Promise.all([
+    readJson('data/stations.json', z.array(stationSchema)),
+    readJson('data/candidates.json', z.array(candidateSchema)),
+    readJson('data/osm-stations.json', osmFileSchema),
+  ])
+  return mergeStations(stations, osm.stations, rejectedOsmIds(candidates))
+}
 
-  const describe = (s: MapStation) =>
-    [
-      s.name ?? s.operator ?? 'ไม่ทราบชื่อ',
-      `[${s.key}]`,
-      s.verified ? 'ตรวจแล้ว' : 'ยังไม่ได้ตรวจ',
-      s.verified && isStale(s.station, now) ? 'ข้อมูลเก่า' : '',
-      s.access === null ? 'ไม่ทราบว่าเปิดให้คนทั่วไปไหม' : '',
-    ]
-      .filter((x) => x !== '')
-      .join(' ')
-  const where = (p: OnRoute) => `กม. ${p.km.toFixed(0)}${p.backup ? ` (จุดสำรอง ห่าง ${p.offKm.toFixed(1)} กม.)` : ''} ${describe(p.station)}`
+const endsOf = ({ from, to }: Journey, leg: number) => (leg === 0 ? ([from, to] as const) : ([to, from] as const))
 
-  console.log(`\n${from.name} → ${to.name}${values.round ? ` → ${from.name}` : ''}  ${legs.map((l) => `${l.distanceKm.toFixed(0)} กม.`).join(' + ')}`)
-  console.log(`${vehicle.name}  ออกด้วย ${soc.data}%  สำรอง ${trip.reservePercent}%  1% ต่อ ${vehicle.kmPerPercent} กม. (ค่าประมาณ ทางราบ)\n`)
-  if (plan.complete) console.log(plan.stops.length === 0 ? 'ไม่ต้องแวะชาร์จ' : `แวะชาร์จ ${plan.stops.length} ครั้ง`)
-  else console.log(`วางแผนได้ถึง กม. ${plan.reachKm.toFixed(0)} หลังจากนี้ไม่พบจุดในข้อมูลของเรา อาจมีจุดที่เรายังไม่รู้`)
+function explainFailure(result: Exclude<LegsResult, { status: 'ok' }>, journey: Journey): string {
+  const title = endsOf(journey, result.leg).map((p) => p.name).join(' → ')
+  if (result.status === 'none-chosen') return `${title}: ไม่มีเส้นทางที่ผ่าน ${journey.via?.name ?? ''} ใน ${result.found} เส้นที่ได้`
+  return `${title}: ไม่มีเส้นทางขับรถ`
+}
 
-  for (const [i, { point, arrive, chargeTo }] of result.stops.entries()) {
+function printLegWarnings({ legs }: Extract<LegsResult, { status: 'ok' }>, journey: Journey): void {
+  for (const [leg, { route, snapKm }] of legs.entries()) {
+    const [start, end] = endsOf(journey, leg)
+    for (const [place, km] of [[start, snapKm.from], [end, snapKm.to]] as const) {
+      if (km > FAR_FROM_ROAD_KM) console.log(`เตือน  ${place.name} ห่างถนน ${km.toFixed(1)} กม. ไม่ได้รวมในแผน`)
+    }
+    if (route.ferries.length > 0) console.log(`เตือน  ${start.name} → ${end.name} ต้องข้ามเรือ ไม่ได้คิดแบตช่วงบนเรือ`)
+  }
+}
+
+function describePoint({ station: s, km, offKm, backup }: OnRoute, now: Date): string {
+  return [
+    `กม. ${km.toFixed(0)}`,
+    backup ? `(จุดสำรอง ห่าง ${offKm.toFixed(1)} กม.)` : '',
+    s.name ?? s.operator ?? 'ไม่ทราบชื่อ',
+    `[${s.key}]`,
+    s.verified ? 'ตรวจแล้ว' : 'ยังไม่ได้ตรวจ',
+    s.verified && isStale(s.station, now) ? 'ข้อมูลเก่า' : '',
+    s.access === null ? 'ไม่ทราบว่าเปิดให้คนทั่วไปไหม' : '',
+  ]
+    .filter((x) => x !== '')
+    .join(' ')
+}
+
+function printStops({ trip, plan, evaluation }: TripPlan): void {
+  for (const [i, { point, arrive, chargeTo }] of evaluation.stops.entries()) {
     if (arrive === null || chargeTo === null) continue
-    console.log(`\n${i + 1}. ${point.leg === 0 ? 'ขาไป' : 'ขากลับ'} ${where(point)}`)
+    console.log(`\n${i + 1}. ${point.leg === 0 ? 'ขาไป' : 'ขากลับ'} ${describePoint(point, trip.now)}`)
     console.log(`   เหลือ ${shownPercent(arrive)}% ชาร์จถึง ${shownPercent(chargeTo)}%`)
     const next = nextIfUnavailable(trip, point, arrive)
-    console.log(`   ถ้าชาร์จที่นี่ไม่ได้: ${next ? `อีก ${next.driveKm.toFixed(0)} กม. ${next.arrive <= 0 ? 'ไปไม่ถึง' : `เหลือ ${shownPercent(next.arrive)}%`} ${where(next.point)}` : 'ไม่พบจุดถัดไปในข้อมูลของเรา'}`)
-    for (const option of alternatives(trip, plan.stops, i)) console.log(`   แวะแทนได้: เหลือ ${shownPercent(option.arrive)}% ${where(option.point)}`)
+    console.log(`   ถ้าชาร์จที่นี่ไม่ได้: ${next ? `อีก ${next.driveKm.toFixed(0)} กม. ${next.arrive <= 0 ? 'ไปไม่ถึง' : `เหลือ ${shownPercent(next.arrive)}%`} ${describePoint(next.point, trip.now)}` : 'ไม่พบจุดถัดไปในข้อมูลของเรา'}`)
+    for (const option of alternatives(trip, plan.stops, i)) console.log(`   แวะแทนได้: เหลือ ${shownPercent(option.arrive)}% ${describePoint(option.point, trip.now)}`)
   }
+}
 
-  if (plan.complete && result.end.arrive !== null) console.log(`\nถึง${values.round ? from.name : to.name}เหลือ ${shownPercent(result.end.arrive)}%`)
+function printPlan({ from, to, round, soc, vehicle }: Request, routes: readonly RouteOption[], tripPlan: TripPlan): void {
+  const { trip, plan, evaluation, gaps } = tripPlan
+  console.log(`\n${from.name} → ${to.name}${round ? ` → ${from.name}` : ''}  ${routes.map((r) => `${r.distanceKm.toFixed(0)} กม.`).join(' + ')}`)
+  console.log(`${vehicle.name}  ออกด้วย ${soc}%  สำรอง ${trip.reservePercent}%  1% ต่อ ${vehicle.kmPerPercent} กม. (ค่าประมาณ ทางราบ)\n`)
+  if (plan.complete) console.log(plan.stops.length === 0 ? 'ไม่ต้องแวะชาร์จ' : `แวะชาร์จ ${plan.stops.length} ครั้ง`)
+  else console.log(`วางแผนได้ถึง กม. ${plan.reachKm.toFixed(0)} หลังจากนี้ไม่พบจุดในข้อมูลของเรา อาจมีจุดที่เรายังไม่รู้`)
+  printStops(tripPlan)
+  if (plan.complete && evaluation.end.arrive !== null) console.log(`\nถึง${round ? from.name : to.name}เหลือ ${shownPercent(evaluation.end.arrive)}%`)
   const unverified = plan.stops.filter((s) => !s.point.station.verified).length
   if (unverified > 0) console.log(`มี ${unverified} จุดที่ยังไม่ได้ตรวจ`)
-  for (const g of longGaps(trip)) console.log(`ไม่พบจุดในข้อมูลของเรา ${g.driveKm.toFixed(0)} กม. (กม. ${g.fromKm.toFixed(0)} ถึง ${g.toKm.toFixed(0)})`)
+  for (const g of gaps) console.log(`ไม่พบจุดในข้อมูลของเรา ${g.driveKm.toFixed(0)} กม. (กม. ${g.fromKm.toFixed(0)} ถึง ${g.toKm.toFixed(0)})`)
   if (plan.stops.length > 0) console.log('เช็กสถานะในแอปผู้ให้บริการก่อนออก')
+}
+
+async function main(): Promise<void> {
+  const [request, stations] = await Promise.all([readRequest(), readStations()])
+  const { from, to, via, round, soc, vehicle } = request
+  const { find } = createRouteFinder({ baseUrl: services.osrmBaseUrl })
+  const found = await findLegs(find, { from: from.at, to: to.at, round, choose: (routes) => (via ? routesVia(routes, via.at) : routes)[0] })
+  if (found.status !== 'ok') throw new UsageError(explainFailure(found, request))
+  printLegWarnings(found, request)
+  const routes = found.legs.map((l) => l.route)
+  printPlan(request, routes, planLegs(routes, stations, { startPercent: soc, reservePercent: DEFAULT_RESERVE_PERCENT, dcConnector: vehicle.dcConnector, kmPerPercent: vehicle.kmPerPercent, now: new Date() }))
 }
 
 try {

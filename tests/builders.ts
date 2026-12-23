@@ -1,5 +1,5 @@
-import type { Candidate, OsmStation, Station } from '../src/data/schema.ts'
-import type { RouteOption } from '../src/routing/osrm.ts'
+import type { Candidate, OsmStation, Station } from '../src/features/stations/domain/schema.ts'
+import type { RouteOption } from '../src/features/routing/domain/route.ts'
 
 const LAT = 14
 const LNG = 100

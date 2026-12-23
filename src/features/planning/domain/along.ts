@@ -1,7 +1,7 @@
 import { nearestPointOnLine } from '@turf/nearest-point-on-line'
-import type { MapStation } from '../data/merge.ts'
-import { distanceKm, type LngLat } from '../geo/distance.ts'
-import type { RouteOption } from '../routing/osrm.ts'
+import type { MapStation } from '../../stations/domain/merge.ts'
+import { distanceKm, type LngLat } from '../../../shared/geo/distance.ts'
+import type { RouteOption } from '../../routing/domain/route.ts'
 
 export type OnRoute = {
   station: MapStation

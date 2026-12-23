@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { mergeStations } from '../src/data/merge.ts'
-import { osmFileSchema, type OsmStation } from '../src/data/schema.ts'
-import { convertOverpass, overpassSchema, parseKw, refuseImport } from '../src/osm/convert.ts'
+import { mergeStations } from '../src/features/stations/domain/merge.ts'
+import { osmFileSchema, type OsmStation } from '../src/features/stations/domain/schema.ts'
+import { convertOverpass, overpassSchema, parseKw, refuseImport } from '../src/features/stations/infrastructure/overpass.ts'
 import { station } from './builders.ts'
 
 const node = (tags: Record<string, string>, over = {}) => ({ type: 'node', id: 1, lat: 14.8, lon: 100.65, timestamp: '2026-05-01T00:00:00Z', tags: { amenity: 'charging_station', ...tags }, ...over })

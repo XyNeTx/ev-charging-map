@@ -1,8 +1,12 @@
 import { describe, expect, test } from 'vitest'
-import { mergeStations } from '../src/data/merge.ts'
-import type { OsmStation, Station } from '../src/data/schema.ts'
-import { alternatives, autoPlan, canUse, createTrip, evaluate, isStale, longGaps, nextIfUnavailable, type Stop, type Trip } from '../src/plan/plan.ts'
-import type { RouteOption } from '../src/routing/osrm.ts'
+import { mergeStations } from '../src/features/stations/domain/merge.ts'
+import type { OsmStation, Station } from '../src/features/stations/domain/schema.ts'
+import { alternatives, nextIfUnavailable } from '../src/features/planning/domain/fallback.ts'
+import { autoPlan } from '../src/features/planning/domain/auto-plan.ts'
+import { canUse, isStale } from '../src/features/stations/domain/usable.ts'
+import { createTrip, evaluate, type Stop, type Trip } from '../src/features/planning/domain/trip.ts'
+import { longGaps } from '../src/features/planning/domain/gaps.ts'
+import type { RouteOption } from '../src/features/routing/domain/route.ts'
 import { beside, northRoute, osmStation, reversed, station } from './builders.ts'
 
 const NOW = new Date('2026-12-23T12:00:00+07:00')

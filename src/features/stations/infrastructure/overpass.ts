@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { Charger, OsmStation } from '../data/schema.ts'
+import type { Charger, OsmStation } from '../domain/schema.ts'
 
 const point = { lat: z.number(), lon: z.number() }
 const elementSchema = z.object({

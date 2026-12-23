@@ -7,6 +7,14 @@
 - npm run check:quick: type + lint
 - npm run check: ทั้งหมด ต้องผ่านก่อนบอกว่างานเสร็จ
 
+## โครงสร้าง
+แบ่งตามฟีเจอร์ใน src/features/ (stations, places, routing, planning) แล้วแบ่งชั้นในแต่ละฟีเจอร์
+- domain: กฎและสูตรล้วนๆ ห้ามเรียกเครือข่ายหรืออ่านไฟล์
+- application: ลำดับงานที่เว็บและสคริปต์ใช้ร่วมกัน รับ infrastructure เข้ามาเป็น parameter
+- infrastructure: ติดต่อบริการภายนอก
+- src/shared: ของกลางที่ไม่รู้จักฟีเจอร์ ส่วน src/app และ scripts เป็นที่ประกอบทุกชั้น
+- มีแค่ planning ที่ใช้ domain ของฟีเจอร์อื่นได้ lint บังคับกฎ import เหล่านี้
+
 ## กฎ
 - เสนอแผนก่อนเขียนโค้ด แก้เฉพาะที่สั่ง
 - 1 commit ต่อ 1 เรื่อง และต้องผ่าน npm run check

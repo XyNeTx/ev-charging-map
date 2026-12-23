@@ -1,10 +1,5 @@
 import { z } from 'zod'
-
-const text = z.string().trim().min(1)
-const dateTime = z.iso.datetime({ offset: true })
-const lat = z.number().min(-90).max(90)
-const lng = z.number().min(-180).max(180)
-const slug = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'ใช้ a-z 0-9 และ - เท่านั้น')
+import { dateTime, lat, lng, slug, text } from '../../../shared/schema-fields.ts'
 
 export const osmIdSchema = z.string().regex(/^(node|way|relation)\/\d+$/)
 export const connectorSchema = z.enum(['CCS2', 'CHAdeMO', 'Type2', 'GBT', 'other'])
@@ -60,38 +55,10 @@ export const candidateSchema = z.strictObject({
   status: z.enum(['pending', 'rejected']),
 })
 
-export const vehicleSchema = z.strictObject({
-  id: slug,
-  name: text,
-  dcConnector: connectorSchema.nullable(),
-  acConnector: connectorSchema.nullable(),
-  batteryKwh: z.number().min(5).max(250).nullable(),
-  maxDcKw: z.number().min(1).max(500).nullable(),
-  maxAcKw: z.number().min(1).max(500).nullable(),
-  kmPerPercent: z.number().min(0.5).max(15),
-  climbPercentPer100m: z.number().min(0).max(5),
-  descentPercentPer100m: z.number().min(0).max(5),
-})
-
-export const boundarySchema = z.object({
-  rings: z.array(z.array(z.tuple([lng, lat])).min(4)).min(1),
-})
-
 export type Charger = z.infer<typeof chargerSchema>
 export type Connector = z.infer<typeof connectorSchema>
 export type Station = z.infer<typeof stationSchema>
 export type Candidate = z.infer<typeof candidateSchema>
-export type Vehicle = z.infer<typeof vehicleSchema>
-
-/** เก็บเป็นแถวสั้นเพื่อให้ไฟล์เล็ก: [ชื่อ, ชื่ออังกฤษ, ลำดับจังหวัด, ระดับ, lat, lng] */
-export const placesFileSchema = z.strictObject({
-  source: text,
-  commit: text,
-  provinces: z.array(text).min(1),
-  places: z.array(z.tuple([text, z.string(), z.int().nonnegative(), z.enum(['province', 'district', 'subdistrict']), lat, lng])).min(1),
-})
-
-export type PlacesFile = z.infer<typeof placesFileSchema>
 
 export const osmStationSchema = z.strictObject({
   osmId: osmIdSchema,
