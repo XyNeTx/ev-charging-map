@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useReducedMotion } from './use-reduced-motion.ts'
+import { useReducedMotion } from './use-media.ts'
 
 /** 0 ถึง 1 ตามเวลา เริ่มใหม่เมื่อ key เปลี่ยน แต่ละ key เล่นครั้งเดียว ปิด animation ไว้ = 1 ทันที */
 export function useProgress(key: string, durationMs: number): number {

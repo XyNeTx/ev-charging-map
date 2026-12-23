@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { LngLat } from '../../../shared/geo/distance.ts'
 import { boundsOf, pointAtKm, sliceTrack, type Bounds, type Track } from '../../../shared/geo/track.ts'
 import { useProgress } from '../../../shared/ui/use-progress.ts'
-import { useReducedMotion } from '../../../shared/ui/use-reduced-motion.ts'
+import { useReducedMotion } from '../../../shared/ui/use-media.ts'
 import type { RoutePart, StationDot, StopPin } from '../application/map-view.ts'
 
 const THAILAND: Bounds = [97.3, 5.6, 105.7, 20.5]
