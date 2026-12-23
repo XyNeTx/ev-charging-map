@@ -1,0 +1,23 @@
+import { ServiceError } from './fetch-json.ts'
+
+/** คืนฟังก์ชันรอคิว ให้แต่ละงานเริ่มห่างกันอย่างน้อย gapMs งานที่ถูกยกเลิกระหว่างรอไม่กินคิว */
+export function createThrottle(gapMs: number): (signal: AbortSignal) => Promise<void> {
+  let last = -Infinity
+  return async function wait(signal) {
+    for (;;) {
+      if (signal.aborted) throw new ServiceError('aborted')
+      const left = last + gapMs - Date.now()
+      if (left <= 0) break
+      await new Promise<void>((resolve) => {
+        const done = () => {
+          clearTimeout(timer)
+          signal.removeEventListener('abort', done)
+          resolve()
+        }
+        const timer = setTimeout(done, left)
+        signal.addEventListener('abort', done, { once: true })
+      })
+    }
+    last = Date.now()
+  }
+}
