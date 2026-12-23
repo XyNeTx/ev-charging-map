@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { candidateSchema, osmFileSchema, type OsmStation } from '../src/features/stations/domain/schema.ts'
 import { placesFileSchema } from '../src/features/places/domain/schema.ts'
 import { distanceKm } from '../src/shared/geo/distance.ts'
+import { rejectedOsmIds } from '../src/features/stations/domain/merge.ts'
 import { convertOverpass, overpassSchema, refuseImport } from '../src/features/stations/infrastructure/overpass.ts'
 import { readJson } from './read-json.ts'
 
@@ -48,8 +49,7 @@ const [old, candidates, places] = await Promise.all([
   readJson('data/candidates.json', z.array(candidateSchema)),
   readJson('data/places.json', placesFileSchema),
 ])
-const rejected = new Set(candidates.flatMap((c) => (c.status === 'rejected' && c.osmId !== null ? [c.osmId] : [])))
-const { stations, issues, skipped } = convertOverpass(data, rejected)
+const { stations, issues, skipped } = convertOverpass(data, rejectedOsmIds(candidates))
 
 const refused = refuseImport(data, old.stations.length, stations.length)
 if (refused !== null) {

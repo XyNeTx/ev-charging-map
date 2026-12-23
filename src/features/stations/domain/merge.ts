@@ -1,5 +1,5 @@
 import { distanceKm } from '../../../shared/geo/distance.ts'
-import type { OsmStation, Station } from './schema.ts'
+import type { Candidate, OsmStation, Station } from './schema.ts'
 
 type Shared = Pick<Station, 'operator' | 'lat' | 'lng' | 'access' | 'chargers' | 'openHours'>
 
@@ -20,6 +20,10 @@ function samePlace(s: Station, o: OsmStation): boolean {
   const operator = operatorKey(s.operator)
   return operator !== null && operator === operatorKey(o.operator) && distanceKm([s.lng, s.lat], [o.lng, o.lat]) <= SAME_PLACE_KM
 }
+
+/** จุดใน OSM ที่ตรวจแล้วว่าไม่มีจริง */
+export const rejectedOsmIds = (candidates: readonly Candidate[]): ReadonlySet<string> =>
+  new Set(candidates.flatMap((c) => (c.status === 'rejected' && c.osmId !== null ? [c.osmId] : [])))
 
 /** จุดที่ตรวจแล้วแทนที่คู่ของมันใน OSM เสมอ รวมถึงจุดที่ปิดไปแล้ว เพื่อไม่ให้โผล่กลับมา */
 export function mergeStations(stations: readonly Station[], osm: readonly OsmStation[], rejected: ReadonlySet<string>): MapStation[] {
