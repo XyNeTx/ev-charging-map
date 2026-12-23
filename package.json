@@ -12,6 +12,7 @@
     "check:quick": "next typegen && tsc --noEmit && oxlint --type-aware --deny-warnings --report-unused-disable-directives",
     "validate": "node scripts/validate.ts",
     "build:places": "node scripts/build-places.ts",
+    "import:osm": "node scripts/import-osm.ts",
     "test": "vitest run",
     "check": "npm run check:quick && npm run validate && npm test && npm run build"
   },

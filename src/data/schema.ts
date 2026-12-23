@@ -92,3 +92,26 @@ export const placesFileSchema = z.strictObject({
 })
 
 export type PlacesFile = z.infer<typeof placesFileSchema>
+
+export const osmStationSchema = z.strictObject({
+  osmId: osmIdSchema,
+  name: text.nullable(),
+  operator: text.nullable(),
+  lat,
+  lng,
+  access: accessSchema.nullable(),
+  chargers: z.array(chargerSchema),
+  openHours: text.nullable(),
+  osmEditedAt: dateTime.nullable(),
+})
+
+/** สร้างด้วย npm run import:osm ห้ามแก้มือ importedAt เป็น null = ยังไม่เคย import */
+export const osmFileSchema = z.strictObject({
+  license: z.literal('ODbL 1.0, © OpenStreetMap contributors'),
+  importedAt: dateTime.nullable(),
+  osmTimestamp: dateTime.nullable(),
+  stations: z.array(osmStationSchema),
+})
+
+export type OsmStation = z.infer<typeof osmStationSchema>
+export type OsmFile = z.infer<typeof osmFileSchema>
