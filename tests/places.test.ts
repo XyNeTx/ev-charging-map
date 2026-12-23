@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test, vi } from 'vitest'
-import { boundarySchema, placesFileSchema } from '../src/features/stations/domain/schema.ts'
+import { boundarySchema } from '../src/shared/geo/boundary.ts'
+import { placesFileSchema } from '../src/features/places/domain/schema.ts'
 import { insideRings } from '../src/shared/geo/distance.ts'
 import { geocode } from '../src/features/places/infrastructure/photon.ts'
 import { buildIndex, exactPlaces, placeLabel, searchPlaces } from '../src/features/places/domain/search.ts'

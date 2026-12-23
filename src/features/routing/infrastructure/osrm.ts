@@ -1,8 +1,8 @@
 import { length } from '@turf/length'
 import { z } from 'zod'
-import type { LngLat } from '../../../shared/geo/distance.ts'
 import { fetchJson } from '../../../shared/http/fetch-json.ts'
 import { createThrottle } from '../../../shared/http/throttle.ts'
+import type { FindRoutes, RouteOption } from '../domain/route.ts'
 
 const position = z.tuple([z.number(), z.number()])
 const okSchema = z.object({
@@ -20,21 +20,8 @@ const okSchema = z.object({
 })
 const responseSchema = z.union([okSchema, z.object({ code: z.enum(['NoRoute', 'NoSegment']) })])
 
-export type RouteOption = {
-  geometry: LngLat[]
-  /** ระยะตาม geometry รวมช่วงเรือ */
-  distanceKm: number
-  /** ช่วงบนเรือ นับเป็น กม. จากต้นทาง ไม่คิดแบต */
-  ferries: { fromKm: number; toKm: number }[]
-}
-
-export type RouteResult =
-  | { status: 'ok'; routes: RouteOption[]; snapKm: { from: number; to: number } }
-  | { status: 'no-route' }
-  /** จุดที่ปักไกลถนนเกินไป OSRM จะเลื่อนไปถนนใกล้สุดเงียบๆ ไม่ว่าไกลแค่ไหน จึงต้องปฏิเสธเอง */
-  | { status: 'too-far-from-road'; snapKm: { from: number; to: number } }
-
 const MAX_ROUTES = 2
+/** OSRM เลื่อนจุดไปถนนใกล้สุดเงียบๆ ไม่ว่าไกลแค่ไหน จึงต้องปฏิเสธเอง */
 const MAX_SNAP_KM = 20
 
 function toOption({ geometry, legs }: z.infer<typeof okSchema>['routes'][number]): RouteOption {
@@ -64,7 +51,7 @@ export function createRouteFinder({ baseUrl, fetcher, gapMs = 1000 }: FinderOpti
   const wait = createThrottle(gapMs)
   let current = new AbortController()
 
-  async function find(from: LngLat, to: LngLat): Promise<RouteResult> {
+  const find: FindRoutes = async (from, to) => {
     current.abort()
     const mine = new AbortController()
     current = mine
