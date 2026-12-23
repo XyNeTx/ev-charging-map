@@ -18,7 +18,7 @@ const DRAW_MS = 800
 const DRIVE_MS = 1500
 const ZOOM_MS = 400
 /** เผื่อความสูงหมุดด้านบน และเครดิตกับคำอธิบายสีด้านล่าง */
-const PADDING = { top: 64, left: 40, right: 40, bottom: 72 }
+const PADDING = { top: 64, left: 40, right: 40, bottom: 112 }
 
 export type TripMapProps = {
   styleUrl: string
