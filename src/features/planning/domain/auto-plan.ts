@@ -2,7 +2,7 @@ import { canUse, isStale, matchingChargers } from '../../stations/domain/usable.
 import type { OnRoute } from './along.ts'
 import { arrive, destination, kmAtPercent, walk, type Stop, type Trip } from './trip.ts'
 
-const CHARGE_TO = 80
+export const CHARGE_TO = 80
 const MIN_APART_KM = 20
 const MAX_STOPS = 25
 const SIMILAR_KM = 10

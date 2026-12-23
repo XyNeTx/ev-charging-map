@@ -1,0 +1,89 @@
+import type { Vehicle } from '../domain/vehicle.ts'
+import { canUse, matchingChargers } from '../../stations/domain/usable.ts'
+import type { MapStation } from '../../stations/domain/merge.ts'
+import type { OnRoute } from '../domain/along.ts'
+import { batteryStatus, detourKm, drivenKm } from '../domain/battery.ts'
+import { longGaps, type Gap } from '../domain/gaps.ts'
+import { arrive, evaluate, walk, type Stop, type Trip } from '../domain/trip.ts'
+import { replanRest } from './plan-edit.ts'
+
+export type Answer =
+  | { kind: 'ok'; stops: number; arrive: number }
+  /** หมดกลางทาง จัดจุดที่เหลือใหม่ช่วยได้ */
+  | { kind: 'empty'; km: number }
+  /** ต่ำกว่าแบตสำรอง จัดจุดที่เหลือใหม่ช่วยได้ */
+  | { kind: 'low' }
+  /** ไม่พบจุดที่ไปต่อได้ */
+  | { kind: 'stuck'; km: number }
+
+/** บรรทัดบนสุดของแผน */
+export function answerOf(trip: Trip, stops: readonly Stop[]): Answer {
+  const { end, emptyKm, stops: arrivals } = evaluate(trip, stops)
+  if (end.arrive !== null && end.status === 'ok' && arrivals.every((s) => s.status === 'ok')) return { kind: 'ok', stops: stops.length, arrive: end.arrive }
+  const rest = replanRest(trip, stops)
+  if (!rest.helps) return { kind: 'stuck', km: rest.reachKm }
+  return emptyKm === null ? { kind: 'low' } : { kind: 'empty', km: emptyKm }
+}
+
+export type Segment = {
+  /** ระยะขับ รวมออกจากจุดก่อนหน้าและเข้าจุดถัดไป */
+  driveKm: number
+  /** % ตอนออก null = ไปไม่ถึงต้นช่วงนี้ */
+  leave: number | null
+  arrive: number | null
+  points: { point: OnRoute; arrive: number | null }[]
+  gaps: Gap[]
+  /** แบตเมื่อถึงปลายทางก่อนเริ่มขากลับ undefined = ไม่ได้กลับรถในช่วงนี้ */
+  turn: { arrive: number | null } | undefined
+}
+
+/** ช่วงระหว่างจุดแวะ มีมากกว่าจำนวนจุดแวะ 1 เสมอ */
+export function segmentsOf(trip: Trip, stops: readonly Stop[]): Segment[] {
+  const gaps = longGaps(trip)
+  const { stops: arrivals, end } = evaluate(trip, stops)
+  return [...stops.map((s) => s.point), null].map((to, i) => {
+    const reached = arrivals.slice(0, i).every((s) => s.status !== 'unreachable')
+    const { from } = walk(trip, stops.slice(0, i))
+    const toKm = to?.km ?? trip.totalKm
+    const at = (km: number, offKm: number) => (reached ? arrive(trip, from, { km, offKm }) : null)
+    const inside = (km: number) => km >= from.km && km < toKm
+    const stopKeys = [stops[i - 1], stops[i]].map((s) => s?.point)
+    return {
+      driveKm: detourKm(from.offKm) + drivenKm(from.km, toKm, trip.ferries) + detourKm(to?.offKm ?? 0),
+      leave: reached ? from.percent : null,
+      arrive: (to ? arrivals[i] : end)?.arrive ?? null,
+      points: trip.points.filter((p) => inside(p.km) && !stopKeys.includes(p)).map((point) => ({ point, arrive: at(point.km, point.offKm) })),
+      gaps: gaps.filter((g) => inside(g.fromKm)),
+      turn: trip.turnKm !== null && inside(trip.turnKm) ? { arrive: at(trip.turnKm, 0) } : undefined,
+    }
+  })
+}
+
+export type StationFilter = { hub: boolean; fast: boolean; verified: boolean; operator: string | null }
+export const NO_FILTER: StationFilter = { hub: false, fast: false, verified: false, operator: null }
+
+const HUB_HEADS = 4
+const FAST_KW = 150
+
+/** ไม่รู้จำนวนหัว = ไม่นับเป็น hub, ไม่รู้ kW = ไม่ผ่าน filter kW */
+export function passes(station: MapStation, connector: Vehicle['dcConnector'], filter: StationFilter): boolean {
+  const heads = matchingChargers(station, connector)
+  if (filter.hub && heads.reduce((sum, c) => sum + (c.count ?? 0), 0) < HUB_HEADS) return false
+  if (filter.fast && !heads.some((c) => (c.kw ?? 0) >= FAST_KW)) return false
+  if (filter.verified && !station.verified) return false
+  return filter.operator === null || station.operator === filter.operator
+}
+
+export type ChangeOption = { point: OnRoute; arrive: number; low: boolean }
+
+/** จุดที่ไปถึงได้จากจุดก่อนหน้า: ไม่ต่ำกว่าสำรองเรียงจากไกลสุดก่อน แล้วตามด้วยจุดที่ต่ำกว่าสำรอง */
+export function changeOptions(trip: Trip, stops: readonly Stop[], index: number): ChangeOption[] {
+  const { from } = walk(trip, stops.slice(0, index))
+  const previous = stops[index - 1]?.point
+  return trip.points
+    .filter((p) => p.km > from.km && p.station.key !== previous?.station.key && canUse(p.station, trip.dcConnector))
+    .map((point) => ({ point, arrive: arrive(trip, from, point) }))
+    .filter((o) => batteryStatus(o.arrive, trip.reservePercent) !== 'unreachable')
+    .map((o) => ({ ...o, low: o.arrive < trip.reservePercent }))
+    .toSorted((a, b) => Number(a.low) - Number(b.low) || b.point.km - a.point.km)
+}

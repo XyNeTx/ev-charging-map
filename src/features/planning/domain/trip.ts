@@ -11,7 +11,13 @@ type Settings = Pick<Vehicle, 'dcConnector' | 'kmPerPercent'> & {
   now: Date
 }
 
-export type Trip = Settings & { totalKm: number; ferries: Ferries; points: readonly OnRoute[] }
+export type Trip = Settings & {
+  totalKm: number
+  /** กม. ที่ถึงปลายทางแล้วเริ่มขากลับ null = ขาเดียว */
+  turnKm: number | null
+  ferries: Ferries
+  points: readonly OnRoute[]
+}
 export type Stop = { point: OnRoute; chargeTo: number }
 
 /** legs = ขาไป และขากลับถ้ามี */
@@ -22,7 +28,8 @@ export function createTrip(legs: readonly RouteOption[], stations: readonly MapS
     for (const f of leg.ferries) ferries.push({ fromKm: totalKm + f.fromKm, toKm: totalKm + f.toKm })
     totalKm += leg.distanceKm
   }
-  return { ...settings, totalKm, ferries, points: stationsAlong(legs, stations) }
+  const turnKm = legs.length > 1 ? (legs[0]?.distanceKm ?? null) : null
+  return { ...settings, totalKm, turnKm, ferries, points: stationsAlong(legs, stations) }
 }
 
 export type At = Pick<OnRoute, 'km' | 'offKm'>
