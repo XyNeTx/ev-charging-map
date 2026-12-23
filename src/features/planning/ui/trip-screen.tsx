@@ -70,7 +70,7 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
   const [towns, setTowns] = useState<readonly Town[]>([])
   const [attempt, setAttempt] = useState(0)
   const [now] = useState(() => new Date())
-  const { stack, open, close, replace } = useOverlay<Overlay>()
+  const { stack, open, close, closeAll, replace } = useOverlay<Overlay>()
   const top = stack.at(-1)
   const loadIndex = useCallback(async () => (await loadPlaces()).index, [loadPlaces])
 
@@ -317,7 +317,7 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
             }
             otherRoute={twoRoutes}
             view={wide || mapFailed ? null : { map: mapOpen, onMap: openMap, onList: close }}
-            onBack={() => window.history.go(mapOpen ? -2 : -1)}
+            onBack={closeAll}
             onReplan={() => edit(replanRest(view.trip, view.stops).stops, 'จัดจุดแวะให้ใหม่แล้ว', 'replan', null)}
             onChange={(index) => open({ kind: 'change', index })}
             onOpen={(point) => open({ kind: 'station', point })}
