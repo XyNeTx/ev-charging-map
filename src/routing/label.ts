@@ -23,3 +23,6 @@ export function labelRoutes(routes: readonly RouteOption[], towns: readonly Town
     return best ? `ผ่าน${best.name}` : i === 0 ? 'ทางสั้นที่สุด' : 'อีกทางหนึ่ง'
   })
 }
+
+/** เส้นทางที่ผ่านใกล้เมืองนั้น โดยไม่บังคับขับเข้ากลางเมือง */
+export const routesVia = (routes: readonly RouteOption[], at: LngLat) => routes.filter((r) => gapTo(at, r.geometry) <= PASSES_KM)
