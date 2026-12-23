@@ -35,7 +35,7 @@ export function StopSheet({ trip, point, arrive, chargeTo, maxDcKw, apps, onChar
     <Sheet title={stationName(station)} onClose={onClose}>
       <p className="text-muted">{`กม. ${point.km.toFixed(0)}${trip.turnKm === null ? '' : point.leg === 0 ? ' ขาไป' : ' ขากลับ'}`}</p>
       {pointWarnings(point, trip).length > 0 && <p className="mt-1 text-note text-low">{pointWarnings(point, trip).join(' · ')}</p>}
-      <dl className="mt-4 flex gap-8">
+      <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-2">
         <div>
           <dt className="text-note text-muted">มาถึงเหลือ</dt>
           <dd className={`text-[2.5rem] leading-tight font-light ${reachable ? (arrive < trip.reservePercent ? 'text-low' : '') : 'text-danger'}`}>{reachable ? `${shownPercent(arrive)}%` : 'ไปไม่ถึง'}</dd>

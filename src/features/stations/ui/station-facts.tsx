@@ -48,9 +48,9 @@ export function StationFacts({ station: s, connector, maxDcKw, road }: Props) {
 
 function Fact({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[7rem_1fr] gap-3 py-3">
-      <dt className="text-muted">{name}</dt>
-      <dd>{children}</dd>
+    <div className="flex flex-wrap gap-x-3 py-3">
+      <dt className="w-28 text-muted">{name}</dt>
+      <dd className="min-w-0 flex-[1_1_10rem]">{children}</dd>
     </div>
   )
 }

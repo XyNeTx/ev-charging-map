@@ -23,7 +23,7 @@ export function ChangeSheet({ trip, stops, index, onPick, onClose }: Props) {
   return (
     <Sheet title="เปลี่ยนจุดแวะ" onClose={onClose}>
       <p className="text-muted">จุดที่ไปถึงได้จากจุดก่อนหน้า จุดหลังจากนี้จะจัดใหม่</p>
-      <fieldset className="mt-3 flex flex-wrap gap-2">
+      <fieldset className="mt-3 flex min-w-0 flex-wrap gap-2">
         <legend className="sr-only">กรองจุดชาร์จ</legend>
         {toggles.map(({ key, label }) => (
           <label key={key} className="flex min-h-11 cursor-pointer items-center rounded-chip bg-lavender px-4 text-plum-deep has-checked:bg-plum has-checked:text-surface has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink">
@@ -32,7 +32,7 @@ export function ChangeSheet({ trip, stops, index, onPick, onClose }: Props) {
           </label>
         ))}
         {operators.length > 1 && (
-          <select aria-label="ผู้ให้บริการ" value={filter.operator ?? ''} onChange={(e) => setFilter({ ...filter, operator: e.target.value === '' ? null : e.target.value })} className="min-h-11 max-w-full rounded-chip border border-control bg-surface px-4">
+          <select aria-label="ผู้ให้บริการ" value={filter.operator ?? ''} onChange={(e) => setFilter({ ...filter, operator: e.target.value === '' ? null : e.target.value })} className="min-h-11 min-w-0 max-w-full rounded-chip border border-control bg-surface px-4">
             <option value="">ผู้ให้บริการทั้งหมด</option>
             {operators.map((name) => (
               <option key={name} value={name}>
@@ -48,8 +48,8 @@ export function ChangeSheet({ trip, stops, index, onPick, onClose }: Props) {
           const using = point === current
           return (
             <li key={`${point.station.key} ${point.leg}`}>
-              <button type="button" onClick={() => (using ? onClose() : onPick(point))} className="flex min-h-13 w-full items-start gap-3 py-3 text-left">
-                <span className="min-w-0 flex-1">
+              <button type="button" onClick={() => (using ? onClose() : onPick(point))} className="flex min-h-13 w-full flex-wrap items-start justify-end gap-x-3 py-3 text-left">
+                <span className="min-w-0 flex-[1_1_11rem]">
                   <span className="block text-name">{stationName(point.station)}</span>
                   <span className="block text-note text-muted">{`กม. ${point.km.toFixed(0)} ${describeChargers(point.station.chargers)}`}</span>
                   {using && <span className="block text-note font-medium text-plum">แวะอยู่</span>}

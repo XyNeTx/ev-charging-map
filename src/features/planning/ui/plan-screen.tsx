@@ -117,24 +117,26 @@ type StopCardProps = { trip: Trip; number: number; stop: Evaluation['stops'][num
 function StopCard({ trip, number, stop: { point, arrive, chargeTo, status }, onOpen, onChange }: StopCardProps) {
   const { station } = point
   return (
-    <div className="flex items-start gap-3 rounded-[1.25rem] bg-ground p-3">
-      <span aria-hidden className={`grid size-7 shrink-0 place-items-center rounded-full text-note font-medium ${station.verified ? 'bg-plum text-surface' : 'border-2 border-dashed border-plum bg-surface text-plum'}`}>
-        {number}
-      </span>
-      <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
-        <span className="sr-only">{`จุดแวะที่ ${number} `}</span>
-        <span className="block text-name underline decoration-line underline-offset-4">{stationName(station)}</span>
-        <span className="block text-note text-muted">{`กม. ${point.km.toFixed(0)}${trip.turnKm === null ? '' : point.leg === 0 ? ' ขาไป' : ' ขากลับ'}`}</span>
-        <span className="mt-1 block font-medium">
-          <span className={toneOf(status)}>{leftText(arrive)}</span>
-          {chargeTo !== null && ` ชาร์จถึง ${shownPercent(chargeTo)}%`}
+    <div className="flex flex-wrap items-start justify-end gap-3 rounded-[1.25rem] bg-ground p-3">
+      <div className="flex min-w-0 flex-[1_1_10rem] items-start gap-3">
+        <span aria-hidden className={`grid size-7 shrink-0 place-items-center rounded-full text-note font-medium ${station.verified ? 'bg-plum text-surface' : 'border-2 border-dashed border-plum bg-surface text-plum'}`}>
+          {number}
         </span>
-        {pointWarnings(point, trip).map((w) => (
-          <span key={w} className="block text-note text-low">
-            {w}
+        <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
+          <span className="sr-only">{`จุดแวะที่ ${number} `}</span>
+          <span className="block text-name underline decoration-line underline-offset-4">{stationName(station)}</span>
+          <span className="block text-note text-muted">{`กม. ${point.km.toFixed(0)}${trip.turnKm === null ? '' : point.leg === 0 ? ' ขาไป' : ' ขากลับ'}`}</span>
+          <span className="mt-1 block font-medium">
+            <span className={toneOf(status)}>{leftText(arrive)}</span>
+            {chargeTo !== null && ` ชาร์จถึง ${shownPercent(chargeTo)}%`}
           </span>
-        ))}
-      </button>
+          {pointWarnings(point, trip).map((w) => (
+            <span key={w} className="block text-note text-low">
+              {w}
+            </span>
+          ))}
+        </button>
+      </div>
       <button type="button" onClick={onChange} aria-label={`เปลี่ยนจุดแวะที่ ${number}`} className="button-soft min-h-11 shrink-0 rounded-control px-4">
         เปลี่ยน
       </button>
