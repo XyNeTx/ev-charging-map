@@ -9,10 +9,10 @@ const connectorName = (c: string) => (c === 'other' ? 'หัวอื่น' : 
 
 const OTHER = 'other'
 
-type Props = { car: CarSettings | null; vehicles: readonly Vehicle[]; onSave: (car: CarSettings) => void; onClose: () => void }
+type Props = { car: CarSettings | null; vehicles: readonly Vehicle[]; onSave: (car: CarSettings) => void; onAbout: () => void; onClose: () => void }
 
 /** ค่ามีผลเมื่อกด "ใช้ค่านี้" ปิดแผ่น = ไม่บันทึก */
-export function CarSheet({ car, vehicles, onSave, onClose }: Props) {
+export function CarSheet({ car, vehicles, onSave, onAbout, onClose }: Props) {
   const [choice, setChoice] = useState(car ? (car.id ?? OTHER) : (vehicles[0]?.id ?? OTHER))
   const [errors, setErrors] = useState<CarErrors>({})
   const vehicle = vehicles.find((v) => v.id === choice)
@@ -95,6 +95,9 @@ export function CarSheet({ car, vehicles, onSave, onClose }: Props) {
         <p className="mt-4 text-note text-muted">ค่ารถเก็บในเครื่องนี้เท่านั้น ระยะจริงขึ้นกับความเร็ว แอร์ และเส้นทาง</p>
         <button type="submit" className="button-main mt-4 min-h-13 w-full rounded-control px-4 text-name">
           ใช้ค่านี้
+        </button>
+        <button type="button" onClick={onAbout} className="mt-3 min-h-11 w-full text-plum underline underline-offset-4">
+          เกี่ยวกับเว็บนี้และที่มาของข้อมูล
         </button>
       </form>
     </Sheet>

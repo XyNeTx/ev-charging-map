@@ -20,7 +20,7 @@ export function Sheet({ title, onClose, children }: Props) {
         e.preventDefault()
         onClose()
       }}
-      className="sheet fixed inset-x-0 top-auto bottom-0 mx-auto flex h-[92dvh] max-h-none w-full max-w-[37.5rem] flex-col rounded-t-panel bg-surface text-ink"
+      className="sheet fixed inset-x-0 top-auto bottom-0 mx-auto flex h-[92dvh] max-h-none w-full max-w-[37.5rem] flex-col lg:mx-0 lg:max-w-[420px] rounded-t-panel bg-surface text-ink"
     >
       <header className="flex items-center justify-between gap-3 px-5 pt-5 pb-1">
         <h2 id={titleId} className="text-title font-light">

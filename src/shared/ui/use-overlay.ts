@@ -16,5 +16,7 @@ export function useOverlay<T>() {
     setStack((s) => [...s, overlay])
   }, [])
   const close = useCallback(() => window.history.back(), [])
-  return { stack, open, close }
+  /** เปลี่ยนอันบนสุดโดยไม่เพิ่มจำนวนครั้งที่ต้องกด back */
+  const replace = useCallback((overlay: T) => setStack((s) => [...s.slice(0, -1), overlay]), [])
+  return { stack, open, close, replace }
 }

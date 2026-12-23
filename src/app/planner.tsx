@@ -3,6 +3,7 @@ import candidatesJson from '../../data/candidates.json'
 import osmJson from '../../data/osm-stations.json'
 import stationsJson from '../../data/stations.json'
 import vehiclesJson from '../../data/vehicles.json'
+import { nearestArea, roughArea } from '../features/places/domain/area.ts'
 import { osmPlacesFileSchema, placesFileSchema } from '../features/places/domain/schema.ts'
 import { buildIndex, buildLandmarkIndex } from '../features/places/domain/search.ts'
 import { geocode } from '../features/places/infrastructure/photon.ts'
@@ -24,7 +25,14 @@ let places: Promise<Places> | null = null
 async function importPlaces(): Promise<Places> {
   const [admin, landmarks] = await Promise.all([import('../../data/places.json'), import('../../data/osm-places.json')])
   const file = placesFileSchema.parse(admin.default)
-  return { index: [...buildIndex(file), ...buildLandmarkIndex(osmPlacesFileSchema.parse(landmarks.default))], towns: file.places.filter((p) => p[3] === 'province').map(([name, , , , lat, lng]) => ({ name, at: [lng, lat] })) }
+  return {
+    index: [...buildIndex(file), ...buildLandmarkIndex(osmPlacesFileSchema.parse(landmarks.default))],
+    towns: file.places.filter((p) => p[3] === 'province').map(([name, , , , lat, lng]) => ({ name, at: [lng, lat] })),
+    areaOf: (at) => {
+      const { district, province } = nearestArea(file, at)
+      return roughArea(district, province)
+    },
+  }
 }
 
 /** ไฟล์ใหญ่ โหลดเมื่อใช้ครั้งแรก พลาดแล้วลองใหม่ได้ */
@@ -39,5 +47,5 @@ async function loadPlaces(): Promise<Places> {
 }
 
 export default function Planner() {
-  return <TripScreen findRoutes={find} searchElsewhere={searchElsewhere} loadPlaces={loadPlaces} stations={stations} vehicles={vehicles} operatorApps={operatorApps} />
+  return <TripScreen findRoutes={find} searchElsewhere={searchElsewhere} loadPlaces={loadPlaces} stations={stations} vehicles={vehicles} operatorApps={operatorApps} mapStyleUrl={services.mapStyleUrl} reportUrl={services.reportUrl} />
 }
