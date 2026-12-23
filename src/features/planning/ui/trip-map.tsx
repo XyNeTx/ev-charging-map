@@ -33,6 +33,8 @@ export type TripMapProps = {
   planning: boolean
   /** เปลี่ยนเมื่อเส้นทางเปลี่ยน */
   routeKey: string
+  /** false = ถูกแผงบังอยู่ */
+  visible: boolean
   picking: boolean
   onPick: (at: LngLat) => void
   onOpenStop: (number: number) => void
@@ -41,7 +43,7 @@ export type TripMapProps = {
 
 const lines = (parts: LngLat[][]) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'MultiLineString' as const, coordinates: parts.map((l) => l.map((p) => [...p])) } })
 
-export function TripMap({ styleUrl, ends, track, parts, open, pins, dots, planning, routeKey, picking, onPick, onOpenStop, onFail }: TripMapProps) {
+export function TripMap({ styleUrl, ends, track, parts, open, pins, dots, planning, routeKey, visible, picking, onPick, onOpenStop, onFail }: TripMapProps) {
   const map = useRef<MapRef>(null)
   /** style พร้อม เริ่มซูมและวาดเส้นได้ ไม่ต้องรอภาพแผนที่ครบ */
   const [ready, setReady] = useState(false)
@@ -65,13 +67,15 @@ export function TripMap({ styleUrl, ends, track, parts, open, pins, dots, planni
     const shown = opened.length > 0 ? opened.flat() : track ? track.legs.flatMap((l) => l.line) : ends.map((e) => e.at)
     return boundsOf(shown) ?? THAILAND
   }, [opened, track, ends])
-  const focusKey = focus.join()
+  const focusKey = `${focus.join()} ${visible}`
   const fitted = useRef('')
   useEffect(() => {
-    if (!ready || fitted.current === focusKey) return
+    if (!ready || !visible || fitted.current === focusKey) return
     fitted.current = focusKey
+    // เปิดจากที่ถูกบังอยู่ ขนาดเพิ่งเปลี่ยน
+    map.current?.resize()
     map.current?.fitBounds(focus, { padding: PADDING, maxZoom: 12, duration: reduced ? 0 : ZOOM_MS })
-  }, [ready, focus, focusKey, reduced])
+  }, [ready, visible, focus, focusKey, reduced])
 
   const car = planning && track && progress < 1 ? pointAtKm(track, shownKm) : null
   return (

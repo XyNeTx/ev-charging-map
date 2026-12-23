@@ -6,12 +6,9 @@ import dynamic from 'next/dynamic'
 export const PlannerLoader = dynamic(() => import('./planner.tsx'), {
   ssr: false,
   loading: () => (
-    <div className="shell">
-      <main className="shell-panel px-5 pt-6">
-        <h1 className="text-title font-light">จะไปไหน</h1>
-        <p className="mt-5 text-muted">กำลังเปิด</p>
-      </main>
-      <div className="shell-map" />
-    </div>
+    <main className="scenery min-h-dvh">
+      <div aria-hidden className="gantry" />
+      <h1 className="p-6 text-title font-semibold">กำลังเปิด</h1>
+    </main>
   ),
 })

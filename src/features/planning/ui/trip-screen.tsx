@@ -1,17 +1,21 @@
-import { ArrowUpDown, Car, ChevronRight } from 'lucide-react'
+import { ArrowRight, ArrowUpDown } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { readStored, writeStored } from '../../../shared/browser/storage.ts'
 import { createTrack } from '../../../shared/geo/track.ts'
 import type { LngLat } from '../../../shared/geo/distance.ts'
+import { Caution, Diamond } from '../../../shared/ui/caution.tsx'
 import { ErrorBoundary } from '../../../shared/ui/error-boundary.tsx'
+import { Hanging } from '../../../shared/ui/hanging.tsx'
+import { useMedia } from '../../../shared/ui/use-media.ts'
 import { useOverlay } from '../../../shared/ui/use-overlay.ts'
+import { useSheen } from '../../../shared/ui/use-sheen.ts'
 import type { Place } from '../../places/domain/schema.ts'
 import { exactPlaces, type PlaceIndex } from '../../places/domain/search.ts'
 import { PlaceSearch, type SearchElsewhere } from '../../places/ui/place-search.tsx'
 import { labelRoutes, similarRoute, type Town } from '../../routing/domain/label.ts'
 import type { FindRoutes, RouteOption } from '../../routing/domain/route.ts'
 import type { MapStation } from '../../stations/domain/merge.ts'
-import { stationName } from '../../stations/ui/labels.ts'
+import { shortName } from '../../stations/ui/labels.ts'
 import type { OperatorApp } from '../../stations/ui/station-links.tsx'
 import { carSettingsSchema, type CarSettings } from '../application/car-settings.ts'
 import { placeStop, removeStop, replanRest, setChargeTo } from '../application/plan-edit.ts'
@@ -19,7 +23,7 @@ import { routeParts, stationDots, stopPins } from '../application/map-view.ts'
 import { answerOf, segmentsOf, type Segment } from '../application/plan-view.ts'
 import { emptyTripForm, isSamePlace, tripFormReducer, tripFormSchema } from '../application/trip-form.ts'
 import type { OnRoute } from '../domain/along.ts'
-import { shownPercent } from '../domain/battery.ts'
+import { DEFAULT_RESERVE_PERCENT, shownPercent } from '../domain/battery.ts'
 import { createTrip, evaluate, type Evaluation, type Stop, type Trip } from '../domain/trip.ts'
 import type { Vehicle } from '../domain/vehicle.ts'
 import { AboutSheet } from './about-sheet.tsx'
@@ -27,8 +31,8 @@ import { CarSheet } from './car-sheet.tsx'
 import { ChangeSheet } from './change-sheet.tsx'
 import { PlanScreen } from './plan-screen.tsx'
 import { StopSheet } from './stop-sheet.tsx'
-import { answerText, Credits, LookupFailed, RouteNotices, UnverifiedNotice } from './trip-answer.tsx'
-import { PlaceField, RoundTripSwitch, RouteChoice, StartPercentSlider } from './trip-fields.tsx'
+import { answerText, Credits, LookupBusy, LookupFailed, RouteNotices, UnverifiedNotice } from './trip-answer.tsx'
+import { CarButton, PlaceField, RoundTripSwitch, RouteChoice, StartPercentSlider } from './trip-fields.tsx'
 import { UndoToast } from './undo-toast.tsx'
 import { usePlan } from './use-plan.ts'
 import { useRoutes } from './use-routes.ts'
@@ -49,12 +53,15 @@ type Props = {
   reportUrl: string | null
 }
 
-type Overlay = { kind: 'from' | 'to' | 'car' | 'plan' | 'about' } | { kind: 'pick'; end: 'from' | 'to' } | { kind: 'change'; index: number } | { kind: 'station'; point: OnRoute }
+type Overlay = { kind: 'from' | 'to' | 'car' | 'plan' | 'map' | 'about' } | { kind: 'pick'; end: 'from' | 'to' } | { kind: 'change'; index: number } | { kind: 'station'; point: OnRoute }
 
 const FORM_KEY = 'trip'
 const CAR_KEY = 'car'
 const session = () => window.sessionStorage
 const local = () => window.localStorage
+/** ตรงกับ .shell ใน globals.css */
+const WIDE = '(min-width: 1024px)'
+const NEXT_LABELS = { from: 'เลือกต้นทาง', to: 'เลือกปลายทาง', car: 'เลือกรถเพื่อดูจุดชาร์จ', plan: 'ดูจุดแวะชาร์จ' }
 const EXAMPLES = ['เพชรบูรณ์', 'เชียงใหม่', 'นครราชสีมา']
 
 export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, vehicles, operatorApps, mapStyleUrl, reportUrl }: Props) {
@@ -109,9 +116,28 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
   const homeScroll = useRef<number | null>(null)
   const panel = useRef<HTMLDivElement>(null)
   const [expanded, setExpanded] = useState<number | null>(null)
-  const [parkedAt, setParkedAt] = useState<number | null>(null)
+  const [chosen, setChosen] = useState<number | null>(null)
+  useSheen(panel)
+
+  // จอกว้างเห็นแผนที่ตลอด จอเล็กเห็นเมื่อเปิดดูหรือกำลังเลือกจุด โหลดเมื่อเห็นครั้งแรก
   const [mapFailed, setMapFailed] = useState(false)
+  const wide = useMedia(WIDE)
+  const picking = top?.kind === 'pick' && !mapFailed ? top.end : null
+  const mapOpen = !mapFailed && (picking !== null || (planOpen && stack.some((o) => o.kind === 'map')))
+  const mapVisible = wide || mapOpen
+  const [mapUsed, setMapUsed] = useState(mapVisible)
+  if (mapVisible && !mapUsed) setMapUsed(true)
+  const mapOnly = mapOpen && !wide
+  const mapLost = mapFailed && (top?.kind === 'map' || top?.kind === 'pick')
+  useEffect(() => {
+    if (mapLost) close()
+  }, [mapLost, close])
+  const listScroll = useRef(0)
   useLayoutEffect(() => {
+    if (!mapOnly) panel.current?.scrollTo(0, listScroll.current)
+  }, [mapOnly])
+  useLayoutEffect(() => {
+    listScroll.current = 0
     if (planOpen) panel.current?.scrollTo(0, 0)
     else if (homeScroll.current !== null) {
       panel.current?.scrollTo(0, homeScroll.current)
@@ -123,10 +149,10 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
     dispatch({ type: 'place', end, place })
     close()
   }
-  /** chosen = จุดที่ผู้ใช้เพิ่งเลือก */
-  function edit(next: readonly Stop[], message: string, tag: string, chosen: OnRoute | null) {
-    const index = next.findIndex((s) => s.point === chosen)
-    setParkedAt(index === -1 ? null : index)
+  /** picked = จุดที่ผู้ใช้เพิ่งเลือก */
+  function edit(next: readonly Stop[], message: string, tag: string, picked: OnRoute | null) {
+    const index = next.findIndex((s) => s.point === picked)
+    setChosen(index === -1 ? null : index)
     apply(next, message, tag)
   }
   const failMap = useCallback(() => setMapFailed(true), [])
@@ -172,105 +198,102 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
       : []
   const names = { from: from?.name ?? '', to: to?.name ?? '', end: (round ? from : to)?.name ?? '' }
   const text = view && answerText(view.answer, names.end, view.trip.reservePercent)
-  const routeChoice = options && twoRoutes && (
-    <RouteChoice options={options.map((r, i) => ({ label: labels[i] ?? '', km: r.distanceKm }))} selected={options.findIndex((r) => r === go)} onSelect={(routeIndex) => dispatch({ type: 'route', routeIndex })} />
-  )
   const notices = legs && <RouteNotices routes={legs} offRoad={offRoad} />
+  const mapNotice = mapFailed && <Caution>เปิดแผนที่ไม่ได้ แผนยังใช้ได้ตามปกติ</Caution>
+
+  function openPlan() {
+    homeScroll.current = panel.current?.scrollTop ?? 0
+    setExpanded(null)
+    setChosen(null)
+    open({ kind: 'plan' })
+  }
+  function openMap() {
+    listScroll.current = panel.current?.scrollTop ?? 0
+    open({ kind: 'map' })
+  }
+  const nextStep = missing ?? (!car ? 'car' : view ? 'plan' : null)
 
   return (
-    <div className="shell">
+    <div className={`shell ${mapOnly ? 'shell-show-map' : ''}`}>
       <div ref={panel} className="shell-panel">
-        {mapFailed && <p className="bg-low-tint px-5 py-3 text-low">เปิดแผนที่ไม่ได้ แผนยังใช้ได้ตามปกติ</p>}
-        <main hidden={planOpen} className="mx-auto max-w-[37.5rem] px-4 pt-6 pb-8 min-[360px]:px-5">
-          <h1 className="text-title font-light">จะไปไหน</h1>
-          {top?.kind === 'pick' && (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-control bg-lavender p-4 text-plum-deep">
-              <output>{`แตะแผนที่เพื่อเลือก${top.end === 'from' ? 'ต้นทาง' : 'ปลายทาง'}`}</output>
-              <button type="button" onClick={close} className="min-h-11 rounded-control px-3 underline">
-                ยกเลิก
+        {picking && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b-3 border-ink bg-surface py-2.5 pr-3 pl-5 font-medium">
+            <output className="min-w-0 flex-1">{`แตะแผนที่เพื่อเลือก${picking === 'from' ? 'ต้นทาง' : 'ปลายทาง'}`}</output>
+            <button type="button" onClick={close} className="button-soft">
+              ยกเลิก
+            </button>
+          </div>
+        )}
+        <main hidden={planOpen || mapOnly} className="scenery flex min-h-full flex-col">
+          <h1 className="sr-only">จะไปไหน</h1>
+          <div aria-hidden className="gantry" />
+          <div className="mx-auto w-full max-w-[37.5rem]">
+            <Hanging swing={`${from?.at.join()} ${to?.at.join()}`} className="divide-y-3 divide-surface">
+              <PlaceField end="from" place={from} onOpen={() => open({ kind: 'from' })} />
+              <PlaceField end="to" place={to} onOpen={() => open({ kind: 'to' })} />
+              <button type="button" aria-label="สลับต้นทางกับปลายทาง" disabled={from === null && to === null} onClick={() => dispatch({ type: 'swap' })} className="button-round absolute top-1/2 right-2.5 -translate-y-1/2 border-surface! bg-surface text-sign disabled:opacity-60">
+                <ArrowUpDown aria-hidden size={22} strokeWidth={3} />
               </button>
+            </Hanging>
+          </div>
+          <div className="mt-5 flex flex-1 flex-col rounded-t-panel bg-surface">
+            <div className="mx-auto flex w-full max-w-[37.5rem] flex-1 flex-col gap-5 px-4 pt-5">
+              {to === null && (
+                <ul aria-label="ตัวอย่างปลายทาง" className="flex flex-wrap gap-2">
+                  {EXAMPLES.map((name) => (
+                    <li key={name}>
+                      <button type="button" onClick={() => void pickExample(name)} className="button-soft">
+                        {name}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <StartPercentSlider value={startPercent} reserve={car?.reservePercent ?? DEFAULT_RESERVE_PERCENT} onChange={(value) => dispatch({ type: 'startPercent', startPercent: value })} />
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-2.5">
+                <RoundTripSwitch checked={round} onChange={(checked) => dispatch({ type: 'round', round: checked })} />
+                <CarButton name={car?.name ?? null} onOpen={() => open({ kind: 'car' })} />
+              </div>
+              {mapNotice}
+              {samePlace && <Caution>ต้นทางกับปลายทางเป็นที่เดียวกัน</Caution>}
+              {loading && <LookupBusy />}
+              {broken?.status === 'failed' && <LookupFailed failure={broken.failure} onRetry={() => setAttempt(attempt + 1)} />}
+              {(broken?.status === 'no-route' || broken?.status === 'too-far-from-road') && <Caution alert>{`ไม่มีเส้นทางขับรถ${broken === outbound ? `ไป${names.to}` : `กลับ${names.from}`}`}</Caution>}
+              {options && twoRoutes && (
+                <RouteChoice options={options.map((r, i) => ({ label: labels[i] ?? '', km: r.distanceKm }))} selected={options.findIndex((r) => r === go)} onSelect={(routeIndex) => dispatch({ type: 'route', routeIndex })} />
+              )}
+              {legs && (
+                <>
+                  {notices}
+                  <output className="flex items-center gap-4">
+                    {text && (
+                      <span className="text-[1.75rem]">
+                        <Diamond tone={text.tone}>{text.mark}</Diamond>
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1">
+                      {text && (
+                        <>
+                          <span className={`block text-title font-semibold ${text.tone === 'danger' ? 'text-danger' : ''}`}>{text.title}</span>
+                          <span className="block">{text.note}</span>
+                        </>
+                      )}
+                      <span className="block text-muted">{`รวม ${totalKm(legs)} กม.`}</span>
+                    </span>
+                  </output>
+                  <Credits battery={view !== null} />
+                </>
+              )}
+              {nextStep && (
+                <div className="sticky bottom-0 -mx-4 mt-auto bg-linear-to-t from-surface from-80% px-4 pt-4 pb-5">
+                  <button ref={planButton} type="button" onClick={() => (nextStep === 'plan' ? openPlan() : open({ kind: nextStep }))} className="button-main">
+                    {NEXT_LABELS[nextStep]}
+                    {nextStep === 'plan' && <ArrowRight aria-hidden size={24} strokeWidth={3} />}
+                  </button>
+                </div>
+              )}
             </div>
-          )}
-          <div className="relative mt-5 grid gap-2">
-            <PlaceField end="from" place={from} onOpen={() => open({ kind: 'from' })} />
-            <PlaceField end="to" place={to} onOpen={() => open({ kind: 'to' })} />
-            <button
-              type="button"
-              aria-label="สลับต้นทางกับปลายทาง"
-              disabled={from === null && to === null}
-              onClick={() => dispatch({ type: 'swap' })}
-              className="button-soft absolute top-1/2 right-3 grid size-11 -translate-y-1/2 place-items-center rounded-full disabled:opacity-50"
-            >
-              <ArrowUpDown aria-hidden size={18} />
-            </button>
           </div>
-          {to === null && (
-            <ul aria-label="ตัวอย่างปลายทาง" className="mt-3 flex flex-wrap gap-2">
-              {EXAMPLES.map((name) => (
-                <li key={name}>
-                  <button type="button" onClick={() => void pickExample(name)} className="button-soft min-h-11 rounded-chip px-4">
-                    {name}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="mt-6">
-            <StartPercentSlider value={startPercent} onChange={(value) => dispatch({ type: 'startPercent', startPercent: value })} />
-          </div>
-          <div className="mt-2 divide-y divide-line">
-            <RoundTripSwitch checked={round} onChange={(checked) => dispatch({ type: 'round', round: checked })} />
-            <button type="button" onClick={() => open({ kind: 'car' })} className="flex min-h-13 w-full items-center gap-3 py-2 text-left">
-              <Car aria-hidden size={20} className="shrink-0 text-plum" />
-              <span className="flex-1">{car?.name ?? 'เลือกรถเพื่อคำนวณแบต'}</span>
-              <ChevronRight aria-hidden size={20} className="shrink-0 text-muted" />
-            </button>
-          </div>
-
-          <section aria-label="ผลของเส้นทาง" className="mt-6 grid gap-4">
-            {samePlace && <p className="text-low">ต้นทางกับปลายทางเป็นที่เดียวกัน</p>}
-            {missing && (
-              <button type="button" onClick={() => open({ kind: missing })} className="button-main min-h-13 rounded-control px-4 text-name">
-                {missing === 'from' ? 'เลือกต้นทาง' : 'เลือกปลายทาง'}
-              </button>
-            )}
-            {loading && <output className="text-muted">กำลังหาเส้นทาง</output>}
-            {broken?.status === 'failed' && <LookupFailed failure={broken.failure} onRetry={() => setAttempt(attempt + 1)} />}
-            {(broken?.status === 'no-route' || broken?.status === 'too-far-from-road') && (
-              <p role="alert" className="text-low">{`ไม่มีเส้นทางขับรถ${broken === outbound ? `ไป${names.to}` : `กลับ${names.from}`}`}</p>
-            )}
-            {routeChoice}
-            {legs && (
-              <>
-                {notices}
-                <output className="block">
-                  <span className="block text-muted">{`${totalKm(legs)} กม.`}</span>
-                  {text && (
-                    <>
-                      <span className={`block text-title font-light ${text.tone}`}>{text.title}</span>
-                      <span className="block">{text.note}</span>
-                    </>
-                  )}
-                </output>
-                {view && (
-                  <button
-                    ref={planButton}
-                    type="button"
-                    onClick={() => {
-                      homeScroll.current = panel.current?.scrollTop ?? 0
-                      setExpanded(null)
-                      setParkedAt(null)
-                      open({ kind: 'plan' })
-                    }}
-                    className="button-main min-h-13 rounded-control px-4 text-name"
-                  >
-                    ดูแผนชาร์จ
-                  </button>
-                )}
-                <Credits battery={view !== null} />
-              </>
-            )}
-          </section>
         </main>
 
         {planOpen && legs && text && (
@@ -284,25 +307,34 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
             segments={view.segments}
             expanded={expanded}
             onExpand={setExpanded}
-            parkedAt={parkedAt}
+            chosen={chosen}
             notices={
               <>
+                {mapNotice}
                 <UnverifiedNotice stops={view.stops} />
                 {notices}
               </>
             }
-            routeChoice={routeChoice}
-            onBack={close}
-            onReplan={() => edit(replanRest(view.trip, view.stops).stops, 'จัดจุดแวะที่เหลือแล้ว', 'replan', null)}
+            otherRoute={twoRoutes}
+            view={wide || mapFailed ? null : { map: mapOpen, onMap: openMap, onList: close }}
+            onBack={() => window.history.go(mapOpen ? -2 : -1)}
+            onReplan={() => edit(replanRest(view.trip, view.stops).stops, 'จัดจุดแวะให้ใหม่แล้ว', 'replan', null)}
             onChange={(index) => open({ kind: 'change', index })}
             onOpen={(point) => open({ kind: 'station', point })}
-            onAdd={(point) => edit(placeStop(view.trip, view.stops, null, point), `เพิ่ม ${stationName(point.station)} และจัดจุดหลังจากนี้ใหม่`, 'add', point)}
+            onAdd={(point) => edit(placeStop(view.trip, view.stops, null, point), `เพิ่ม ${shortName(point.station)} แล้วจัดจุดถัดไปใหม่`, 'add', point)}
           />
         )}
-        {planOpen && undoable && top?.kind === 'plan' && <UndoToast key={`${undoable.message} ${JSON.stringify(stops?.map((s) => [s.point.station.key, s.chargeTo]))}`} message={undoable.message} onUndo={() => {
-          setParkedAt(null)
-          undo()
-        }} onExpire={forgetUndo} />}
+        {planOpen && undoable && (top?.kind === 'plan' || top?.kind === 'map') && (
+          <UndoToast
+            key={`${undoable.message} ${JSON.stringify(stops?.map((s) => [s.point.station.key, s.chargeTo]))}`}
+            message={undoable.message}
+            onUndo={() => {
+              setChosen(null)
+              undo()
+            }}
+            onExpire={forgetUndo}
+          />
+        )}
 
         {(top?.kind === 'from' || top?.kind === 'to') && (
           <PlaceSearch key={top.kind} title={top.kind === 'from' ? 'ออกจากที่ไหน' : 'จะไปที่ไหน'} loadIndex={loadIndex} searchElsewhere={searchElsewhere} onPick={pick(top.kind)} onPickOnMap={mapFailed ? null : pickOnMap(top.kind)} onClose={close} />
@@ -328,7 +360,7 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
             index={top.index}
             onClose={close}
             onPick={(point) => {
-              edit(placeStop(view.trip, view.stops, top.index, point), `เปลี่ยนเป็น ${stationName(point.station)} และจัดจุดหลังจากนี้ใหม่`, 'change', point)
+              edit(placeStop(view.trip, view.stops, top.index, point), `เปลี่ยนเป็น ${shortName(point.station)} แล้วจัดจุดถัดไปใหม่`, 'change', point)
               close()
             }}
           />
@@ -347,8 +379,8 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
           />
         )}
       </div>
-      {!mapFailed && (
-        <div className="shell-map">
+      {mapUsed && !mapFailed && (
+        <div className="shell-map" inert={!mapVisible}>
           <ErrorBoundary onError={failMap}>
             <Suspense>
               <TripMap
@@ -359,10 +391,11 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
                 open={openLeg}
                 pins={pins}
                 dots={dots}
-                planning={planOpen}
+                planning={planOpen && mapVisible}
                 routeKey={go ? `${from?.at.join()} ${to?.at.join()} ${form.routeIndex} ${legs?.length ?? 0}` : ''}
-                picking={top?.kind === 'pick'}
-                onPick={(at) => top?.kind === 'pick' && void pickAt(top.end, at)}
+                visible={mapVisible}
+                picking={picking !== null}
+                onPick={(at) => picking && void pickAt(picking, at)}
                 onOpenStop={(number) => {
                   const stop = view?.stops[number - 1]
                   if (stop) open({ kind: 'station', point: stop.point })
@@ -393,7 +426,7 @@ function OpenedStation({ view: { trip, stops, evaluation, segments }, point, max
   const index = stops.findIndex((s) => s.point === point)
   const stop = evaluation.stops[index]
   const passing = segments.flatMap((s) => s.points).find((p) => p.point === point)
-  const name = stationName(point.station)
+  const name = shortName(point.station)
   return (
     <StopSheet
       trip={trip}
@@ -404,7 +437,7 @@ function OpenedStation({ view: { trip, stops, evaluation, segments }, point, max
       apps={apps}
       onClose={onClose}
       onChargeTo={(percent) => onEdit(setChargeTo(stops, index, percent), `ชาร์จที่ ${name} ถึง ${shownPercent(percent)}%`, `charge ${point.station.key} ${point.leg}`, false)}
-      onAdd={() => onEdit(placeStop(trip, stops, null, point), `เพิ่ม ${name} และจัดจุดหลังจากนี้ใหม่`, 'add', true)}
+      onAdd={() => onEdit(placeStop(trip, stops, null, point), `เพิ่ม ${name} แล้วจัดจุดถัดไปใหม่`, 'add', true)}
       onRemove={() => onEdit(removeStop(stops, index), `เอา ${name} ออกแล้ว`, 'remove', true)}
     />
   )

@@ -9,7 +9,6 @@ const AC = ['Type2', 'GBT', 'other']
 const connectorName = (c: string) => (c === 'other' ? 'หัวอื่น' : c)
 
 const OTHER = 'other'
-const EXTRA = ['acConnector', 'batteryKwh', 'maxDcKw', 'maxAcKw'] as const
 
 type Props = { car: CarSettings | null; vehicles: readonly Vehicle[]; onSave: (car: CarSettings) => void; onAbout: () => void; onClose: () => void }
 
@@ -36,7 +35,10 @@ export function CarSheet({ car, vehicles, onSave, onAbout, onClose }: Props) {
     }
     setErrors(result.errors)
     const wrong = CAR_FIELDS.find((f) => result.errors[f])
-    if (wrong) e.currentTarget.querySelector<HTMLElement>(`[name="${wrong}"]`)?.focus()
+    const field = e.currentTarget.querySelector<HTMLElement>(`[name="${wrong}"]`)
+    // ช่องที่ผิดอาจอยู่ในส่วนที่พับไว้ ต้องกางก่อนจึง focus ได้
+    field?.closest('details')?.setAttribute('open', '')
+    field?.focus()
   }
 
   const describe = (field: CarField, hint?: string) => ({ name: field, defaultValue: initial[field], 'aria-invalid': errors[field] !== undefined, 'aria-describedby': errors[field] !== undefined || hint !== undefined ? `${field}-note` : undefined })
@@ -57,7 +59,6 @@ export function CarSheet({ car, vehicles, onSave, onAbout, onClose }: Props) {
       </select>
     </Row>
   )
-  const extraWrong = EXTRA.some((f) => errors[f] !== undefined)
 
   return (
     <Sheet title="รถของคุณ" tone="info" onClose={onClose}>
@@ -89,8 +90,7 @@ export function CarSheet({ car, vehicles, onSave, onAbout, onClose }: Props) {
           {connector('dcConnector', 'หัวชาร์จเร็ว (DC)', DC, 'เลือกหัวชาร์จ', 'รถใหม่ในไทยส่วนใหญ่เป็น CCS2')}
           {number('kmPerPercent', 'แบต 1% วิ่งได้กี่กิโลเมตร', 'ไม่แน่ใจให้ใส่น้อยไว้ก่อน ระยะจริงขึ้นกับความเร็ว แอร์ และเส้นทาง')}
           {number('reservePercent', 'อยากให้แบตเหลืออย่างน้อยกี่ %', 'เราจะหาจุดชาร์จก่อนแบตต่ำกว่านี้')}
-          {/* ช่องที่ผิดต้องมองเห็นได้เสมอ */}
-          <details key={String(extraWrong)} open={extraWrong} className="rounded-control border-3 border-line px-4">
+          <details className="rounded-control border-3 border-line px-4">
             <summary className="flex min-h-13 cursor-pointer items-center justify-between font-medium">
               ข้อมูลเพิ่มเติม ไม่รู้ข้ามได้
               <ChevronDown aria-hidden size={22} />

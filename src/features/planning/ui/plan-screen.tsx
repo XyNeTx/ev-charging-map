@@ -1,14 +1,16 @@
-import { ArrowLeft, ChevronDown, Plus } from 'lucide-react'
+import { ArrowRight, ChevronDown, ChevronLeft, List, Map as MapIcon, Plus, Undo2 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Caution } from '../../../shared/ui/caution.tsx'
+import { Hanging } from '../../../shared/ui/hanging.tsx'
+import { useReducedMotion } from '../../../shared/ui/use-media.ts'
 import { canUse } from '../../stations/domain/usable.ts'
-import { describeChargers, stationName } from '../../stations/ui/labels.ts'
+import { shortName, usableHeads } from '../../stations/ui/labels.ts'
 import type { Answer, Segment } from '../application/plan-view.ts'
 import type { OnRoute } from '../domain/along.ts'
 import { shownPercent } from '../domain/battery.ts'
 import type { Evaluation, Trip } from '../domain/trip.ts'
-import { leftText, pointWarnings } from './point-text.ts'
-import { RoadCar } from './road-car.tsx'
-import { Road, RoadGauge } from './road-gauge.tsx'
+import { CarTop } from './car-top.tsx'
+import { percentText, pointWarnings, whereText } from './point-text.ts'
 import { Credits, type AnswerText } from './trip-answer.tsx'
 
 const SPEAK_AFTER_MS = 500
@@ -25,10 +27,13 @@ type Props = {
   /** ช่วงที่กางอยู่ เปิดได้ครั้งละช่วง */
   expanded: number | null
   onExpand: (index: number | null) => void
-  /** จุดแวะที่เพิ่งเลือก รถจะขับไปจอด */
-  parkedAt: number | null
+  /** จุดแวะที่เพิ่งเลือก แผนจะเลื่อนไปหา */
+  chosen: number | null
   notices: ReactNode
-  routeChoice: ReactNode
+  /** มีอีกเส้นทางให้เลือก */
+  otherRoute: boolean
+  /** null = ไม่มีปุ่มสลับ เพราะเห็นแผนที่อยู่แล้วหรือแผนที่เปิดไม่ได้ */
+  view: { map: boolean; onMap: () => void; onList: () => void } | null
   onBack: () => void
   onReplan: () => void
   onChange: (index: number) => void
@@ -36,8 +41,10 @@ type Props = {
   onAdd: (point: OnRoute) => void
 }
 
-export function PlanScreen({ trip, answer, text, title, names, evaluation, segments, expanded, onExpand, parkedAt, notices, routeChoice, onBack, onReplan, onChange, onOpen, onAdd }: Props) {
+export function PlanScreen({ trip, answer, text, title, names, evaluation, segments, expanded, onExpand, chosen, notices, otherRoute, view, onBack, onReplan, onChange, onOpen, onAdd }: Props) {
   const heading = useRef<HTMLHeadingElement>(null)
+  const road = useRef<HTMLOListElement>(null)
+  const reduced = useReducedMotion()
   const [spoken, setSpoken] = useState('')
   const sentence = `${text.title} ${text.note}`
   useEffect(() => heading.current?.focus(), [])
@@ -45,144 +52,187 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
     const timer = setTimeout(() => setSpoken(sentence), SPEAK_AFTER_MS)
     return () => clearTimeout(timer)
   }, [sentence])
+  const chosenKey = chosen === null ? undefined : evaluation.stops[chosen]?.point.station.key
+  useEffect(() => {
+    if (chosenKey !== undefined) road.current?.querySelector(`[data-stop="${chosen}"]`)?.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' })
+  }, [chosen, chosenKey, reduced])
 
+  const reachesEnd = evaluation.end.status !== 'unreachable'
   return (
-    <main className="mx-auto max-w-[37.5rem] px-4 pt-4 pb-24 min-[360px]:px-5">
-      <button type="button" onClick={onBack} className="-ml-2 flex min-h-11 items-center gap-2 rounded-control px-2 text-plum">
-        <ArrowLeft aria-hidden size={20} />
-        กลับ
-      </button>
-      <h1 ref={heading} tabIndex={-1} className={`mt-2 text-title font-light outline-none ${text.tone}`}>
-        {text.title}
-      </h1>
-      <p>{text.note}</p>
-      <p className="text-muted">{title}</p>
-      <output className="sr-only">{spoken}</output>
-      <div className="mt-4 grid gap-4">
-        {notices}
-        {(answer.kind === 'low' || answer.kind === 'empty') && (
-          <button type="button" onClick={onReplan} className="button-main min-h-13 rounded-control px-4 text-name">
-            จัดจุดแวะที่เหลือให้
-          </button>
-        )}
-        {answer.kind === 'stuck' && <p className="rounded-control bg-low-tint p-4 text-low">ไม่พบจุดที่ไปถึงได้ในข้อมูลของเรา ลองออกด้วยแบตมากกว่านี้{routeChoice ? ' หรือเลือกอีกเส้นทาง' : ''}</p>}
-        {routeChoice}
+    <main className={`flex flex-col ${view?.map ? '' : 'min-h-full'}`}>
+      <div className="sticky top-0 z-3 bg-sky pb-3 shadow-md [@media(max-height:30rem)]:static">
+        <div aria-hidden className="gantry" />
+        <div className="mx-auto max-w-[37.5rem]">
+          <Hanging swing={sentence} className={`flex items-center gap-3 p-2.5 ${text.tone === 'danger' ? '[--board:var(--color-danger)]' : ''}`}>
+            <button type="button" onClick={onBack} aria-label="กลับไปแก้ทริป" className="button-round">
+              <ChevronLeft aria-hidden size={26} />
+            </button>
+            <div className="min-w-0 flex-1 leading-snug">
+              <h1 ref={heading} tabIndex={-1} className="text-[1.6875rem] leading-tight font-semibold outline-none">
+                {text.title}
+              </h1>
+              <p>{text.note}</p>
+            </div>
+          </Hanging>
+          {view && (
+            <div className="mx-4 mt-3 grid grid-cols-2 rounded-control bg-surface p-1">
+              {[
+                { label: 'จุดแวะ', Icon: List, on: !view.map, go: view.onList },
+                { label: 'แผนที่', Icon: MapIcon, on: view.map, go: view.onMap },
+              ].map(({ label, Icon, on, go }) => (
+                <button key={label} type="button" aria-pressed={on} onClick={on ? undefined : go} className={`flex min-h-11 items-center justify-center gap-2 rounded-[0.6rem] font-medium ${on ? 'bg-ink text-surface' : ''}`}>
+                  <Icon aria-hidden size={20} />
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
+      <output className="sr-only">{spoken}</output>
 
-      <ol aria-label="แผนการเดินทาง" className="relative mt-6">
-        <Row name="start" gauge={<RoadGauge start={trip.startPercent} end={trip.startPercent} reserve={trip.reservePercent} first />}>
-          <div className="pb-4">
-            <p className="text-name">{names.from}</p>
-            <p className="font-medium">{`ออกด้วย ${shownPercent(trip.startPercent)}%`}</p>
-          </div>
-        </Row>
-        {segments.flatMap((segment, i) => {
-          const stop = evaluation.stops[i]
-          const rows = [
-            <Row key={`leg-${i}`} gauge={<RoadGauge start={segment.leave} end={segment.arrive} reserve={trip.reservePercent} />}>
-              <LegRow trip={trip} segment={segment} turnName={names.to} open={expanded === i} onToggle={() => onExpand(expanded === i ? null : i)} onOpen={onOpen} onAdd={onAdd} />
-            </Row>,
-          ]
-          if (stop) {
-            rows.push(
-              <Row key={`stop-${i}`} name={String(i)} gauge={<RoadGauge start={stop.arrive} end={stop.chargeTo} reserve={trip.reservePercent} />}>
-                <StopCard trip={trip} number={i + 1} stop={stop} onOpen={() => onOpen(stop.point)} onChange={() => onChange(i)} />
-              </Row>,
-            )
-          }
-          return rows
-        })}
-        <Row gauge={<RoadGauge start={evaluation.end.arrive} end={evaluation.end.arrive} reserve={trip.reservePercent} last />}>
-          <div className="pt-4">
-            <p className="text-name">{names.end}</p>
-            <p className={`font-medium ${toneOf(evaluation.end.status)}`}>{leftText(evaluation.end.arrive)}</p>
-          </div>
-        </Row>
-        <li role="presentation">
-          <Road />
-          <RoadCar parkedAt={parkedAt} />
-        </li>
-      </ol>
-      <div className="mt-6">
-        <Credits battery />
+      <div hidden={view?.map === true} className="flex flex-1 flex-col bg-grass">
+        <ol ref={road} aria-label="แผนการเดินทาง" className="roadside mx-auto grid w-full max-w-[37.5rem] flex-1 content-start gap-5 pt-5 pr-4 pb-28">
+          {/* รถอยู่กับที่บนจอ เลื่อนแผน = ขับไปตามถนน */}
+          <li role="presentation" className="pointer-events-none sticky top-[45%] z-2 -mb-5 h-0">
+            <CarTop className="absolute top-0 -left-[84px] w-[76px] rotate-90" />
+          </li>
+          <li className="grid gap-3">
+            {notices}
+            {(answer.kind === 'low' || answer.kind === 'empty') && (
+              <button type="button" onClick={onReplan} className="button-main mb-1.5">
+                จัดจุดแวะให้ใหม่
+              </button>
+            )}
+            {answer.kind === 'stuck' && <Caution>{`ลองออกด้วยแบตมากกว่านี้${otherRoute ? ' หรือกลับไปเลือกอีกเส้นทาง' : ''}`}</Caution>}
+            <div className="rounded-control border-3 border-ink bg-surface px-4 py-2">
+              <p className="font-semibold">{`ออกจาก${names.from} แบต ${shownPercent(trip.startPercent)}%`}</p>
+              <p className="text-note text-muted">{title}</p>
+            </div>
+          </li>
+          {segments.flatMap((segment, i) => {
+            const stop = evaluation.stops[i]
+            const rows = [
+              <li key={`leg-${i}`}>
+                <LegRow trip={trip} segment={segment} turnName={names.to} open={expanded === i} onToggle={() => onExpand(expanded === i ? null : i)} onOpen={onOpen} onAdd={onAdd} />
+              </li>,
+            ]
+            if (stop) {
+              rows.push(
+                <li key={`stop-${i}`} data-stop={i} className="relative">
+                  <Arm />
+                  <StopCard trip={trip} number={i + 1} stop={stop} onOpen={() => onOpen(stop.point)} onChange={() => onChange(i)} />
+                </li>,
+              )
+            }
+            return rows
+          })}
+          <li className="relative">
+            <Arm />
+            <div className={`sign px-4 py-3 ${reachesEnd ? '' : '[--board:var(--color-danger)]'}`}>
+              <h2 className="text-title font-semibold">{names.end}</h2>
+              <p>{reachesEnd ? `ถึงแล้วแบตเหลือ ${percentText(evaluation.end.arrive)}` : 'แบตไม่พอถึงที่นี่'}</p>
+            </div>
+          </li>
+          <li className="rounded-control bg-surface px-3 py-2">
+            <Credits battery />
+          </li>
+        </ol>
       </div>
     </main>
   )
 }
 
-const toneOf = (status: 'ok' | 'low' | 'unreachable') => ({ ok: '', low: 'text-low', unreachable: 'text-danger' })[status]
-
-/** name = ที่ให้รถจอด */
-function Row({ name, gauge, children }: { name?: string; gauge: ReactNode; children: ReactNode }) {
-  return (
-    <li data-row={name} className="flex gap-3">
-      {gauge}
-      <div className="min-w-0 flex-1">{children}</div>
-    </li>
-  )
-}
+/** แขนยึดป้ายกับถนน */
+const Arm = () => <span aria-hidden className="absolute top-12 -left-[18px] h-2 w-6 rounded-sm bg-[#9fa5ab]" />
 
 type StopCardProps = { trip: Trip; number: number; stop: Evaluation['stops'][number]; onOpen: () => void; onChange: () => void }
 
 function StopCard({ trip, number, stop: { point, arrive, chargeTo, status }, onOpen, onChange }: StopCardProps) {
   const { station } = point
+  const warnings = [...(status === 'low' ? [`มาถึงแบตเหลือน้อยกว่า ${trip.reservePercent}%`] : []), ...pointWarnings(point, trip)]
   return (
-    <div className="flex flex-wrap items-start justify-end gap-3 rounded-[1.25rem] bg-ground p-3">
-      <div className="flex min-w-0 flex-[1_1_10rem] items-start gap-3">
-        <span aria-hidden className={`grid size-7 shrink-0 place-items-center rounded-full text-note font-medium ${station.verified ? 'bg-plum text-surface' : 'border-2 border-dashed border-plum bg-surface text-plum'}`}>
-          {number}
-        </span>
-        <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
-          <span className="sr-only">{`จุดแวะที่ ${number} `}</span>
-          <span className="block text-name underline decoration-line underline-offset-4">{stationName(station)}</span>
-          <span className="block text-note text-muted">{`กม. ${point.km.toFixed(0)}${trip.turnKm === null ? '' : point.leg === 0 ? ' ขาไป' : ' ขากลับ'}`}</span>
-          <span className="mt-1 block font-medium">
-            <span className={toneOf(status)}>{leftText(arrive)}</span>
-            {chargeTo !== null && ` ชาร์จถึง ${shownPercent(chargeTo)}%`}
-          </span>
-          {pointWarnings(point, trip).map((w) => (
-            <span key={w} className="block text-note text-low">
-              {w}
-            </span>
+    <div className={`sign px-3.5 py-3 ${status === 'unreachable' ? '[--board:var(--color-danger)]' : station.verified ? '' : '[--board:var(--color-unsure)]'}`}>
+      <h2 className="flex items-start gap-2.5 text-title font-semibold">
+        <span className="sr-only">จุดแวะที่</span>
+        <span className="grid size-[1.9rem] shrink-0 place-items-center rounded-full bg-surface text-base font-bold text-ink">{number}</span>
+        <span className="min-w-0 flex-1">{shortName(station)}</span>
+      </h2>
+      <p>{whereText(point, trip)}</p>
+      <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-1.5 text-center text-note">
+        <p>
+          มาถึงแบตเหลือ <Flap low={status !== 'ok'}>{percentText(arrive)}</Flap>
+        </p>
+        <ArrowRight aria-hidden size={22} className="mb-3" />
+        <p>
+          ชาร์จให้ถึง <Flap>{chargeTo === null ? '–' : `${shownPercent(chargeTo)}%`}</Flap>
+        </p>
+      </div>
+      {warnings.length > 0 && (
+        <ul className="mt-2.5 rounded-lg bg-caution px-3 py-1.5 font-medium text-ink">
+          {warnings.map((w) => (
+            <li key={w}>{w}</li>
           ))}
+        </ul>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" onClick={onChange} aria-label={`เปลี่ยนจุดแวะที่ ${number}`} className="button-soft flex-1">
+          เปลี่ยนจุด
+        </button>
+        <button type="button" onClick={onOpen} aria-label={`รายละเอียดจุดแวะที่ ${number}`} className="button-soft flex-1">
+          รายละเอียด
         </button>
       </div>
-      <button type="button" onClick={onChange} aria-label={`เปลี่ยนจุดแวะที่ ${number}`} className="button-soft min-h-11 shrink-0 rounded-control px-4">
-        เปลี่ยน
-      </button>
     </div>
   )
 }
 
+/** ตัวเลขพลิกเมื่อค่าเปลี่ยน */
+const Flap = ({ low = false, children }: { low?: boolean; children: string }) => (
+  <span key={children} className={`flap mt-0.5 ${low ? 'text-caution' : ''} ${children.length > 4 ? 'text-xl' : ''}`}>
+    {children}
+  </span>
+)
+
 type LegRowProps = { trip: Trip; segment: Segment; turnName: string; open: boolean; onToggle: () => void; onOpen: (point: OnRoute) => void; onAdd: (point: OnRoute) => void }
 
 function LegRow({ trip, segment, turnName, open, onToggle, onOpen, onAdd }: LegRowProps) {
-  const usable = segment.points.filter((p) => canUse(p.point.station, trip.dcConnector)).length
-  const rows = [
-    ...segment.points.map(({ point, arrive }) => ({ km: point.km, key: `${point.station.key} ${point.leg}`, node: <StationRow trip={trip} point={point} arrive={arrive} onOpen={onOpen} onAdd={onAdd} /> })),
-    ...segment.gaps.map((g) => ({ km: g.fromKm, key: `gap ${g.fromKm}`, node: <p className="rounded-control bg-low-tint px-4 py-3 text-low">{`${g.driveKm.toFixed(0)} กม. ไม่พบจุดในข้อมูลของเรา`}</p> })),
-  ].toSorted((a, b) => a.km - b.km)
+  const usable = segment.points.filter((p) => canUse(p.point.station, trip.dcConnector))
+  const others = segment.points.length - usable.length
   return (
-    <div className="py-3">
-      {segment.turn && <p className="pb-2 text-muted">{`ถึง${turnName} ${leftText(segment.turn.arrive)} แล้วกลับ`}</p>}
-      {rows.length === 0 ? (
-        <p className="py-2">{`ขับ ${segment.driveKm.toFixed(0)} กม.`}</p>
-      ) : (
-        <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-h-11 w-full items-center gap-2 text-left">
-          <span className="flex-1">
-            <span className="block">{`ขับ ${segment.driveKm.toFixed(0)} กม.`}</span>
-            <span className="block text-note text-muted">{segment.points.length === 0 ? 'ช่วงที่ไม่พบจุดในข้อมูลของเรา' : `ดู ${segment.points.length} จุดระหว่างทาง ใช้ได้ ${usable}`}</span>
-          </span>
-          <ChevronDown aria-hidden size={20} className={`shrink-0 text-plum transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
-        </button>
+    <div className="grid gap-3">
+      {segment.turn && (
+        <p className="flex items-center gap-3 rounded-[0.875rem] border-3 border-surface bg-info px-4 py-2.5 font-medium text-surface">
+          <Undo2 aria-hidden size={28} strokeWidth={3} className="shrink-0 -rotate-90" />
+          {segment.turn.arrive !== null && segment.turn.arrive > 0 ? `ถึง${turnName} แบตเหลือ ${percentText(segment.turn.arrive)} แล้วกลับ` : `แบตไม่พอถึง${turnName}`}
+        </p>
       )}
-      {open && (
-        <ul className="expand mt-2 grid gap-1">
-          {rows.map(({ key, node }) => (
-            <li key={key}>{node}</li>
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="milestone">
+          ขับ <span className="block text-[1.625rem] font-bold">{segment.driveKm.toFixed(0)}</span> กม.
+        </p>
+        {segment.points.length > 0 && (
+          <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-h-12 max-w-fit min-w-0 flex-[1_1_8rem] items-center gap-2 rounded-control bg-surface px-3 py-2 text-left leading-tight font-medium">
+            {open ? 'ซ่อนจุดอื่น' : `จุดอื่นระหว่างทาง ${usable.length} จุด`}
+            <ChevronDown aria-hidden size={20} className={`shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+          </button>
+        )}
+      </div>
+      {open && segment.points.length > 0 && (
+        <ul className="expand divide-y divide-line rounded-sign bg-surface px-3 py-1">
+          {usable.map(({ point, arrive }) => (
+            <li key={`${point.station.key} ${point.leg}`}>
+              <StationRow trip={trip} point={point} arrive={arrive} onOpen={onOpen} onAdd={onAdd} />
+            </li>
           ))}
+          {others > 0 && <li className="py-3 text-note text-muted">{`อีก ${others} จุดใช้กับรถคันนี้ไม่ได้ ปิดอยู่ ไม่เปิดให้คนทั่วไป หรือไม่รู้ชนิดหัวชาร์จ`}</li>}
         </ul>
       )}
+      {segment.gaps.map((g) => (
+        <Caution key={g.fromKm}>
+          <strong className="font-semibold">{`ช่วง ${g.driveKm.toFixed(0)} กม. นี้เราไม่พบจุดชาร์จ`}</strong> อาจมีจุดที่เรายังไม่รู้
+        </Caution>
+      ))}
     </div>
   )
 }
@@ -190,25 +240,43 @@ function LegRow({ trip, segment, turnName, open, onToggle, onOpen, onAdd }: LegR
 type StationRowProps = { trip: Trip; point: OnRoute; arrive: number | null; onOpen: (point: OnRoute) => void; onAdd: (point: OnRoute) => void }
 
 function StationRow({ trip, point, arrive, onOpen, onAdd }: StationRowProps) {
-  const name = stationName(point.station)
-  const reachable = arrive !== null && arrive > 0
+  const name = shortName(point.station)
   return (
-    <div className="flex items-start gap-2 py-2">
-      <button type="button" onClick={() => onOpen(point)} className="min-w-0 flex-1 text-left">
-        <span className="block underline decoration-line underline-offset-4">{name}</span>
-        <span className="block text-note text-muted">{`กม. ${point.km.toFixed(0)} ${describeChargers(point.station.chargers)}`}</span>
-        <span className={`block text-note ${reachable ? '' : 'text-danger'}`}>{leftText(arrive)}</span>
-        {pointWarnings(point, trip).map((w) => (
-          <span key={w} className="block text-note text-low">
-            {w}
-          </span>
-        ))}
+    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 py-3">
+      <button type="button" onClick={() => onOpen(point)} className="min-w-0 flex-[1_1_8rem] text-left">
+        <PointSummary trip={trip} point={point} />
       </button>
-      {reachable && canUse(point.station, trip.dcConnector) && (
-        <button type="button" onClick={() => onAdd(point)} aria-label={`แวะ ${name}`} className="button-soft grid size-11 shrink-0 place-items-center rounded-full">
-          <Plus aria-hidden size={20} />
+      <ArriveNumber trip={trip} arrive={arrive} />
+      {arrive !== null && arrive > 0 && (
+        <button type="button" onClick={() => onAdd(point)} aria-label={`แวะ ${name}`} className="button-round border-sign bg-sign text-surface">
+          <Plus aria-hidden size={24} strokeWidth={3} />
         </button>
       )}
     </div>
+  )
+}
+
+/** ชื่อ หัวชาร์จ และคำเตือนของจุดในรายการ */
+export function PointSummary({ trip, point, children }: { trip: Trip; point: OnRoute; children?: ReactNode }) {
+  return (
+    <>
+      <span className="block leading-snug font-medium">{shortName(point.station)}</span>
+      {children}
+      <span className="block text-note text-muted">{`${whereText(point, trip)} ${usableHeads(point.station, trip.dcConnector)}`}</span>
+      {pointWarnings(point, trip).map((w) => (
+        <span key={w} className="block text-note text-unsure">
+          {w}
+        </span>
+      ))}
+    </>
+  )
+}
+
+export function ArriveNumber({ trip, arrive }: { trip: Trip; arrive: number | null }) {
+  const low = arrive === null || arrive < trip.reservePercent
+  return (
+    <span className="shrink-0 text-right text-note leading-tight">
+      ถึงเหลือ <span className={`block font-semibold ${arrive !== null && arrive > 0 ? 'text-2xl' : 'text-base'} ${low ? 'text-danger' : ''}`}>{percentText(arrive)}</span>
+    </span>
   )
 }
