@@ -11,14 +11,14 @@ import type { RoutePart, StationDot, StopPin } from '../application/map-view.ts'
 const THAILAND: Bounds = [97.3, 5.6, 105.7, 20.5]
 /** MapLibre ใช้ CSS variable ไม่ได้ จึงอ่านค่า token ตอนเปิดแผนที่ */
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(`--color-${name}`).trim()
-const readColors = () => ({ ground: token('ground'), lavender: token('lavender'), surface: token('surface'), plum: token('plum'), route: token('route'), lowRoute: token('low-route'), control: token('control') })
+const readColors = () => ({ ground: token('ground'), sky: token('sky'), surface: token('surface'), sign: token('sign'), unsure: token('unsure'), caution: token('caution'), control: token('control') })
 /** ตัว build ย้ายไฟล์ของไลบรารี ค่าเริ่มต้นจึงหา worker ไม่เจอ */
 const WORKER_URL = new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).href
 const DRAW_MS = 800
 const DRIVE_MS = 1500
 const ZOOM_MS = 400
-/** แผงทับแผนที่ด้านล่าง 24px */
-const PADDING = { top: 36, left: 36, right: 36, bottom: 52 }
+/** เผื่อความสูงหมุดด้านบน และเครดิตกับคำอธิบายสีด้านล่าง */
+const PADDING = { top: 64, left: 40, right: 40, bottom: 72 }
 
 export type TripMapProps = {
   styleUrl: string
@@ -78,6 +78,11 @@ export function TripMap({ styleUrl, ends, track, parts, open, pins, dots, planni
   }, [ready, visible, focus, focusKey, reduced])
 
   const car = planning && track && progress < 1 ? pointAtKm(track, shownKm) : null
+  const legend = [
+    { name: 'แบตพอ', color: 'bg-sign' },
+    ...(parts.some((p) => p.kind === 'low') ? [{ name: 'แบตเหลือน้อย', color: 'bg-unsure' }] : []),
+    ...(parts.some((p) => p.kind === 'after') ? [{ name: 'ไม่พบจุดชาร์จต่อ', color: 'bg-control' }] : []),
+  ]
   return (
     <MapView
       ref={map}
@@ -92,7 +97,7 @@ export function TripMap({ styleUrl, ends, track, parts, open, pins, dots, planni
         if (ready) return
         target.touchZoomRotate.disableRotation()
         if (target.getLayer('background')) target.setPaintProperty('background', 'background-color', color.ground)
-        if (target.getLayer('water')) target.setPaintProperty('water', 'fill-color', color.lavender)
+        if (target.getLayer('water')) target.setPaintProperty('water', 'fill-color', color.sky)
         setReady(true)
       }}
       onLoad={() => setLoaded(true)}
@@ -110,33 +115,34 @@ export function TripMap({ styleUrl, ends, track, parts, open, pins, dots, planni
         <Layer id="after" type="line" paint={{ 'line-color': color.control, 'line-width': 4, 'line-dasharray': [1.5, 1.5] }} />
       </Source>
       <Source id="casing" type="geojson" data={drawn.casing}>
-        <Layer id="casing" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': color.surface, 'line-width': 9 }} />
+        <Layer id="casing" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': color.surface, 'line-width': 10 }} />
       </Source>
       <Source id="route" type="geojson" data={drawn.route}>
-        <Layer id="route" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': color.route, 'line-width': 4 }} />
+        <Layer id="route" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': color.sign, 'line-width': 5 }} />
       </Source>
       <Source id="low" type="geojson" data={drawn.low}>
-        <Layer id="low" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': color.lowRoute, 'line-width': 5 }} />
+        <Layer id="low" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': color.unsure, 'line-width': 6 }} />
       </Source>
       <Source id="open" type="geojson" data={lines(opened)}>
-        <Layer id="open" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': color.plum, 'line-width': 6 }} />
+        <Layer id="open" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': color.caution, 'line-width': 3 }} />
       </Source>
       <Source id="dots" type="geojson" data={dotData}>
-        <Layer id="dots" type="circle" paint={{ 'circle-radius': 3.5, 'circle-color': color.surface, 'circle-stroke-width': 1.5, 'circle-stroke-color': ['case', ['get', 'verified'], color.plum, color.control] }} />
+        <Layer id="dots" type="circle" paint={{ 'circle-radius': 3.5, 'circle-color': color.surface, 'circle-stroke-width': 2, 'circle-stroke-color': ['case', ['get', 'verified'], color.sign, color.unsure] }} />
       </Source>
       {ends.map(({ name, at }) => (
         <Marker key={`${name} ${at.join()}`} longitude={at[0]} latitude={at[1]} anchor="center" style={{ pointerEvents: 'none' }}>
           <span className="relative block size-4 rounded-full border-[3px] border-ink bg-surface">
-            <span className="absolute top-1/2 left-5 w-max max-w-40 -translate-y-1/2 rounded-md bg-surface px-1.5 text-note text-ink">{name}</span>
+            <span className="absolute top-1/2 left-5 w-max max-w-40 -translate-y-1/2 rounded-md bg-ink px-2 text-note font-medium text-surface">{name}</span>
           </span>
         </Marker>
       ))}
       {pins
         .filter((p) => p.km <= shownKm)
         .map(({ key, at, verified, numbers }) => (
-          <Marker key={key} longitude={at[0]} latitude={at[1]} anchor="center">
-            <button type="button" onClick={() => onOpenStop(numbers[0] ?? 1)} aria-label={`จุดแวะที่ ${numbers.join(' และ ')}`} className="pin grid size-11 place-items-center">
-              <span className={`grid h-7 min-w-7 place-items-center rounded-full px-1 text-note font-medium ${verified ? 'bg-plum text-surface' : 'border-2 border-dashed border-plum bg-surface text-plum'}`}>{numbers.join(', ')}</span>
+          <Marker key={key} longitude={at[0]} latitude={at[1]} anchor="bottom">
+            <button type="button" onClick={() => onOpenStop(numbers[0] ?? 1)} aria-label={`จุดแวะที่ ${numbers.join(' และ ')}`} className="pin grid min-w-11 justify-items-center">
+              <span className={`grid h-9 min-w-9 place-items-center rounded-lg border-2 border-surface px-1 font-bold text-surface outline-2 ${verified ? 'bg-sign outline-sign' : 'border-dashed bg-unsure outline-unsure'}`}>{numbers.join(', ')}</span>
+              <span aria-hidden className="h-3.5 w-1.5 bg-[#6b7177]" />
             </button>
           </Marker>
         ))}
@@ -146,6 +152,16 @@ export function TripMap({ styleUrl, ends, track, parts, open, pins, dots, planni
             <Car aria-hidden size={18} />
           </span>
         </Marker>
+      )}
+      {track && (
+        <ul aria-label="สีของเส้นทาง" className="absolute bottom-7 left-2 rounded-control border-3 border-ink bg-surface px-3 py-1.5 text-note">
+          {legend.map(({ name, color: line }) => (
+            <li key={name} className="flex items-center gap-2">
+              <span aria-hidden className={`h-1.5 w-6 rounded-full ${line}`} />
+              {name}
+            </li>
+          ))}
+        </ul>
       )}
     </MapView>
   )
