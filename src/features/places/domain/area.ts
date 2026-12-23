@@ -1,0 +1,24 @@
+import { distanceKm, type LngLat } from '../../../shared/geo/distance.ts'
+import type { PlacesFile } from './schema.ts'
+
+const BANGKOK = 'กรุงเทพมหานคร'
+
+/** เช่น "อำเภอชัยบาดาล จังหวัดลพบุรี" หรือ "เขตดุสิต กรุงเทพมหานคร" */
+export function areaName(district: string, province: string): string {
+  const inBangkok = province === BANGKOK
+  return [district && `${inBangkok ? 'เขต' : 'อำเภอ'}${district}`, inBangkok ? province : `จังหวัด${province}`].filter((x) => x !== '').join(' ')
+}
+
+/** อำเภอเป็นค่าประมาณ จึงใช้คำว่า "แถว" */
+export const roughArea = (district: string, province: string) => `${district && `แถว${district} `}${areaName('', province)}`
+
+/** อำเภอและจังหวัดของตำบลที่ใกล้ที่สุด เป็นค่าประมาณเมื่ออยู่ใกล้รอยต่อ */
+export function nearestArea(file: PlacesFile, at: LngLat): { district: string; province: string } {
+  let best = { km: Infinity, district: '', province: '' }
+  for (const [, , p, , lat, lng, d] of file.places) {
+    if (d === null) continue
+    const km = distanceKm(at, [lng, lat])
+    if (km < best.km) best = { km, district: file.districts[d] ?? '', province: file.provinces[p] ?? '' }
+  }
+  return { district: best.district, province: best.province }
+}

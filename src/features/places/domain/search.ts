@@ -1,3 +1,4 @@
+import { areaName, roughArea } from './area.ts'
 import type { OsmPlacesFile, Place, PlacesFile } from './schema.ts'
 
 type Entry = { place: Place; keys: readonly string[]; full: string; rank: number }
@@ -28,12 +29,6 @@ function queries(text: string): string[] {
   return [...new Set([key, key.replace(/^(อำเภอ|จังหวัด|ตำบล|เขต|แขวง|เมือง)(?=.{2})/u, '')])].filter((k) => k !== '')
 }
 
-/** เช่น "อำเภอชัยบาดาล จังหวัดลพบุรี" หรือ "เขตดุสิต กรุงเทพมหานคร" */
-function areaName(district: string, province: string): string {
-  const inBangkok = province === BANGKOK
-  return [district && `${inBangkok ? 'เขต' : 'อำเภอ'}${district}`, inBangkok ? province : `จังหวัด${province}`].filter((x) => x !== '').join(' ')
-}
-
 const searchKeys = (...names: string[]) => names.map(squash).filter((k) => k !== '')
 
 export function buildIndex(file: PlacesFile): PlaceIndex {
@@ -50,10 +45,10 @@ export function buildIndex(file: PlacesFile): PlaceIndex {
   })
 }
 
-/** สถานที่จาก OpenStreetMap อยู่หลังชื่อจังหวัด อำเภอ และตำบลเสมอ อำเภอเป็นค่าประมาณจึงใช้คำว่า "แถว" */
+/** สถานที่จาก OpenStreetMap อยู่หลังชื่อจังหวัด อำเภอ และตำบลเสมอ */
 export function buildLandmarkIndex(file: OsmPlacesFile): PlaceIndex {
   return file.places.map(([name, nameEn, kind, district, province, lat, lng]) => ({
-    place: { name, detail: `${kind} ${district && `แถว${district} `}${areaName('', province)}`, at: [lng, lat] },
+    place: { name, detail: `${kind} ${roughArea(district, province)}`, at: [lng, lat] },
     keys: searchKeys(name, nameEn),
     full: squash(name) + squash(province),
     rank: RANK.landmark,
