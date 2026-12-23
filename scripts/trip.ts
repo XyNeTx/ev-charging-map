@@ -2,12 +2,13 @@
 //   npm run trip -- --from ลพบุรี --to เพชรบูรณ์ --via ชัยบาดาล --round --soc 85 --vehicle deepal-s07-gen1
 import { parseArgs } from 'node:util'
 import { z } from 'zod'
-import { placesFileSchema } from '../src/features/places/domain/schema.ts'
-import { buildIndex, exactPlaces, placeLabel, type Place, type PlaceIndex } from '../src/features/places/domain/search.ts'
-import { findLegs, planLegs, type LegsResult, type TripPlan } from '../src/features/planning/application/plan-trip.ts'
+import { placesFileSchema, type Place } from '../src/features/places/domain/schema.ts'
+import { buildIndex, exactPlaces, placeLabel, type PlaceIndex } from '../src/features/places/domain/search.ts'
+import { findLegs, planTrip, type LegsResult, type TripPlan } from '../src/features/planning/application/plan-trip.ts'
 import type { OnRoute } from '../src/features/planning/domain/along.ts'
 import { DEFAULT_RESERVE_PERCENT, shownPercent } from '../src/features/planning/domain/battery.ts'
 import { alternatives, nextIfUnavailable } from '../src/features/planning/domain/fallback.ts'
+import { createTrip } from '../src/features/planning/domain/trip.ts'
 import { vehicleSchema, type Vehicle } from '../src/features/planning/domain/vehicle.ts'
 import { routesVia } from '../src/features/routing/domain/label.ts'
 import type { RouteOption } from '../src/features/routing/domain/route.ts'
@@ -136,7 +137,7 @@ async function main(): Promise<void> {
   if (found.status !== 'ok') throw new UsageError(explainFailure(found, request))
   printLegWarnings(found, request)
   const routes = found.legs.map((l) => l.route)
-  printPlan(request, routes, planLegs(routes, stations, { startPercent: soc, reservePercent: DEFAULT_RESERVE_PERCENT, dcConnector: vehicle.dcConnector, kmPerPercent: vehicle.kmPerPercent, now: new Date() }))
+  printPlan(request, routes, planTrip(createTrip(routes, stations, { startPercent: soc, reservePercent: DEFAULT_RESERVE_PERCENT, dcConnector: vehicle.dcConnector, kmPerPercent: vehicle.kmPerPercent, now: new Date() })))
 }
 
 try {

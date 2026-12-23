@@ -1,12 +1,4 @@
-import type { PlacesFile } from './schema.ts'
-import type { LngLat } from '../../../shared/geo/distance.ts'
-
-export type Place = {
-  name: string
-  /** คำขยายใต้ชื่อ มีจังหวัดเสมอ เพื่อแยกชื่อซ้ำ */
-  detail: string
-  at: LngLat
-}
+import type { Place, PlacesFile } from './schema.ts'
 
 type Entry = { place: Place; keys: readonly string[]; full: string; rank: number }
 export type PlaceIndex = readonly Entry[]

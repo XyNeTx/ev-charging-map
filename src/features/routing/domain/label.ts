@@ -26,3 +26,13 @@ export function labelRoutes(routes: readonly RouteOption[], towns: readonly Town
 
 /** เส้นทางที่ผ่านใกล้เมืองนั้น โดยไม่บังคับขับเข้ากลางเมือง */
 export const routesVia = (routes: readonly RouteOption[], at: LngLat) => routes.filter((r) => gapTo(at, r.geometry) <= PASSES_KM)
+
+const SAMPLES = 20
+
+/** เส้นที่ใกล้เคียง target ที่สุด ใช้เลือกขากลับให้ไปทางเดียวกับขาไปที่ผู้ใช้เลือก */
+export function similarRoute(routes: readonly RouteOption[], target: RouteOption): RouteOption | undefined {
+  const step = Math.max(1, Math.floor(target.geometry.length / SAMPLES))
+  const samples = target.geometry.filter((_, i) => i % step === 0)
+  const apart = (r: RouteOption) => samples.reduce((sum, p) => sum + gapTo(p, r.geometry), 0)
+  return routes.map((route) => ({ route, apart: apart(route) })).toSorted((a, b) => a.apart - b.apart)[0]?.route
+}

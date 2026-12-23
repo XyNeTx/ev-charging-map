@@ -1,0 +1,66 @@
+import { describe, expect, test } from 'vitest'
+import { carSettingsSchema, parseCarInput, toCarInput } from '../src/features/planning/application/car-settings.ts'
+import { emptyTripForm, isSamePlace, tripFormReducer, tripFormSchema } from '../src/features/planning/application/trip-form.ts'
+import type { Place } from '../src/features/places/domain/schema.ts'
+import { readStored, writeStored } from '../src/shared/browser/storage.ts'
+
+const A: Place = { name: 'ก', detail: 'ตำบล จังหวัดก', at: [100, 14] }
+const B: Place = { name: 'ข', detail: 'ตำบล จังหวัดข', at: [101, 15] }
+
+const fake = (text: string | null) => () => ({ getItem: () => text })
+const blocked = (): Storage => {
+  throw new DOMException('denied', 'SecurityError')
+}
+
+describe('ฟอร์มจะไปไหน', () => {
+  const chosen = { ...emptyTripForm, from: A, to: B, routeIndex: 1 }
+  test('เปลี่ยนสถานที่หรือสลับ ล้างเส้นทางที่เลือก', () => {
+    expect(tripFormReducer(chosen, { type: 'place', end: 'to', place: A })).toMatchObject({ from: A, to: A, routeIndex: 0 })
+    expect(tripFormReducer(chosen, { type: 'swap' })).toMatchObject({ from: B, to: A, routeIndex: 0 })
+  })
+  test('ปรับแบตหรือไป-กลับ ไม่ล้างค่าอื่น', () => {
+    expect(tripFormReducer(chosen, { type: 'startPercent', startPercent: 60 })).toEqual({ ...chosen, startPercent: 60 })
+    expect(tripFormReducer(chosen, { type: 'round', round: true })).toEqual({ ...chosen, round: true })
+    expect(tripFormReducer(emptyTripForm, { type: 'route', routeIndex: 1 }).routeIndex).toBe(1)
+  })
+  test('ที่เดียวกันดูจากพิกัด', () => {
+    expect(isSamePlace(A, { ...B, at: A.at })).toBe(true)
+    expect(isSamePlace(A, B)).toBe(false)
+  })
+})
+
+describe('ค่ารถ', () => {
+  const full = { name: 'รถทดสอบ', dcConnector: 'CHAdeMO', kmPerPercent: '3.5', reservePercent: '20', acConnector: '', batteryKwh: '', maxDcKw: '', maxAcKw: '' }
+  test('ช่องว่างเป็นไม่ทราบ และแปลงกลับไปแก้ได้เหมือนเดิม', () => {
+    const result = parseCarInput(null, full)
+    expect(result).toEqual({ ok: true, car: { id: null, name: 'รถทดสอบ', dcConnector: 'CHAdeMO', acConnector: null, kmPerPercent: 3.5, reservePercent: 20, batteryKwh: null, maxDcKw: null, maxAcKw: null } })
+    expect(result.ok && toCarInput(result.car)).toEqual(full)
+  })
+  test('บอกช่องที่ผิด', () => {
+    const result = parseCarInput(null, { ...full, name: ' ', dcConnector: '', kmPerPercent: '', batteryKwh: '3', maxDcKw: '501', maxAcKw: 'abc' })
+    expect(!result.ok && Object.keys(result.errors)).toEqual(['name', 'dcConnector', 'kmPerPercent', 'batteryKwh', 'maxDcKw', 'maxAcKw'])
+  })
+  test('รถใหม่ได้แบตสำรองตั้งต้น 15', () => {
+    expect(toCarInput({}).reservePercent).toBe('15')
+  })
+})
+
+describe('ค่าที่เก็บในเครื่อง', () => {
+  test.each([
+    ['ไม่มีค่า', null],
+    ['ไม่ใช่ JSON', '{'],
+    ['โครงสร้างผิด', '{"from":1}'],
+    ['แบตเกินช่วง', JSON.stringify({ ...emptyTripForm, startPercent: 120 })],
+  ])('%s → ตั้งค่าใหม่', (_, text) => {
+    expect(readStored(fake(text), 'k', tripFormSchema)).toBeNull()
+  })
+  test('ค่าถูกต้องอ่านกลับได้', () => {
+    const form = { ...emptyTripForm, from: A }
+    expect(readStored(fake(JSON.stringify(form)), 'k', tripFormSchema)).toEqual(form)
+    expect(readStored(fake('{}'), 'k', carSettingsSchema)).toBeNull()
+  })
+  test('browser ปิด storage ไว้ ไม่พัง', () => {
+    expect(readStored(blocked, 'k', tripFormSchema)).toBeNull()
+    expect(() => writeStored(blocked, 'k', 1)).not.toThrow()
+  })
+})

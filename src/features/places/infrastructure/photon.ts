@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { fetchJson } from '../../../shared/http/fetch-json.ts'
-import type { Place } from '../domain/search.ts'
+import type { Place } from '../domain/schema.ts'
 
 const responseSchema = z.object({
   features: z.array(
@@ -26,7 +26,8 @@ export async function geocode(text: string, { baseUrl, signal, fetcher, limit = 
   const q = text.trim()
   if (q === '') return []
   const url = new URL(baseUrl)
-  url.search = new URLSearchParams({ q, limit: String(limit), countrycode: 'TH' }).toString()
+  // default = ชื่อท้องถิ่น ไม่ใส่จะได้ตามภาษาของ browser
+  url.search = new URLSearchParams({ q, limit: String(limit), countrycode: 'TH', lang: 'default' }).toString()
   const { features } = await fetchJson(url, responseSchema, { timeoutMs: 5000, signal, fetcher })
   return features.flatMap(({ geometry, properties: p }) => {
     const name = p.name ?? p.street

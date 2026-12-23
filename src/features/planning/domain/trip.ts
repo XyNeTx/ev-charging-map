@@ -4,7 +4,7 @@ import { stationsAlong, type OnRoute } from './along.ts'
 import { arrivePercent, batteryStatus, detourKm, drivenKm, kmAfterDriving, type BatteryStatus, type Ferries } from './battery.ts'
 import type { Vehicle } from './vehicle.ts'
 
-export type Settings = Pick<Vehicle, 'dcConnector' | 'kmPerPercent'> & {
+type Settings = Pick<Vehicle, 'dcConnector' | 'kmPerPercent'> & {
   /** % แบตตอนออกจากต้นทาง */
   startPercent: number
   reservePercent: number

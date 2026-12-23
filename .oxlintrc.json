@@ -50,6 +50,19 @@
       }
     },
     {
+      "files": ["src/features/*/ui/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [{ "regex": "/infrastructure/|/app/|/config\\.ts$", "message": "ui ห้ามเรียก infrastructure ให้ src/app ส่งเข้ามาเป็น props" }] }],
+        "no-restricted-globals": ["error", "fetch"]
+      }
+    },
+    {
+      "files": ["src/features/{stations,places,routing}/ui/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [{ "regex": "^\\.\\./\\.\\./[a-z]|/infrastructure/|/app/|/config\\.ts$", "message": "ui ของฟีเจอร์นี้ใช้ได้แค่ฟีเจอร์ตัวเองกับ shared" }] }]
+      }
+    },
+    {
       "files": ["src/shared/**"],
       "rules": {
         "no-restricted-imports": ["error", { "patterns": [{ "regex": "/(features|app)/", "message": "shared ห้ามรู้จักฟีเจอร์" }] }]
