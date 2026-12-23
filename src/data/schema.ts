@@ -82,3 +82,13 @@ export type Connector = z.infer<typeof connectorSchema>
 export type Station = z.infer<typeof stationSchema>
 export type Candidate = z.infer<typeof candidateSchema>
 export type Vehicle = z.infer<typeof vehicleSchema>
+
+/** เก็บเป็นแถวสั้นเพื่อให้ไฟล์เล็ก: [ชื่อ, ชื่ออังกฤษ, ลำดับจังหวัด, ระดับ, lat, lng] */
+export const placesFileSchema = z.strictObject({
+  source: text,
+  commit: text,
+  provinces: z.array(text).min(1),
+  places: z.array(z.tuple([text, z.string(), z.int().nonnegative(), z.enum(['province', 'district', 'subdistrict']), lat, lng])).min(1),
+})
+
+export type PlacesFile = z.infer<typeof placesFileSchema>
