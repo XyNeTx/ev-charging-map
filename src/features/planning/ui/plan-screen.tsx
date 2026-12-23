@@ -68,7 +68,7 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
               <ChevronLeft aria-hidden size={26} />
             </button>
             <div className="min-w-0 flex-1 leading-snug">
-              <h1 ref={heading} tabIndex={-1} className="text-[1.6875rem] leading-tight font-semibold outline-none">
+              <h1 ref={heading} tabIndex={-1} className="text-answer font-semibold outline-none">
                 {text.title}
               </h1>
               <p>{text.note}</p>
@@ -189,7 +189,7 @@ function StopCard({ trip, number, stop: { point, arrive, chargeTo, status }, onO
 
 /** ตัวเลขพลิกเมื่อค่าเปลี่ยน */
 const Flap = ({ low = false, children }: { low?: boolean; children: string }) => (
-  <span key={children} className={`flap mt-0.5 ${low ? 'text-caution' : ''} ${children.length > 4 ? 'text-xl' : ''}`}>
+  <span key={children} className={`flap mt-0.5 ${low ? 'text-caution' : ''} ${children.length > 4 ? 'text-[min(1.25rem,5.5vw)]' : ''}`}>
     {children}
   </span>
 )
