@@ -2,7 +2,7 @@
 import { writeFile } from 'node:fs/promises'
 import { z } from 'zod'
 import { boundarySchema } from '../src/shared/geo/boundary.ts'
-import { placesFileSchema, type PlacesFile } from '../src/features/places/domain/schema.ts'
+import { adminCentersSchema, placesFileSchema, type PlacesFile } from '../src/features/places/domain/schema.ts'
 import { distanceKm, insideRings, type LngLat } from '../src/shared/geo/distance.ts'
 import { readJson } from './read-json.ts'
 
@@ -17,7 +17,7 @@ const PROVINCE_FALLBACK: Record<string, LngLat> = { กรุงเทพมห�
 const name = z.object({ th: z.string().trim().min(1), en: z.string().trim() })
 const provinceRow = z.object({ id: z.number(), name })
 const districtRow = z.object({ id: z.number(), name, province_id: z.number() })
-const subdistrictRow = z.object({ name, district_id: z.number(), lat: z.number().nullable(), long: z.number().nullable() })
+const subdistrictRow = z.object({ id: z.number(), name, district_id: z.number(), lat: z.number().nullable(), long: z.number().nullable() })
 
 async function download<T extends z.ZodType>(file: string, schema: T): Promise<z.output<T>> {
   const res = await fetch(`${BASE}/${file}`, { signal: AbortSignal.timeout(60_000) })
@@ -32,40 +32,52 @@ function median(values: number[]): number {
 const middle = (points: LngLat[]): LngLat => [median(points.map((p) => p[0])), median(points.map((p) => p[1]))]
 const round = (n: number) => Math.round(n * 1e4) / 1e4
 
-const [provinces, districts, subdistricts, boundary] = await Promise.all([
+const [provinces, rawDistricts, rawSubdistricts, boundary, centers] = await Promise.all([
   download('province.json', z.array(provinceRow)),
   download('district.json', z.array(districtRow)),
   download('sub_district.json', z.array(subdistrictRow)),
   readJson('data/thailand-boundary.json', boundarySchema),
+  readJson('data/admin-centers.json', adminCentersSchema),
 ])
 
+const centerOf = new Map(centers.subdistricts.map(([id, lat, long]) => [id, { lat, long }]))
+/** ชุดหลักมีแถวของเทศบาลปนมา ไม่ใช่อำเภอจริง */
+const districts = rawDistricts.filter((d) => !d.name.th.startsWith('ท้องถิ่น'))
+const subdistricts = rawSubdistricts.map((s) => ({ ...s, ...centerOf.get(s.id) }))
+
+const missing: string[] = []
 const noCoords: string[] = []
 const outside: string[] = []
 const moved: string[] = []
 const places: PlacesFile['places'] = []
 const taken = new Set<string>()
 
-function add(th: string, en: string, province: number, level: 'province' | 'district' | 'subdistrict', at: LngLat) {
-  const key = `${th}/${province}`
+function add(th: string, en: string, province: number, level: 'province' | 'district' | 'subdistrict', at: LngLat, district: number | null = null) {
+  const key = `${th}/${province}/${district ?? ''}`
   if (taken.has(key)) return
   taken.add(key)
-  places.push([th, en, province, level, round(at[1]), round(at[0])])
+  places.push([th, en, province, level, round(at[1]), round(at[0]), district])
 }
 
 const provinceIndex = new Map(provinces.map((p, i) => [p.id, i]))
 const located = new Map<number, { th: string; en: string; at: LngLat }[]>()
 for (const s of subdistricts) {
-  if (s.lat === null || s.long === null) continue
+  if (s.lat === null || s.long === null) {
+    missing.push(s.name.th)
+    continue
+  }
   const at: LngLat = [s.long, s.lat]
-  if (!insideRings(at, boundary.rings)) {
+  // เส้นเขตประเทศแบบย่อไม่ครอบคลุมเกาะเล็ก พิกัดทางการจึงไม่ต้องผ่านข้อนี้
+  if (!centerOf.has(s.id) && !insideRings(at, boundary.rings)) {
     outside.push(s.name.th)
     continue
   }
   located.set(s.district_id, [...(located.get(s.district_id) ?? []), { ...s.name, at }])
 }
 
-const districtAt = new Map<number, LngLat>()
+const districtAt = new Map<number, LngLat>(centers.districts.map(([id, lat, lng]) => [id, [lng, lat]]))
 for (const d of districts) {
+  if (districtAt.has(d.id)) continue
   const list = located.get(d.id)
   if (!list) {
     noCoords.push(d.name.th)
@@ -94,17 +106,19 @@ for (const d of districts) {
   if (i === undefined || !province) throw new Error(`อำเภอ ${d.name.th} ไม่มีจังหวัด`)
   if (at && !isCapital(d.name.th, province.name.th)) add(d.name.th, d.name.en, i, 'district', at)
 }
-for (const d of districts) {
+for (const [at, d] of districts.entries()) {
   const i = provinceIndex.get(d.province_id)
-  if (i !== undefined) for (const s of located.get(d.id) ?? []) add(s.th, s.en, i, 'subdistrict', s.at)
+  // ตำบลชื่อเดียวกับอำเภอของตัวเองคือที่เดียวกัน
+  if (i !== undefined) for (const s of located.get(d.id) ?? []) if (s.th !== d.name.th) add(s.th, s.en, i, 'subdistrict', s.at, at)
 }
 
-const file = placesFileSchema.parse({ source: 'https://github.com/kongvut/thai-province-data (MIT)', commit: COMMIT, provinces: provinces.map((p) => p.name.th), places })
+const file = placesFileSchema.parse({ source: `https://github.com/kongvut/thai-province-data (MIT), ${centers.source} (${centers.license})`, commit: COMMIT, provinces: provinces.map((p) => p.name.th), districts: districts.map((d) => d.name.th), places })
 const { places: rows, ...head } = file
 const body = `${JSON.stringify(head).slice(0, -1)},"places":[\n${rows.map((r) => JSON.stringify(r)).join(',\n')}\n]}\n`
 await writeFile(new URL('../data/places.json', import.meta.url), body)
 
 console.log(`เขียน ${rows.length} ชื่อ (${Math.round(body.length / 1024)} พันตัวอักษร)`)
+console.log(`ตำบลไม่มีพิกัด ${missing.length}: ${missing.join(', ')}`)
 console.log(`อำเภอไม่มีพิกัด ${noCoords.length}: ${noCoords.join(', ')}`)
 console.log(`อำเภอที่ใช้จุดกลางแทนตำบลชื่อเดียวกัน ${moved.length}: ${moved.join(', ')}`)
 console.log(`ตัดพิกัดนอกประเทศไทย ${outside.length}: ${outside.slice(0, 20).join(', ')}`)

@@ -1,10 +1,9 @@
-import type { Place, PlacesFile } from './schema.ts'
+import type { OsmPlacesFile, Place, PlacesFile } from './schema.ts'
 
 type Entry = { place: Place; keys: readonly string[]; full: string; rank: number }
 export type PlaceIndex = readonly Entry[]
 
-const RANK = { province: 0, district: 1, subdistrict: 2 } as const
-const LABEL = { province: ['ตัวเมือง', 'ตัวเมือง'], district: ['อำเภอ', 'เขต'], subdistrict: ['ตำบล', 'แขวง'] } as const
+const RANK = { province: 0, district: 1, subdistrict: 2, landmark: 3 } as const
 const BANGKOK = 'กรุงเทพมหานคร'
 
 /** ชื่อที่คนเรียก → ชื่อในข้อมูล เขียนหลัง normalize แล้ว */
@@ -29,19 +28,36 @@ function queries(text: string): string[] {
   return [...new Set([key, key.replace(/^(อำเภอ|จังหวัด|ตำบล|เขต|แขวง|เมือง)(?=.{2})/u, '')])].filter((k) => k !== '')
 }
 
+/** เช่น "อำเภอชัยบาดาล จังหวัดลพบุรี" หรือ "เขตดุสิต กรุงเทพมหานคร" */
+function areaName(district: string, province: string): string {
+  const inBangkok = province === BANGKOK
+  return [district && `${inBangkok ? 'เขต' : 'อำเภอ'}${district}`, inBangkok ? province : `จังหวัด${province}`].filter((x) => x !== '').join(' ')
+}
+
+const searchKeys = (...names: string[]) => names.map(squash).filter((k) => k !== '')
+
 export function buildIndex(file: PlacesFile): PlaceIndex {
-  return file.places.map(([name, nameEn, p, level, lat, lng]) => {
+  return file.places.map(([name, nameEn, p, level, lat, lng, d]) => {
     const province = file.provinces[p] ?? ''
     const inBangkok = province === BANGKOK
     const shown = name === BANGKOK ? 'กรุงเทพ' : name
-    const label = LABEL[level][inBangkok ? 1 : 0]
-    return {
-      place: { name: shown, detail: level === 'province' ? `${label}${shown}` : `${label} จังหวัด${province}`, at: [lng, lat] },
-      keys: [squash(name), squash(nameEn)].filter((k) => k !== ''),
-      full: squash(name) + squash(province),
-      rank: RANK[level],
-    }
+    const detail = {
+      province: `ตัวเมือง${shown}`,
+      district: `${inBangkok ? 'เขต' : 'อำเภอ'} ${areaName('', province)}`,
+      subdistrict: `${inBangkok ? 'แขวง' : 'ตำบล'} ${areaName((d === null ? undefined : file.districts[d]) ?? '', province)}`,
+    }[level]
+    return { place: { name: shown, detail, at: [lng, lat] }, keys: searchKeys(name, nameEn), full: squash(name) + squash(province), rank: RANK[level] }
   })
+}
+
+/** สถานที่จาก OpenStreetMap อยู่หลังชื่อจังหวัด อำเภอ และตำบลเสมอ อำเภอเป็นค่าประมาณจึงใช้คำว่า "แถว" */
+export function buildLandmarkIndex(file: OsmPlacesFile): PlaceIndex {
+  return file.places.map(([name, nameEn, kind, district, province, lat, lng]) => ({
+    place: { name, detail: `${kind} ${district && `แถว${district} `}${areaName('', province)}`, at: [lng, lat] },
+    keys: searchKeys(name, nameEn),
+    full: squash(name) + squash(province),
+    rank: RANK.landmark,
+  }))
 }
 
 const NO_MATCH = 9
@@ -52,14 +68,14 @@ function matchLevel({ keys, full }: Entry, q: string): number {
   return q.length > 1 && keys.some((k) => k.includes(q)) ? 2 : NO_MATCH
 }
 
-/** ตรงทั้งคำ → ขึ้นต้น → มีคำนั้น แล้วจึงจังหวัด → อำเภอ → ตำบล และชื่อสั้นก่อน */
+/** ตรงทั้งคำ → ขึ้นต้น → มีคำนั้น แล้วจึงจังหวัด → อำเภอ → ตำบล → สถานที่ และชื่อสั้นก่อน */
 export function searchPlaces(index: PlaceIndex, text: string, limit = 12): Place[] {
   const qs = queries(text)
   if (qs.length === 0) return []
   const hits: { entry: Entry; score: number }[] = []
   for (const entry of index) {
     const match = Math.min(...qs.map((q) => matchLevel(entry, q)))
-    if (match < NO_MATCH) hits.push({ entry, score: match * 3 + entry.rank })
+    if (match < NO_MATCH) hits.push({ entry, score: match * 4 + entry.rank })
   }
   return hits
     .toSorted((a, b) => a.score - b.score || a.entry.place.name.length - b.entry.place.name.length || a.entry.place.detail.localeCompare(b.entry.place.detail, 'th'))

@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test, vi } from 'vitest'
 import { boundarySchema } from '../src/shared/geo/boundary.ts'
-import { placesFileSchema } from '../src/features/places/domain/schema.ts'
+import { osmPlacesFileSchema, placesFileSchema } from '../src/features/places/domain/schema.ts'
 import { insideRings } from '../src/shared/geo/distance.ts'
+import { convertPlaces, nearestArea } from '../src/features/places/infrastructure/osm-places.ts'
 import { geocode } from '../src/features/places/infrastructure/photon.ts'
-import { buildIndex, exactPlaces, placeLabel, searchPlaces } from '../src/features/places/domain/search.ts'
+import { buildIndex, buildLandmarkIndex, exactPlaces, placeLabel, searchPlaces } from '../src/features/places/domain/search.ts'
 
 const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
 const file = placesFileSchema.parse(read('../data/places.json'))
@@ -12,10 +13,12 @@ const index = buildIndex(file)
 const first = (q: string) => searchPlaces(index, q)[0]
 
 describe('places.json', () => {
-  test('มีครบ 77 จังหวัด และพิกัดอยู่ในไทยทุกแถว', () => {
+  test('มีครบ 77 จังหวัด 928 อำเภอ และพิกัดอยู่ในไทยทุกแถว', () => {
     const { rings } = boundarySchema.parse(read('../data/thailand-boundary.json'))
     expect(file.places.filter((p) => p[3] === 'province')).toHaveLength(77)
-    expect(file.places.filter((p) => !insideRings([p[5], p[4]], rings))).toEqual([])
+    expect(file.districts).toHaveLength(928)
+    // เส้นเขตประเทศแบบย่อไม่ครอบคลุมเกาะเหล่านี้ พิกัดมาจากแหล่งทางการ
+    expect(file.places.filter((p) => !insideRings([p[5], p[4]], rings)).map((p) => p[0])).toEqual(['เกาะสีชัง', 'ท่าเทววงษ์', 'เกาะหมาก', 'เกาะเต่า'])
   })
 })
 
@@ -107,5 +110,49 @@ describe('ชื่อที่ตรงทั้งคำ', () => {
     expect(new Set(labels).size).toBe(labels.length)
     const twice = index.find((e) => exactPlaces(index, e.place.name).length > 1)
     expect(exactPlaces(index, placeLabel(twice!.place))).toEqual([twice!.place])
+  })
+})
+
+const detailOf = (label: string) => exactPlaces(index, label).map((p) => p.detail)
+
+describe('พิกัดที่เติม', () => {
+  test('เขตและแขวงในกรุงเทพ ตำบลบอกอำเภอ และชื่อซ้ำในจังหวัดเดียวกันไม่หาย', () => {
+    expect(detailOf('บางนา')).toContain('เขต กรุงเทพมหานคร')
+    expect(detailOf('สีลม')).toEqual(['แขวง เขตบางรัก กรุงเทพมหานคร'])
+    expect(detailOf('ลำนารายณ์')).toEqual(['ตำบล อำเภอชัยบาดาล จังหวัดลพบุรี'])
+    const seen = file.places.filter((p) => p[3] === 'subdistrict').map((p) => `${p[0]}/${p[2]}`)
+    expect(seen.length - new Set(seen).size).toBeGreaterThan(100)
+  })
+  test('จุดที่เคยอยู่กลางทะเลใช้พิกัดทางการ', () => {
+    expect(exactPlaces(index, 'อ่าวนาง')[0]?.at[1]).toBeCloseTo(8.05, 1)
+  })
+})
+
+describe('สถานที่จาก OpenStreetMap', () => {
+  const at = { lat: 16.79, lon: 101.05 }
+  const row = (tags: Record<string, string>, where = at) => ({ ...where, tags })
+  test('แปลงประเภทและพื้นที่ ใช้ชื่อไทยก่อน', () => {
+    const [place] = convertPlaces([row({ name: 'Wat X', 'name:th': ' วัด  ทดสอบ ', 'name:en': 'Wat X', amenity: 'place_of_worship', religion: 'buddhist' })], file)
+    expect(place).toEqual(['วัด ทดสอบ', 'Wat X', 'วัด', 'เขาค้อ', 'เพชรบูรณ์', 16.79, 101.05])
+  })
+  test('ตัดจุดที่ไม่มีชื่ออ่านได้ เลิกใช้ ไม่รู้ประเภท หรือชื่อซ้ำใกล้กัน', () => {
+    const mall = { name: 'ห้างทดสอบ', shop: 'mall' }
+    const far = { lat: 13.75, lon: 100.5 }
+    const rows = [row(mall), row(mall, { lat: 16.795, lon: 101.05 }), row(mall, far), row({ name: '...', shop: 'mall' }), row({ ...mall, name: 'ปิดแล้ว', disused: 'yes' }), row({ name: 'ร้าน', shop: 'tea' }), { tags: { name: 'ไม่มีพิกัด', shop: 'mall' } }]
+    expect(convertPlaces(rows, file).map((r) => [r[0], r[4]])).toEqual([['ห้างทดสอบ', 'กรุงเทพมหานคร'], ['ห้างทดสอบ', 'เพชรบูรณ์']])
+  })
+  test('แขวงใส่เฉพาะที่ยังไม่มี และไม่เดาเขต', () => {
+    const rows = ['แขวงสีลม', 'แขวงบางนาใต้'].map((name) => row({ name, admin_level: '8', boundary: 'administrative' }, { lat: 13.68, lon: 100.62 }))
+    expect(convertPlaces(rows, file)).toEqual([['บางนาใต้', '', 'แขวง', '', 'กรุงเทพมหานคร', 13.68, 100.62]])
+  })
+  test('อำเภอจากตำบลที่ใกล้ที่สุด', () => {
+    expect(nearestArea(file, [101.13, 15.21])).toEqual({ district: 'ชัยบาดาล', province: 'ลพบุรี' })
+  })
+
+  const all = [...index, ...buildLandmarkIndex(osmPlacesFileSchema.parse(read('../data/osm-places.json')))]
+  test('ค้นจากบางส่วนของชื่อได้ และชื่อเขตการปกครองขึ้นก่อนสถานที่', () => {
+    expect(searchPlaces(all, 'ผาซ่อนแก้ว')[0]?.detail).toBe('วัด แถวเขาค้อ จังหวัดเพชรบูรณ์')
+    expect(searchPlaces(all, 'ดอนเมือง')[0]?.detail).toBe('เขต กรุงเทพมหานคร')
+    expect(searchPlaces(all, 'สุวรรณภูมิ').some((p) => p.detail.startsWith('สนามบิน'))).toBe(true)
   })
 })

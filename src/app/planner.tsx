@@ -3,8 +3,8 @@ import candidatesJson from '../../data/candidates.json'
 import osmJson from '../../data/osm-stations.json'
 import stationsJson from '../../data/stations.json'
 import vehiclesJson from '../../data/vehicles.json'
-import { placesFileSchema } from '../features/places/domain/schema.ts'
-import { buildIndex } from '../features/places/domain/search.ts'
+import { osmPlacesFileSchema, placesFileSchema } from '../features/places/domain/schema.ts'
+import { buildIndex, buildLandmarkIndex } from '../features/places/domain/search.ts'
 import { geocode } from '../features/places/infrastructure/photon.ts'
 import type { SearchElsewhere } from '../features/places/ui/place-search.tsx'
 import { vehicleSchema } from '../features/planning/domain/vehicle.ts'
@@ -22,8 +22,9 @@ const searchElsewhere: SearchElsewhere = (text, signal) => geocode(text, { baseU
 let places: Promise<Places> | null = null
 
 async function importPlaces(): Promise<Places> {
-  const file = placesFileSchema.parse((await import('../../data/places.json')).default)
-  return { index: buildIndex(file), towns: file.places.filter((p) => p[3] === 'province').map(([name, , , , lat, lng]) => ({ name, at: [lng, lat] })) }
+  const [admin, landmarks] = await Promise.all([import('../../data/places.json'), import('../../data/osm-places.json')])
+  const file = placesFileSchema.parse(admin.default)
+  return { index: [...buildIndex(file), ...buildLandmarkIndex(osmPlacesFileSchema.parse(landmarks.default))], towns: file.places.filter((p) => p[3] === 'province').map(([name, , , , lat, lng]) => ({ name, at: [lng, lat] })) }
 }
 
 /** ไฟล์ใหญ่ โหลดเมื่อใช้ครั้งแรก พลาดแล้วลองใหม่ได้ */
