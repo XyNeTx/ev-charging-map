@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { placesFileSchema } from '../src/features/places/domain/schema.ts'
 import type { LngLat } from '../src/shared/geo/distance.ts'
 import { fetchJson } from '../src/shared/http/fetch-json.ts'
-import { labelRoutes, routesVia } from '../src/features/routing/domain/label.ts'
+import { labelRoutes, routesVia, similarRoute } from '../src/features/routing/domain/label.ts'
 import { createRouteFinder } from '../src/features/routing/infrastructure/osrm.ts'
 import type { RouteOption } from '../src/features/routing/domain/route.ts'
 
@@ -132,4 +132,9 @@ test('ผ่านเมืองที่ระบุ: เหลือเฉพ
   const routes = await routesOf('lopburi-phetchabun')
   expect(routesVia(routes, [101.058, 15.095])).toEqual([routes[0]])
   expect(routesVia(routes, [98.98, 18.79])).toEqual([])
+})
+
+test('ขากลับเลือกเส้นที่ไปทางเดียวกับขาไป แม้ไม่ใช่เส้นสั้นสุด', async () => {
+  const [go, back] = await Promise.all([routesOf('lopburi-phetchabun'), routesOf('phetchabun-lopburi')])
+  expect(go.map((r) => similarRoute(back, r))).toEqual(back)
 })

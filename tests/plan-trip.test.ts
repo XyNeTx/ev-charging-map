@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
-import { findLegs, planLegs } from '../src/features/planning/application/plan-trip.ts'
+import { findLegs, planTrip } from '../src/features/planning/application/plan-trip.ts'
+import { createTrip } from '../src/features/planning/domain/trip.ts'
 import type { FindRoutes, RouteOption, RouteResult } from '../src/features/routing/domain/route.ts'
 import { mergeStations } from '../src/features/stations/domain/merge.ts'
 import type { LngLat } from '../src/shared/geo/distance.ts'
@@ -38,7 +39,7 @@ describe('หาเส้นทางแต่ละขา', () => {
 
 test('จัดแผนจากเส้นทางที่เลือก ได้จุดแวะ แบต และช่วงที่ไม่พบจุดพร้อมกัน', () => {
   const stations = mergeStations([station({ id: 'a', ...beside(280) })], [], new Set())
-  const { plan, evaluation, gaps } = planLegs([go, back], stations, { startPercent: 100, reservePercent: 15, dcConnector: 'CCS2', kmPerPercent: 5, now: new Date('2026-12-23T12:00:00+07:00') })
+  const { plan, evaluation, gaps } = planTrip(createTrip([go, back], stations, { startPercent: 100, reservePercent: 15, dcConnector: 'CCS2', kmPerPercent: 5, now: new Date('2026-12-23T12:00:00+07:00') }))
   expect(plan).toMatchObject({ complete: true, reachKm: 600 })
   expect(plan.stops.map((s) => s.point.leg)).toEqual([1])
   expect(evaluation.end.arrive).toBeCloseTo(80 - 280 / 5, 0)
