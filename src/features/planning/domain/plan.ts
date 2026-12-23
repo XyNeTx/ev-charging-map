@@ -1,6 +1,6 @@
-import type { MapStation } from '../data/merge.ts'
-import type { Station, Vehicle } from '../data/schema.ts'
-import type { RouteOption } from '../routing/osrm.ts'
+import type { MapStation } from '../../stations/domain/merge.ts'
+import type { Station, Vehicle } from '../../stations/domain/schema.ts'
+import type { RouteOption } from '../../routing/infrastructure/osrm.ts'
 import { stationsAlong, type OnRoute } from './along.ts'
 import { arrivePercent, batteryStatus, detourKm, drivenKm, kmAfterDriving, type BatteryStatus, type Ferries } from './battery.ts'
 

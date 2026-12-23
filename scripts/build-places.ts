@@ -1,8 +1,8 @@
 // สร้าง data/places.json จากข้อมูลเปิด รันเองเมื่อต้องการอัปเดต ไม่อยู่ใน check หรือ CI
 import { writeFile } from 'node:fs/promises'
 import { z } from 'zod'
-import { boundarySchema, placesFileSchema, type PlacesFile } from '../src/data/schema.ts'
-import { distanceKm, insideRings, type LngLat } from '../src/geo/distance.ts'
+import { boundarySchema, placesFileSchema, type PlacesFile } from '../src/features/stations/domain/schema.ts'
+import { distanceKm, insideRings, type LngLat } from '../src/shared/geo/distance.ts'
 import { readJson } from './read-json.ts'
 
 const COMMIT = '5c6c1085ab91656d502fe2b3295152f2f6cbee0c'

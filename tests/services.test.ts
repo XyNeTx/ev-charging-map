@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { services } from '../src/config/services.ts'
+import { services } from '../src/shared/config.ts'
 
 test('บริการภายนอกใช้ https ทุกตัว', () => {
   for (const url of Object.values(services)) {

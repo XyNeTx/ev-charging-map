@@ -1,8 +1,8 @@
 import { length } from '@turf/length'
 import { z } from 'zod'
-import type { LngLat } from '../geo/distance.ts'
-import { fetchJson } from '../net/fetch-json.ts'
-import { createThrottle } from '../net/throttle.ts'
+import type { LngLat } from '../../../shared/geo/distance.ts'
+import { fetchJson } from '../../../shared/http/fetch-json.ts'
+import { createThrottle } from '../../../shared/http/throttle.ts'
 
 const position = z.tuple([z.number(), z.number()])
 const okSchema = z.object({

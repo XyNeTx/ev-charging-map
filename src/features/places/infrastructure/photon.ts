@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { fetchJson } from '../net/fetch-json.ts'
-import type { Place } from './search.ts'
+import { fetchJson } from '../../../shared/http/fetch-json.ts'
+import type { Place } from '../domain/search.ts'
 
 const responseSchema = z.object({
   features: z.array(

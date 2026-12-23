@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { z } from 'zod'
-import { arrivePercent, batteryStatus, drivenKm, kmAfterDriving, shownPercent } from '../src/plan/battery.ts'
+import { arrivePercent, batteryStatus, drivenKm, kmAfterDriving, shownPercent } from '../src/features/planning/domain/battery.ts'
 
 const flatCase = z.strictObject({
   name: z.string(),

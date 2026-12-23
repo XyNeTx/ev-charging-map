@@ -1,4 +1,4 @@
-import { distanceKm } from '../geo/distance.ts'
+import { distanceKm } from '../../../shared/geo/distance.ts'
 import type { OsmStation, Station } from './schema.ts'
 
 type Shared = Pick<Station, 'operator' | 'lat' | 'lng' | 'access' | 'chargers' | 'openHours'>

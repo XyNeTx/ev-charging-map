@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
-import { mergeStations } from '../src/data/merge.ts'
-import type { Station } from '../src/data/schema.ts'
-import { stationsAlong } from '../src/plan/along.ts'
-import { createRouteFinder, type RouteOption } from '../src/routing/osrm.ts'
+import { mergeStations } from '../src/features/stations/domain/merge.ts'
+import type { Station } from '../src/features/stations/domain/schema.ts'
+import { stationsAlong } from '../src/features/planning/domain/along.ts'
+import { createRouteFinder, type RouteOption } from '../src/features/routing/infrastructure/osrm.ts'
 import { beside, northRoute, osmStation, reversed, station } from './builders.ts'
 
 const verified = (...list: Partial<Station>[]) => mergeStations(list.map((s, i) => station({ id: `s${i}`, ...s })), [], new Set())

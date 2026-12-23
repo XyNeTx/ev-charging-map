@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { z } from 'zod'
-import { placesFileSchema } from '../src/data/schema.ts'
-import type { LngLat } from '../src/geo/distance.ts'
-import { fetchJson } from '../src/net/fetch-json.ts'
-import { labelRoutes, routesVia } from '../src/routing/label.ts'
-import { createRouteFinder, type RouteOption } from '../src/routing/osrm.ts'
+import { placesFileSchema } from '../src/features/stations/domain/schema.ts'
+import type { LngLat } from '../src/shared/geo/distance.ts'
+import { fetchJson } from '../src/shared/http/fetch-json.ts'
+import { labelRoutes, routesVia } from '../src/features/routing/domain/label.ts'
+import { createRouteFinder, type RouteOption } from '../src/features/routing/infrastructure/osrm.ts'
 
 const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
 const reply = (body: unknown, status = 200) => vi.fn<typeof fetch>(async () => Response.json(body, { status }))

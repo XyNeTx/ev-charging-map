@@ -4,9 +4,9 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { z } from 'zod'
-import { candidateSchema, osmFileSchema, placesFileSchema, type OsmStation } from '../src/data/schema.ts'
-import { distanceKm } from '../src/geo/distance.ts'
-import { convertOverpass, overpassSchema, refuseImport } from '../src/osm/convert.ts'
+import { candidateSchema, osmFileSchema, placesFileSchema, type OsmStation } from '../src/features/stations/domain/schema.ts'
+import { distanceKm } from '../src/shared/geo/distance.ts'
+import { convertOverpass, overpassSchema, refuseImport } from '../src/features/stations/infrastructure/overpass.ts'
 import { readJson } from './read-json.ts'
 
 const ENDPOINT = 'https://overpass-api.de/api/interpreter'

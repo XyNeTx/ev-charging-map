@@ -1,5 +1,5 @@
-import type { PlacesFile } from '../data/schema.ts'
-import type { LngLat } from '../geo/distance.ts'
+import type { PlacesFile } from '../../stations/domain/schema.ts'
+import type { LngLat } from '../../../shared/geo/distance.ts'
 
 export type Place = {
   name: string

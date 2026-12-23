@@ -1,5 +1,5 @@
-import { distanceKm, type LngLat } from '../geo/distance.ts'
-import type { RouteOption } from './osrm.ts'
+import { distanceKm, type LngLat } from '../../../shared/geo/distance.ts'
+import type { RouteOption } from '../infrastructure/osrm.ts'
 
 export type Town = { name: string; at: LngLat }
 
