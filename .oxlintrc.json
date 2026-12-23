@@ -18,6 +18,42 @@
     "typescript/no-unsafe-assignment": "error",
     "typescript/no-unsafe-call": "error",
     "typescript/no-unsafe-member-access": "error",
-    "typescript/no-unsafe-return": "error"
-  }
+    "typescript/no-unsafe-return": "error",
+    "import/no-cycle": "error"
+  },
+  "overrides": [
+    {
+      "files": ["src/features/{stations,places,routing}/domain/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [{ "regex": "^\\.\\./\\.\\./[a-z]|/application/|/(infrastructure|app|http)/|/config\\.ts$|^node:|^next|^react", "message": "domain ใช้ได้แค่ domain ของฟีเจอร์ตัวเอง กับ shared ที่ไม่ใช่ http และ config" }] }],
+        "no-restricted-globals": ["error", "fetch"]
+      }
+    },
+    {
+      "files": ["src/features/planning/domain/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [{ "regex": "/application/|/(infrastructure|app|http)/|/config\\.ts$|^node:|^next|^react", "message": "planning/domain ใช้ได้แค่ domain กับ shared ที่ไม่ใช่ http และ config" }] }],
+        "no-restricted-globals": ["error", "fetch"]
+      }
+    },
+    {
+      "files": ["src/features/*/application/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [{ "regex": "/(infrastructure|app|http)/|/config\\.ts$|^node:|^next|^react", "message": "application ห้ามเรียก infrastructure ให้รับเข้ามาเป็น parameter" }] }],
+        "no-restricted-globals": ["error", "fetch"]
+      }
+    },
+    {
+      "files": ["src/features/*/infrastructure/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [{ "regex": "^\\.\\./\\.\\./[a-z]|/(application|app)/|^next|^react", "message": "infrastructure ใช้ได้แค่ domain ของฟีเจอร์ตัวเองกับ shared" }] }]
+      }
+    },
+    {
+      "files": ["src/shared/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [{ "regex": "/(features|app)/", "message": "shared ห้ามรู้จักฟีเจอร์" }] }]
+      }
+    }
+  ]
 }
