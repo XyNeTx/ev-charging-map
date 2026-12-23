@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { placesFileSchema } from '../src/data/schema.ts'
 import type { LngLat } from '../src/geo/distance.ts'
 import { fetchJson } from '../src/net/fetch-json.ts'
-import { labelRoutes } from '../src/routing/label.ts'
+import { labelRoutes, routesVia } from '../src/routing/label.ts'
 import { createRouteFinder, type RouteOption } from '../src/routing/osrm.ts'
 
 const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
@@ -125,4 +125,10 @@ describe('ตั้งชื่อเส้นทาง', () => {
     expect(new Set(labelRoutes(routes, towns)).size).toBe(2)
     expect(labelRoutes(routes, [])).toEqual(['ทางสั้นที่สุด', 'อีกทางหนึ่ง'])
   })
+})
+
+test('ผ่านเมืองที่ระบุ: เหลือเฉพาะเส้นที่ผ่านใกล้ชัยบาดาล', async () => {
+  const routes = await routesOf('lopburi-phetchabun')
+  expect(routesVia(routes, [101.058, 15.095])).toEqual([routes[0]])
+  expect(routesVia(routes, [98.98, 18.79])).toEqual([])
 })

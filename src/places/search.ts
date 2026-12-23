@@ -74,3 +74,12 @@ export function searchPlaces(index: PlaceIndex, text: string, limit = 12): Place
     .slice(0, limit)
     .map((h) => h.entry.place)
 }
+
+export const placeLabel = ({ name, detail }: Place) => `${name} ${detail}`
+
+/** ชื่อที่ตรงทั้งคำ มีมากกว่า 1 เมื่อชื่อซ้ำ พิมพ์แบบ placeLabel จะได้ที่เดียว */
+export function exactPlaces(index: PlaceIndex, text: string): Place[] {
+  const full = index.filter((e) => squash(placeLabel(e.place)) === squash(text))
+  const qs = queries(text)
+  return (full.length > 0 ? full : index.filter((e) => qs.some((q) => e.keys.includes(q) || squash(e.place.name) === q))).map((e) => e.place)
+}

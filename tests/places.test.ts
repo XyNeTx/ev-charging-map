@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from 'vitest'
 import { boundarySchema, placesFileSchema } from '../src/data/schema.ts'
 import { insideRings } from '../src/geo/distance.ts'
 import { geocode } from '../src/places/geocoder.ts'
-import { buildIndex, searchPlaces } from '../src/places/search.ts'
+import { buildIndex, exactPlaces, placeLabel, searchPlaces } from '../src/places/search.ts'
 
 const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
 const file = placesFileSchema.parse(read('../data/places.json'))
@@ -91,5 +91,20 @@ describe('geocode', () => {
     const down = vi.fn<typeof fetch>(async () => { throw new TypeError('Failed to fetch') })
     await expect(geocode('x', { baseUrl, fetcher: down })).rejects.toMatchObject({ failure: 'offline' })
     await expect(geocode('x', { baseUrl, fetcher: down, signal: AbortSignal.abort() })).rejects.toMatchObject({ failure: 'aborted' })
+  })
+})
+
+describe('ชื่อที่ตรงทั้งคำ', () => {
+  test('ชื่อไม่ซ้ำได้ที่เดียว ชื่อบางส่วนไม่นับ', () => {
+    expect(exactPlaces(index, 'ชัยบาดาล').map((p) => p.name)).toEqual(['ชัยบาดาล'])
+    for (const q of ['กทม', 'กรุงเทพ', 'กรุงเทพมหานคร']) expect(exactPlaces(index, q).map((p) => p.name)).toEqual(['กรุงเทพ'])
+    expect(exactPlaces(index, 'ชัยบาดา')).toEqual([])
+    expect(exactPlaces(index, '')).toEqual([])
+  })
+  test('ชื่อเต็มเลือกได้ที่เดียวเสมอ ทุกแถวใน places.json', () => {
+    const labels = index.map((e) => placeLabel(e.place))
+    expect(new Set(labels).size).toBe(labels.length)
+    const twice = index.find((e) => exactPlaces(index, e.place.name).length > 1)
+    expect(exactPlaces(index, placeLabel(twice!.place))).toEqual([twice!.place])
   })
 })
