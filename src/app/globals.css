@@ -18,4 +18,78 @@
   --color-low-route: #bf6a1f;
   --color-danger: #a2334a;
   --color-control: #8f87a3;
+
+  --font-sans: var(--font-prompt), sans-serif;
+  --text-title: 1.625rem;
+  --text-title--line-height: 1.3;
+  --text-big: 1.875rem;
+  --text-big--line-height: 1.2;
+  --text-name: 1rem;
+  --text-body: 0.9375rem;
+  --text-note: 0.8125rem;
+  --radius-panel: 1.75rem;
+  --radius-control: 1rem;
+  --radius-chip: 1.375rem;
+  --ease-main: cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+@layer base {
+  body {
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  .button-main,
+  .button-soft {
+    transition:
+      filter 120ms var(--ease-main),
+      scale 120ms var(--ease-main);
+  }
+  .button-main:not(:disabled):hover,
+  .button-soft:not(:disabled):hover {
+    filter: brightness(0.93);
+  }
+  .button-main:not(:disabled):active,
+  .button-soft:not(:disabled):active {
+    filter: brightness(0.86);
+    scale: 0.98;
+  }
+  .button-main {
+    background: var(--color-plum);
+    color: white;
+  }
+  .button-soft {
+    background: var(--color-lavender);
+    color: var(--color-plum-deep);
+  }
+  .sheet {
+    animation: sheet-in 200ms var(--ease-main);
+  }
+  .sheet::backdrop {
+    background: rgb(44 36 64 / 0.4);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    translate: 0 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

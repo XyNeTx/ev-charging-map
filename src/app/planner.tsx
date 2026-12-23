@@ -1,0 +1,42 @@
+import { z } from 'zod'
+import candidatesJson from '../../data/candidates.json'
+import osmJson from '../../data/osm-stations.json'
+import stationsJson from '../../data/stations.json'
+import vehiclesJson from '../../data/vehicles.json'
+import { placesFileSchema } from '../features/places/domain/schema.ts'
+import { buildIndex } from '../features/places/domain/search.ts'
+import { geocode } from '../features/places/infrastructure/photon.ts'
+import type { SearchElsewhere } from '../features/places/ui/place-search.tsx'
+import { vehicleSchema } from '../features/planning/domain/vehicle.ts'
+import { TripScreen, type Places } from '../features/planning/ui/trip-screen.tsx'
+import { createRouteFinder } from '../features/routing/infrastructure/osrm.ts'
+import { mergeStations, rejectedOsmIds } from '../features/stations/domain/merge.ts'
+import { candidateSchema, osmFileSchema, stationSchema } from '../features/stations/domain/schema.ts'
+import { services } from '../shared/config.ts'
+
+const stations = mergeStations(z.array(stationSchema).parse(stationsJson), osmFileSchema.parse(osmJson).stations, rejectedOsmIds(z.array(candidateSchema).parse(candidatesJson)))
+const vehicles = z.array(vehicleSchema).parse(vehiclesJson)
+const { find } = createRouteFinder({ baseUrl: services.osrmBaseUrl })
+const searchElsewhere: SearchElsewhere = (text, signal) => geocode(text, { baseUrl: services.geocoderUrl, signal })
+
+let places: Promise<Places> | null = null
+
+async function importPlaces(): Promise<Places> {
+  const file = placesFileSchema.parse((await import('../../data/places.json')).default)
+  return { index: buildIndex(file), towns: file.places.filter((p) => p[3] === 'province').map(([name, , , , lat, lng]) => ({ name, at: [lng, lat] })) }
+}
+
+/** ไฟล์ใหญ่ โหลดเมื่อใช้ครั้งแรก พลาดแล้วลองใหม่ได้ */
+async function loadPlaces(): Promise<Places> {
+  places ??= importPlaces()
+  try {
+    return await places
+  } catch (error) {
+    places = null
+    throw error
+  }
+}
+
+export default function Planner() {
+  return <TripScreen findRoutes={find} searchElsewhere={searchElsewhere} loadPlaces={loadPlaces} stations={stations} vehicles={vehicles} />
+}

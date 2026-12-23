@@ -70,7 +70,7 @@ describe('geocode', () => {
     expect(await geocode(' โรงแรม ทดสอบ ', { baseUrl, fetcher })).toEqual([{ name: 'โรงแรมทดสอบ', detail: 'ลพบุรี', at: [100.62, 14.8] }])
     const url = fetcher.mock.calls[0]?.[0]
     if (!(url instanceof URL)) throw new Error('ต้องเรียกด้วย URL')
-    expect(Object.fromEntries(url.searchParams)).toEqual({ q: 'โรงแรม ทดสอบ', limit: '8', countrycode: 'TH' })
+    expect(Object.fromEntries(url.searchParams)).toEqual({ q: 'โรงแรม ทดสอบ', limit: '8', countrycode: 'TH', lang: 'default' })
   })
   test('ตัดผลนอกไทยและผลที่ไม่มีชื่อ', async () => {
     expect(await geocode('x', { baseUrl, fetcher: reply(photon({ name: 'x', countrycode: 'LA' })) })).toEqual([])
