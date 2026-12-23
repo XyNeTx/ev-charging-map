@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { distanceKm, type LngLat } from '../../../shared/geo/distance.ts'
+import { distanceKm } from '../../../shared/geo/distance.ts'
+import { nearestArea } from '../domain/area.ts'
 import type { OsmPlacesFile, placeKindSchema, PlacesFile } from '../domain/schema.ts'
 
 const point = z.object({ lat: z.number(), lon: z.number() })
@@ -46,17 +47,6 @@ const KINDS: readonly (readonly [tag: string, value: string, kind: Kind])[] = [
 function kindOf(tags: Element['tags']): Kind | null {
   if (tags['amenity'] === 'place_of_worship') return tags['religion'] === 'buddhist' ? 'วัด' : 'ศาสนสถาน'
   return KINDS.find(([tag, value]) => tags[tag] === value)?.[2] ?? null
-}
-
-/** อำเภอและจังหวัดของตำบลที่ใกล้ที่สุด เป็นค่าประมาณเมื่ออยู่ใกล้รอยต่อ */
-export function nearestArea(file: PlacesFile, at: LngLat): { district: string; province: string } {
-  let best = { km: Infinity, district: '', province: '' }
-  for (const [, , p, , lat, lng, d] of file.places) {
-    if (d === null) continue
-    const km = distanceKm(at, [lng, lat])
-    if (km < best.km) best = { km, district: file.districts[d] ?? '', province: file.provinces[p] ?? '' }
-  }
-  return { district: best.district, province: best.province }
 }
 
 const SAME_KM = 1

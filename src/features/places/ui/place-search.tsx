@@ -1,4 +1,4 @@
-import { Search } from 'lucide-react'
+import { MapPin, Search } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Sheet } from '../../../shared/ui/sheet.tsx'
 import type { Place } from '../domain/schema.ts'
@@ -12,12 +12,14 @@ type Props = {
   /** เรียกบริการภายนอก 1 ครั้งต่อการกด ห้ามเรียกทุกตัวอักษร */
   searchElsewhere: SearchElsewhere
   onPick: (place: Place) => void
+  /** ไม่มีแผนที่ = ไม่แสดงปุ่ม */
+  onPickOnMap: (() => void) | null
   onClose: () => void
 }
 
 type Elsewhere = { text: string; status: 'loading' | 'failed' } | { text: string; status: 'done'; places: Place[] }
 
-export function PlaceSearch({ title, loadIndex, searchElsewhere, onPick, onClose }: Props) {
+export function PlaceSearch({ title, loadIndex, searchElsewhere, onPick, onPickOnMap, onClose }: Props) {
   const [text, setText] = useState('')
   const [index, setIndex] = useState<PlaceIndex | null>(null)
   const [indexFailed, setIndexFailed] = useState(false)
@@ -93,6 +95,12 @@ export function PlaceSearch({ title, loadIndex, searchElsewhere, onPick, onClose
           className="w-full min-w-0 bg-transparent py-3 text-name outline-none placeholder:text-muted"
         />
       </label>
+      {onPickOnMap && query === '' && (
+        <button type="button" onClick={onPickOnMap} className="button-soft mt-3 flex min-h-13 w-full items-center justify-center gap-2 rounded-control px-4 text-name">
+          <MapPin aria-hidden size={20} />
+          เลือกบนแผนที่
+        </button>
+      )}
       <ul ref={list} aria-label="ผลการค้นหา" className="mt-3">
         {results.map((place) => (
           <li key={`${place.name} ${place.detail} ${place.at.join()}`}>

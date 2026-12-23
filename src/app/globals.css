@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@theme {
+@theme static {
   --color-ink: #2c2440;
   --color-muted: #665e7c;
   --color-muted-strong: #544b6b;
@@ -74,11 +74,102 @@
   .sheet {
     animation: sheet-in 200ms var(--ease-main);
   }
+  /* แผนที่บน แผงล่างทับ 24px และเลื่อนข้างใน แผงมาก่อนใน DOM เพื่อให้ focus ถึงแผงก่อนหมุด */
+  .shell {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+  .shell-map {
+    order: -1;
+    flex: none;
+    height: max(150px, 33dvh);
+    isolation: isolate;
+    background: var(--color-lavender);
+  }
+  .shell-panel {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    background: var(--color-surface);
+  }
+  .shell-panel:has(+ .shell-map) {
+    margin-top: -24px;
+    border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  }
+  .pin {
+    animation: pin-in 180ms var(--ease-main);
+  }
+  .plug {
+    animation: plug-in 280ms var(--ease-main) 800ms backwards;
+  }
+  .expand {
+    animation: expand-in 260ms var(--ease-main);
+  }
   .toast {
     animation: sheet-in 180ms var(--ease-main);
   }
   .sheet::backdrop {
     background: rgb(44 36 64 / 0.4);
+  }
+}
+
+/* อยู่นอก layer เพราะต้องชนะ CSS ของ MapLibre */
+.shell-map .maplibregl-map {
+  font: inherit;
+}
+.shell-map .maplibregl-ctrl-attrib {
+  font-size: 0.6875rem;
+  line-height: 1.4;
+}
+@media (max-width: 1023px) {
+  .shell-map .maplibregl-ctrl-bottom-left {
+    bottom: 24px;
+  }
+}
+
+@media (max-height: 700px) {
+  .shell-map {
+    height: max(150px, 28dvh);
+  }
+}
+
+@media (min-width: 1024px) {
+  .shell {
+    display: grid;
+    grid-template-columns: 420px 1fr;
+  }
+  .shell-map {
+    order: 0;
+    height: 100%;
+  }
+  .shell-panel:has(+ .shell-map) {
+    margin-top: 0;
+    border-radius: 0;
+  }
+}
+
+@keyframes pin-in {
+  from {
+    scale: 0.8;
+  }
+}
+
+@keyframes plug-in {
+  from {
+    scale: 0 1;
+  }
+}
+
+@keyframes expand-in {
+  from {
+    clip-path: inset(0 0 100% 0);
+    opacity: 0;
+  }
+  to {
+    clip-path: inset(0);
   }
 }
 

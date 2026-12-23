@@ -1,17 +1,15 @@
-const CENTER = 24
-const FULL_WIDTH = 30
+/** แถบแบตเต็ม 100% กว้าง 30 จากถนนกว้าง 36 */
+const FULL_SHARE = 30 / 36
+const inset = (percent: number) => 50 - (percent / 2) * FULL_SHARE
 
-export type GaugeShape = { points: string; low: boolean }
+export type GaugeStyle = { clipPath: string; background: string }
 
-/** แถบแบตในถนน กว้างตาม % ในกรอบ 48 x 100 แยกส่วนที่ต่ำกว่าแบตสำรอง */
-export function gaugeShapes(start: number, end: number, reserve: number): GaugeShape[] {
+/** แถบแบตในถนน กว้างตาม % ส่วนที่ต่ำกว่าแบตสำรองเป็นสีเตือน จำนวนมุมคงที่เพื่อให้ clip-path ไหลจากรูปเดิมไปรูปใหม่ได้ */
+export function gaugeStyle(start: number, end: number, reserve: number): GaugeStyle {
   const [from, to] = [Math.max(0, start), Math.max(0, end)]
-  const crosses = from !== to && Math.min(from, to) < reserve && Math.max(from, to) > reserve
-  const cut = crosses ? ((from - reserve) / (from - to)) * 100 : null
-  const shape = (y1: number, p1: number, y2: number, p2: number): GaugeShape => {
-    const [a, b] = [(p1 / 100) * (FULL_WIDTH / 2), (p2 / 100) * (FULL_WIDTH / 2)]
-    const corners = [[CENTER - a, y1], [CENTER + a, y1], [CENTER + b, y2], [CENTER - b, y2]]
-    return { points: corners.map((c) => c.map((n) => n.toFixed(2)).join()).join(' '), low: Math.max(p1, p2) <= reserve && Math.min(p1, p2) < reserve }
-  }
-  return cut === null ? [shape(0, from, 100, to)] : [shape(0, from, cut, reserve), shape(cut, reserve, 100, to)]
+  const corners = [`${inset(from).toFixed(2)}% 0%`, `${(100 - inset(from)).toFixed(2)}% 0%`, `${(100 - inset(to)).toFixed(2)}% 100%`, `${inset(to).toFixed(2)}% 100%`]
+  const color = (percent: number) => (percent < reserve ? 'var(--color-low-route)' : 'var(--color-route)')
+  const crosses = from < reserve !== to < reserve
+  const cut = crosses ? `${(((from - reserve) / (from - to)) * 100).toFixed(2)}%` : '100%'
+  return { clipPath: `polygon(${corners.join(', ')})`, background: `linear-gradient(${color(from)} ${cut}, ${color(to)} ${cut})` }
 }

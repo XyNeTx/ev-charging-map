@@ -4,7 +4,7 @@ import { answerOf, changeOptions, NO_FILTER, passes, segmentsOf } from '../src/f
 import { autoPlan } from '../src/features/planning/domain/auto-plan.ts'
 import { shownPercent } from '../src/features/planning/domain/battery.ts'
 import { createTrip, type Stop, type Trip } from '../src/features/planning/domain/trip.ts'
-import { gaugeShapes } from '../src/features/planning/ui/gauge.ts'
+import { gaugeStyle } from '../src/features/planning/ui/gauge.ts'
 import type { RouteOption } from '../src/features/routing/domain/route.ts'
 import { mergeStations } from '../src/features/stations/domain/merge.ts'
 import type { Station } from '../src/features/stations/domain/schema.ts'
@@ -122,9 +122,10 @@ describe('filter ในหน้าเปลี่ยนจุด', () => {
   })
 })
 
-test('แถบแบต: แยกส่วนต่ำกว่าสำรอง และ 0% ไม่มีความกว้าง', () => {
-  expect(gaugeShapes(80, 20, 15).map((s) => s.low)).toEqual([false])
-  expect(gaugeShapes(35, -5, 15).map((s) => s.low)).toEqual([false, true])
-  expect(gaugeShapes(10, 80, 15).map((s) => s.low)).toEqual([true, false])
-  expect(gaugeShapes(100, 0, 15)[1]?.points).toBe('21.75,85.00 26.25,85.00 24.00,100.00 24.00,100.00')
+test('แถบแบต: สีเปลี่ยนตรงแบตสำรอง และ 0% ไม่มีความกว้าง', () => {
+  const [ok, low] = ['var(--color-route)', 'var(--color-low-route)']
+  expect(gaugeStyle(80, 20, 15).background).toBe(`linear-gradient(${ok} 100%, ${ok} 100%)`)
+  expect(gaugeStyle(35, -5, 15).background).toBe(`linear-gradient(${ok} 57.14%, ${low} 57.14%)`)
+  expect(gaugeStyle(10, 80, 15).background).toBe(`linear-gradient(${low} 7.14%, ${ok} 7.14%)`)
+  expect(gaugeStyle(100, 0, 15).clipPath).toBe('polygon(8.33% 0%, 91.67% 0%, 50.00% 100%, 50.00% 100%)')
 })

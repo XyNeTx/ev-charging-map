@@ -7,7 +7,8 @@ import type { OnRoute } from '../domain/along.ts'
 import { shownPercent } from '../domain/battery.ts'
 import type { Evaluation, Trip } from '../domain/trip.ts'
 import { leftText, pointWarnings } from './point-text.ts'
-import { RoadGauge } from './road-gauge.tsx'
+import { RoadCar } from './road-car.tsx'
+import { Road, RoadGauge } from './road-gauge.tsx'
 import { Credits, type AnswerText } from './trip-answer.tsx'
 
 const SPEAK_AFTER_MS = 500
@@ -21,6 +22,11 @@ type Props = {
   names: { from: string; to: string; end: string }
   evaluation: Evaluation
   segments: readonly Segment[]
+  /** ช่วงที่กางอยู่ เปิดได้ครั้งละช่วง */
+  expanded: number | null
+  onExpand: (index: number | null) => void
+  /** จุดแวะที่เพิ่งเลือก รถจะขับไปจอด */
+  parkedAt: number | null
   notices: ReactNode
   routeChoice: ReactNode
   onBack: () => void
@@ -30,9 +36,8 @@ type Props = {
   onAdd: (point: OnRoute) => void
 }
 
-export function PlanScreen({ trip, answer, text, title, names, evaluation, segments, notices, routeChoice, onBack, onReplan, onChange, onOpen, onAdd }: Props) {
+export function PlanScreen({ trip, answer, text, title, names, evaluation, segments, expanded, onExpand, parkedAt, notices, routeChoice, onBack, onReplan, onChange, onOpen, onAdd }: Props) {
   const heading = useRef<HTMLHeadingElement>(null)
-  const [expanded, setExpanded] = useState<number | null>(null)
   const [spoken, setSpoken] = useState('')
   const sentence = `${text.title} ${text.note}`
   useEffect(() => heading.current?.focus(), [])
@@ -42,7 +47,7 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
   }, [sentence])
 
   return (
-    <main className="mx-auto min-h-dvh max-w-[37.5rem] bg-surface px-4 pt-4 pb-24 min-[360px]:px-5">
+    <main className="mx-auto max-w-[37.5rem] px-4 pt-4 pb-24 min-[360px]:px-5">
       <button type="button" onClick={onBack} className="-ml-2 flex min-h-11 items-center gap-2 rounded-control px-2 text-plum">
         <ArrowLeft aria-hidden size={20} />
         กลับ
@@ -64,8 +69,8 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
         {routeChoice}
       </div>
 
-      <ol aria-label="แผนการเดินทาง" className="mt-6">
-        <Row gauge={<RoadGauge start={trip.startPercent} end={trip.startPercent} reserve={trip.reservePercent} first />}>
+      <ol aria-label="แผนการเดินทาง" className="relative mt-6">
+        <Row name="start" gauge={<RoadGauge start={trip.startPercent} end={trip.startPercent} reserve={trip.reservePercent} first />}>
           <div className="pb-4">
             <p className="text-name">{names.from}</p>
             <p className="font-medium">{`ออกด้วย ${shownPercent(trip.startPercent)}%`}</p>
@@ -75,12 +80,12 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
           const stop = evaluation.stops[i]
           const rows = [
             <Row key={`leg-${i}`} gauge={<RoadGauge start={segment.leave} end={segment.arrive} reserve={trip.reservePercent} />}>
-              <LegRow trip={trip} segment={segment} turnName={names.to} open={expanded === i} onToggle={() => setExpanded(expanded === i ? null : i)} onOpen={onOpen} onAdd={onAdd} />
+              <LegRow trip={trip} segment={segment} turnName={names.to} open={expanded === i} onToggle={() => onExpand(expanded === i ? null : i)} onOpen={onOpen} onAdd={onAdd} />
             </Row>,
           ]
           if (stop) {
             rows.push(
-              <Row key={`stop-${i}`} gauge={<RoadGauge start={stop.arrive} end={stop.chargeTo} reserve={trip.reservePercent} />}>
+              <Row key={`stop-${i}`} name={String(i)} gauge={<RoadGauge start={stop.arrive} end={stop.chargeTo} reserve={trip.reservePercent} />}>
                 <StopCard trip={trip} number={i + 1} stop={stop} onOpen={() => onOpen(stop.point)} onChange={() => onChange(i)} />
               </Row>,
             )
@@ -93,6 +98,10 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
             <p className={`font-medium ${toneOf(evaluation.end.status)}`}>{leftText(evaluation.end.arrive)}</p>
           </div>
         </Row>
+        <li role="presentation">
+          <Road />
+          <RoadCar parkedAt={parkedAt} />
+        </li>
       </ol>
       <div className="mt-6">
         <Credits battery />
@@ -103,9 +112,10 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
 
 const toneOf = (status: 'ok' | 'low' | 'unreachable') => ({ ok: '', low: 'text-low', unreachable: 'text-danger' })[status]
 
-function Row({ gauge, children }: { gauge: ReactNode; children: ReactNode }) {
+/** name = ที่ให้รถจอด */
+function Row({ name, gauge, children }: { name?: string; gauge: ReactNode; children: ReactNode }) {
   return (
-    <li className="flex gap-3">
+    <li data-row={name} className="flex gap-3">
       {gauge}
       <div className="min-w-0 flex-1">{children}</div>
     </li>
@@ -167,7 +177,7 @@ function LegRow({ trip, segment, turnName, open, onToggle, onOpen, onAdd }: LegR
         </button>
       )}
       {open && (
-        <ul className="mt-2 grid gap-1">
+        <ul className="expand mt-2 grid gap-1">
           {rows.map(({ key, node }) => (
             <li key={key}>{node}</li>
           ))}
