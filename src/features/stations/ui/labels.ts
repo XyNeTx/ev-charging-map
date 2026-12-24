@@ -36,6 +36,12 @@ export function headCount(s: MapStation): string | null {
   return `${heads.reduce((sum, c) => sum + (c.count ?? 0), 0)} หัว`
 }
 
+/** เหลือเฉพาะหัวที่ใช้กับรถได้ ไม่มีเลยแสดงทั้งหมด */
+export function forCar(s: MapStation, connector: Connector | null): MapStation {
+  const chargers = matchingChargers(s, connector)
+  return chargers.length > 0 ? { ...s, chargers } : s
+}
+
 /** ข้อความใต้หมุด ว่าง = ไม่รู้ทั้งความเร็วและจำนวนหัว */
 export const pinText = (s: MapStation) => [topPower(s), headCount(s)].filter((x) => x !== null).join(' · ')
 

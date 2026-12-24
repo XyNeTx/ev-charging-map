@@ -5,7 +5,7 @@ import { mergeStations } from '../src/features/stations/domain/merge.ts'
 import { canUse } from '../src/features/stations/domain/usable.ts'
 import type { OpenStation, Station } from '../src/features/stations/domain/schema.ts'
 import { CHAINS, convertPlaces, placesSchema } from '../src/features/stations/infrastructure/all-the-places.ts'
-import { dataDate, describeChargers, hoursText, pinText, stationWarnings, usableHeads } from '../src/features/stations/ui/labels.ts'
+import { dataDate, describeChargers, forCar, hoursText, pinText, stationWarnings, usableHeads } from '../src/features/stations/ui/labels.ts'
 import { boundarySchema } from '../src/shared/geo/boundary.ts'
 import { beside, osmStation, station } from './builders.ts'
 
@@ -82,6 +82,11 @@ describe('รวมชุดข้อมูลสถานที่แบบเ�
     expect(s).toMatchObject({ verified: false, chargers: [], access: null })
     expect(s && dataDate(s)).toBe('จาก Foursquare OS Places แก้ล่าสุด 12 ธ.ค. 2026')
   })
+})
+
+test('จำนวนหัวนับเฉพาะหัวที่ใช้กับรถได้', () => {
+  const s = mergeStations([station({ chargers: [{ type: 'DC', connector: 'CCS2', kw: 50, count: 2 }, { type: 'DC', connector: 'CHAdeMO', kw: 80, count: 2 }] })], [], none)[0]!
+  expect([pinText(s), pinText(forCar(s, 'CCS2')), pinText(forCar(s, 'GBT')), pinText(forCar(s, null))]).toEqual(['80 kW · 4 หัว', '50 kW · 2 หัว', '80 kW · 4 หัว', '80 kW · 4 หัว'])
 })
 
 const warn = (openHours: string | null) => stationWarnings(mergeStations([station({ openHours })], [], none)[0]!, 'CCS2')

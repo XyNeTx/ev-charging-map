@@ -9,7 +9,8 @@ import { useProgress } from '../../../shared/ui/use-progress.ts'
 import { useReducedMotion } from '../../../shared/ui/use-media.ts'
 import { brandOf } from '../../stations/domain/brand.ts'
 import type { MapStation } from '../../stations/domain/merge.ts'
-import { pinText } from '../../stations/ui/labels.ts'
+import type { Connector } from '../../stations/domain/schema.ts'
+import { forCar, pinText } from '../../stations/ui/labels.ts'
 import { PIN_PIXEL_RATIO, pinImageId, pinImages } from '../../stations/ui/pin-image.ts'
 import type { RoutePart, StationDot, StopPin } from '../application/map-view.ts'
 import type { RouteView } from '../application/route-compare.ts'
@@ -31,6 +32,8 @@ const TAP_LAYERS = ['station-pins', 'station-clusters', ROUTE_HIT_LAYER]
 
 export type TripMapProps = {
   stations: readonly MapStation[]
+  /** หัว DC ของรถ null = ยังไม่ได้เลือกรถ */
+  connector: Connector | null
   styleUrl: string
   ends: readonly { name: string; at: LngLat }[]
   /** ตำแหน่งจาก GPS แสดงวงความคลาดเคลื่อน */
@@ -72,7 +75,7 @@ const MAX_ZOOM = 24
 
 const lines = (parts: LngLat[][]) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'MultiLineString' as const, coordinates: parts.map((l) => l.map((p) => [...p])) } })
 
-export function TripMap({ stations, styleUrl, ends, me, nearby, reach, track, choices, chosen, onChoose, parts, open, pins, dots, planning, routeKey, visible, picking, pickNear, spot, onPick, onOpenStop, onOpenStation, onFail }: TripMapProps) {
+export function TripMap({ stations, connector, styleUrl, ends, me, nearby, reach, track, choices, chosen, onChoose, parts, open, pins, dots, planning, routeKey, visible, picking, pickNear, spot, onPick, onOpenStop, onOpenStation, onFail }: TripMapProps) {
   const map = useRef<MapRef>(null)
   /** style พร้อม เริ่มซูมและวาดเส้นได้ ไม่ต้องรอภาพแผนที่ครบ */
   const [ready, setReady] = useState(false)
@@ -97,11 +100,11 @@ export function TripMap({ stations, styleUrl, ends, me, nearby, reach, track, ch
       type: 'FeatureCollection' as const,
       features: stations.map((s) => ({
         type: 'Feature' as const,
-        properties: { key: s.key, pin: pinImageId(brandOf(s), s.verified), text: pinText(s) },
+        properties: { key: s.key, pin: pinImageId(brandOf(s), s.verified), text: pinText(forCar(s, connector)) },
         geometry: { type: 'Point' as const, coordinates: [s.lng, s.lat] },
       })),
     }),
-    [stations],
+    [stations, connector],
   )
   const ring = useMemo(() => (reach && reach.radiusKm > 0 ? circleAround(reach.at, reach.radiusKm) : []), [reach])
   const ringShape = useMemo(() => ({ type: 'Polygon' as const, coordinates: ring.length > 0 ? [ring.map((p) => [...p])] : [] }), [ring])

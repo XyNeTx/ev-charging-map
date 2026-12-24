@@ -547,6 +547,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
             <Suspense>
               <TripMap
                 stations={tab === 'near' ? nearShown : stations}
+                connector={connector}
                 onOpenStation={openStation}
                 styleUrl={mapStyleUrl}
                 ends={shownEnds}
