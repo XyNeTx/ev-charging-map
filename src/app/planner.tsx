@@ -9,14 +9,17 @@ import { osmPlacesFileSchema, placesFileSchema } from '../features/places/domain
 import { buildIndex, buildLandmarkIndex } from '../features/places/domain/search.ts'
 import { geocode } from '../features/places/infrastructure/photon.ts'
 import type { SearchElsewhere } from '../features/places/ui/place-search.tsx'
+import { createNearFinder } from '../features/planning/application/near.ts'
 import { createClimbFinder } from '../features/planning/application/route-climbs.ts'
 import { vehicleSchema } from '../features/planning/domain/vehicle.ts'
 import { TripScreen, type Places } from '../features/planning/ui/trip-screen.tsx'
 import { createElevationFinder } from '../features/routing/infrastructure/open-meteo.ts'
-import { createRouteFinder } from '../features/routing/infrastructure/osrm.ts'
+import { createDistanceFinder, createRouteFinder } from '../features/routing/infrastructure/osrm.ts'
 import { mergeStations, rejectedOsmIds } from '../features/stations/domain/merge.ts'
 import { candidateSchema, openFileSchema, osmFileSchema, stationSchema } from '../features/stations/domain/schema.ts'
+import { createLocator } from '../shared/browser/locate.ts'
 import { operatorApps, services } from '../shared/config.ts'
+import { createThrottle } from '../shared/http/throttle.ts'
 
 const stations = mergeStations(
   z.array(stationSchema).parse(stationsJson),
@@ -25,8 +28,14 @@ const stations = mergeStations(
   openFileSchema.parse(openJson).stations,
 )
 const vehicles = z.array(vehicleSchema).parse(vehiclesJson)
-const { find } = createRouteFinder({ baseUrl: services.osrmBaseUrl })
-const findClimbs = createClimbFinder(createElevationFinder({ baseUrl: services.elevationUrl }))
+/** OSRM ให้ไม่เกิน 1 ครั้งต่อวินาทีรวมทุกงาน */
+const osrm = { baseUrl: services.osrmBaseUrl, wait: createThrottle(1000) }
+const findElevations = createElevationFinder({ baseUrl: services.elevationUrl })
+const { find } = createRouteFinder(osrm)
+const findClimbs = createClimbFinder(findElevations)
+/** แยกตัวหาเส้นทางจากของทริป การดูจุดใกล้ฉันจึงไม่ยกเลิกทริปที่กำลังหาอยู่ */
+const nearby = { findNear: createNearFinder(createDistanceFinder(osrm)), findRoutes: createRouteFinder(osrm).find, findClimbs: createClimbFinder(findElevations, 100) }
+const locate = createLocator()
 const searchElsewhere: SearchElsewhere = (text, signal) => geocode(text, { baseUrl: services.geocoderUrl, signal })
 
 let places: Promise<Places> | null = null
@@ -56,5 +65,5 @@ async function loadPlaces(): Promise<Places> {
 }
 
 export default function Planner() {
-  return <TripScreen findRoutes={find} findClimbs={findClimbs} searchElsewhere={searchElsewhere} loadPlaces={loadPlaces} stations={stations} vehicles={vehicles} operatorApps={operatorApps} mapStyleUrl={services.mapStyleUrl} reportUrl={services.reportUrl} />
+  return <TripScreen findRoutes={find} findClimbs={findClimbs} nearby={nearby} searchElsewhere={searchElsewhere} locate={locate} loadPlaces={loadPlaces} stations={stations} vehicles={vehicles} operatorApps={operatorApps} mapStyleUrl={services.mapStyleUrl} reportUrl={services.reportUrl} />
 }

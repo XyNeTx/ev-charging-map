@@ -16,3 +16,6 @@ export type RouteResult =
 
 /** ผู้ให้บริการเส้นทางทุกเจ้าต้องทำตามนี้ */
 export type FindRoutes = (from: LngLat, to: LngLat) => Promise<RouteResult>
+
+/** ระยะและเวลาขับจากจุดเดียวไปหลายจุด เรียงตามที่ส่งไป null = ไม่มีเส้นทาง */
+export type FindDistances = (from: LngLat, to: readonly LngLat[]) => Promise<({ km: number; minutes: number } | null)[]>

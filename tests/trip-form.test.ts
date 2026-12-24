@@ -24,6 +24,12 @@ describe('ฟอร์มจะไปไหน', () => {
     expect(tripFormReducer(chosen, { type: 'round', round: true })).toEqual({ ...chosen, round: true })
     expect(tripFormReducer(emptyTripForm, { type: 'route', routeIndex: 1 }).routeIndex).toBe(1)
   })
+  test('วางแผนใหม่ระหว่างทาง: คงปลายทางเดิม หรือกลับต้นทางเดิม เหลือขาเดียว', () => {
+    const here: Place = { name: 'ตำแหน่งของฉัน', detail: '', at: [100.5, 14.5], accuracyM: 10 }
+    const round = { ...chosen, round: true }
+    expect(tripFormReducer(round, { type: 'replan', here, startPercent: 42, back: false })).toEqual({ from: here, to: B, round: false, startPercent: 42, routeIndex: 0 })
+    expect(tripFormReducer(round, { type: 'replan', here, startPercent: 42, back: true })).toMatchObject({ from: here, to: A, round: false })
+  })
   test('ที่เดียวกันดูจากพิกัด', () => {
     expect(isSamePlace(A, { ...B, at: A.at })).toBe(true)
     expect(isSamePlace(A, B)).toBe(false)

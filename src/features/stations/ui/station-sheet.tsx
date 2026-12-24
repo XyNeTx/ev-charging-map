@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Caution } from '../../../shared/ui/caution.tsx'
 import { Sheet } from '../../../shared/ui/sheet.tsx'
 import type { MapStation } from '../domain/merge.ts'
@@ -13,10 +14,11 @@ type Props = {
   maxDcKw: number | null
   apps: readonly OperatorApp[]
   onClose: () => void
+  children?: ReactNode
 }
 
-/** รายละเอียดจุดชาร์จที่แตะจากแผนที่ ไม่เกี่ยวกับทริป */
-export function StationSheet({ station, connector, maxDcKw, apps, onClose }: Props) {
+/** รายละเอียดจุดชาร์จที่ไม่เกี่ยวกับทริป children = เรื่องการเดินทางไปที่นั่น */
+export function StationSheet({ station, connector, maxDcKw, apps, onClose, children }: Props) {
   const warnings = stationWarnings(station, connector)
   return (
     <Sheet title={shortName(station)} tone="info" onClose={onClose}>
@@ -25,6 +27,7 @@ export function StationSheet({ station, connector, maxDcKw, apps, onClose }: Pro
           {station.operator !== null && <span className="block">{station.operator}</span>}
           <span className="block">{dataDate(station)}</span>
         </p>
+        {children}
         <dl className="flex flex-wrap gap-2.5 text-center">
           <Figure name="แรงสุด">{topPower(station) ?? 'ไม่ทราบ'}</Figure>
           <Figure name="หัวชาร์จ">{headCount(station) ?? 'ไม่ทราบ'}</Figure>
