@@ -62,7 +62,7 @@ export function stationWarnings(s: MapStation, connector: Connector | null): str
   if (s.access === null) warnings.push('ไม่แน่ใจว่าคนทั่วไปใช้ได้')
   if (s.access === 'customer') warnings.push('เฉพาะลูกค้าของสถานที่')
   if (s.access === 'restricted') warnings.push('ไม่เปิดให้คนทั่วไป')
-  if (connector !== null && s.chargers.length > 0 && matchingChargers(s, connector).length === 0) warnings.push(`หัว ${[...new Set(s.chargers.map((c) => connectorName(c.connector)))].join(', ')} ใช้ชาร์จ DC กับรถคันนี้ไม่ได้`)
+  if (connector !== null && s.chargers.length > 0 && matchingChargers(s, connector).length === 0) warnings.push(`${[...new Set(s.chargers.map((c) => connectorName(c.connector)))].join(', ')} ใช้ชาร์จ DC กับรถคันนี้ไม่ได้`)
   return warnings
 }
 
