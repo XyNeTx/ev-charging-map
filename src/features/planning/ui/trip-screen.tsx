@@ -178,9 +178,8 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
   const mapParts = useMemo(() => {
     if (!track) return []
     if (!view) return [{ kind: 'route' as const, fromKm: 0, toKm: track.totalKm }]
-    // หน้าแรกแสดงว่าแบตที่ออกไปได้ถึงไหนก่อนชาร์จ หน้าแผนแสดงตามจุดแวะ
-    return planOpen ? routeParts(view.trip, view.stops, view.answer.kind === 'stuck') : routeParts(view.trip, [], false)
-  }, [track, view, planOpen])
+    return routeParts(view.trip, view.stops, view.answer.kind === 'stuck')
+  }, [track, view])
   const pins = useMemo(() => (planOpen ? stopPins(view.stops) : []), [planOpen, view])
   const dots = useMemo(() => (planOpen ? stationDots(view.trip, view.stops) : []), [planOpen, view])
   const openLeg = planOpen && expanded !== null && expanded <= view.stops.length ? { fromKm: view.stops[expanded - 1]?.point.km ?? 0, toKm: view.stops[expanded]?.point.km ?? view.trip.totalKm } : null
