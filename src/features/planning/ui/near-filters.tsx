@@ -31,6 +31,7 @@ export function NearChips({ filter, connector, canReach, onChange, onOpen }: Com
       </button>
       {canReach && <FilterToggle label="ไปถึงได้" checked={filter.reachable} onChange={(reachable) => onChange({ ...filter, reachable })} />}
       {connector !== null && <FilterToggle label="ใช้กับรถฉัน" checked={filter.heads.includes('car')} onChange={(on) => onChange({ ...filter, heads: toggle(filter.heads, 'car', on) })} />}
+      <FilterToggle label="มีของกิน" checked={filter.food} onChange={(food) => onChange({ ...filter, food })} />
       <FilterToggle label={`${FAST_KW} kW+`} checked={filter.minKw === FAST_KW} onChange={(on) => onChange({ ...filter, minKw: on ? FAST_KW : 0 })} />
       <FilterToggle label="ยืนยันแล้ว" checked={filter.verified} onChange={(verified) => onChange({ ...filter, verified })} />
     </>
@@ -88,9 +89,14 @@ export function NearFilterSheet({ filter, connector, canReach, brands, left, onC
             </button>
           )}
         </Group>
-        <Group name="สถานที่">
+        <Group name="สถานที่" note="เลือกได้หลายแบบ">
           {placeToggle('gas', 'ปั๊มน้ำมัน')}
           {placeToggle('mall', 'ห้าง')}
+          {placeToggle('convenience', 'ร้านสะดวกซื้อ')}
+          {placeToggle('hotel', 'โรงแรม')}
+        </Group>
+        <Group name="อื่นๆ">
+          <FilterToggle label="มีของกินใกล้ๆ" checked={filter.food} onChange={(food) => onChange({ ...filter, food })} />
           <FilterToggle label="เปิด 24 ชม." checked={filter.allDay} onChange={(allDay) => onChange({ ...filter, allDay })} />
           <FilterToggle label="ยืนยันแล้ว" checked={filter.verified} onChange={(verified) => onChange({ ...filter, verified })} />
         </Group>

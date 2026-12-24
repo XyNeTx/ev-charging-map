@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { activeFilters, brandChoices, filterStations, NO_NEAR_FILTER, type NearFilter } from '../src/features/planning/application/near-filter.ts'
-import { mergeStations } from '../src/features/stations/domain/merge.ts'
+import { mergeStations, withPlaces } from '../src/features/stations/domain/merge.ts'
 import type { Charger, Station } from '../src/features/stations/domain/schema.ts'
 import { beside, osmStation, station } from './builders.ts'
 
@@ -8,7 +8,7 @@ const dc = (kw: number | null, count: number | null, over: Partial<Charger> = {}
 const ac = (kw: number, count: number): Charger => ({ type: 'AC', connector: 'Type2', kw, count })
 const at = (id: string, km: number, over: Partial<Station>) => station({ id, ...beside(km), ...over })
 
-const stations = mergeStations(
+const merged = mergeStations(
   [
     at('fast', 10, { chargers: [dc(150, 4)], operator: 'EV Station PluZ', openHours: '24/7' }),
     at('slow', 20, { chargers: [dc(50, 1), ac(22, 6)], operator: 'PEA VOLTA', placeType: 'mall' }),
@@ -20,6 +20,16 @@ const stations = mergeStations(
   [osmStation({ osmId: 'node/9', ...beside(70), chargers: [dc(null, null)] })],
   new Set(),
 )
+const stations = withPlaces(merged, {
+  license: 'ODbL 1.0, © OpenStreetMap contributors',
+  sources: [],
+  stations: [
+    ['fast', 'gas', [['convenience', '7-Eleven', 40]]],
+    ['slow', 'mall', []],
+    ['cabinet', null, [['toilet', null, 20]]],
+    ['hotel', 'hotel', []],
+  ],
+})
 const left = (over: Partial<NearFilter>, connector: 'CCS2' | null = 'CCS2') => filterStations(stations, { ...NO_NEAR_FILTER, ...over }, connector).map((s) => s.key)
 
 describe('ตัวกรองหน้าใกล้ฉัน', () => {
@@ -42,14 +52,14 @@ describe('ตัวกรองหน้าใกล้ฉัน', () => {
   test('ผู้ให้บริการ สถานที่ เวลา และการยืนยัน ใช้พร้อมกันได้', () => {
     expect(left({ brands: ['pea', 'termfai'] })).toEqual(['slow', 'cabinet', 'hotel'])
     expect(left({ places: ['mall'] })).toEqual(['slow'])
+    expect(left({ places: ['gas', 'hotel'] })).toEqual(['fast', 'hotel'])
     expect(left({ allDay: true })).toEqual(['fast'])
     expect(left({ verified: true })).not.toContain('node/9')
     expect(left({ brands: ['pea'], minKw: 100, verified: true })).toEqual(['cabinet'])
   })
-  test('ปั๊มจากชุดข้อมูล All the Places นับเป็นปั๊มน้ำมัน', () => {
-    const pumps = mergeStations([], [], new Set(), [{ id: 'alltheplaces/ptt_th/1', source: 'alltheplaces', name: 'PTT ทดสอบ', operator: 'EV Station PluZ', placeName: null, ...beside(5), updatedAt: '2026-12-12T00:00:00Z' }])
-    expect(filterStations(pumps, { ...NO_NEAR_FILTER, places: ['gas'] }, null)).toHaveLength(1)
-    expect(filterStations(pumps, { ...NO_NEAR_FILTER, places: ['mall'] }, null)).toHaveLength(0)
+  test('ของกินใกล้ๆ รวมห้างที่ไม่มีร้านแยก แต่ไม่รวมห้องน้ำอย่างเดียว', () => {
+    expect(left({ food: true })).toEqual(['fast', 'slow'])
+    expect(left({ food: true, places: ['gas', 'hotel'] })).toEqual(['fast'])
   })
   test('ยังไม่เลือกรถ กรองตามรถไม่ได้', () => {
     expect(left({ heads: ['car'] }, null)).toEqual([])
