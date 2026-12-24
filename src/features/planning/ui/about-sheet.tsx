@@ -12,6 +12,7 @@ const SIGNS = [
 const SOURCES = [
   { name: 'เส้นทาง จุดชาร์จที่ยังไม่ยืนยัน และสถานที่', by: '© OpenStreetMap contributors', license: 'ODbL 1.0', href: 'https://www.openstreetmap.org/copyright' },
   { name: 'แผนที่', by: 'OpenFreeMap, © OpenMapTiles', license: 'ข้อมูลจาก OpenStreetMap', href: 'https://openfreemap.org' },
+  { name: 'ความสูงตามเส้นทาง', by: 'Open-Meteo จาก Copernicus DEM', license: 'CC BY 4.0', href: 'https://open-meteo.com/en/docs/elevation-api' },
   { name: 'ชื่อและพิกัดจังหวัด อำเภอ ตำบล', by: 'thai-province-data', license: 'MIT', href: 'https://github.com/kongvut/thai-province-data' },
   { name: 'พิกัดตำบลส่วนที่ขาดหรือคลาด (ปัดทศนิยม)', by: 'กรมแผนที่ทหาร และ OCHA', license: 'CC BY-IGO', href: 'https://data.humdata.org/dataset/cod-ab-tha' },
   { name: 'ที่ตั้งตัวเมืองกรุงเทพ', by: 'Natural Earth', license: 'สาธารณสมบัติ', href: 'https://www.naturalearthdata.com' },
@@ -20,6 +21,7 @@ const SOURCES = [
 
 const SENT_TO = [
   { who: 'OSRM (router.project-osrm.org)', what: 'พิกัดต้นทางและปลายทาง เพื่อหาเส้นทาง' },
+  { who: 'Open-Meteo', what: 'พิกัดตามเส้นทาง เพื่อหาความสูง' },
   { who: 'Photon (photon.komoot.io)', what: 'คำที่พิมพ์ เฉพาะเมื่อกด "ค้นหาเพิ่มจากอินเทอร์เน็ต"' },
   { who: 'OpenFreeMap', what: 'บริเวณแผนที่ที่กำลังดู เพื่อโหลดภาพแผนที่' },
   { who: 'Google Maps, Apple Maps และแอปผู้ให้บริการ', what: 'พิกัดจุดชาร์จ เฉพาะเมื่อกดปุ่มนั้น' },
@@ -44,7 +46,7 @@ export function AboutSheet({ reportUrl, onClose }: { reportUrl: string | null; o
           </ul>
         </Part>
         <Part title="แบตเป็นค่าประมาณ">
-          <p>คิดบนทางราบจากค่ารถที่ตั้งไว้ ยังไม่รวมการขึ้นเขา ความเร็ว แอร์ ฝน และน้ำหนัก ระยะเข้าจุดชาร์จเป็นค่าประมาณ ทริปแรกควรเผื่อแบตมากกว่าปกติ</p>
+          <p>คิดจากค่ารถที่ตั้งไว้กับทางขึ้นลงเขาตามเส้นทาง ยังไม่รวมความเร็ว แอร์ ฝน และน้ำหนัก ความสูงเป็นของพื้นดิน สะพานและอุโมงค์จึงคลาดได้ ระยะเข้าจุดชาร์จเป็นค่าประมาณบนทางราบ ทริปแรกควรเผื่อแบตมากกว่าปกติ</p>
         </Part>
         <Part title="เราอาจไม่รู้จักทุกจุด">
           <p>ช่วงที่ขึ้นว่า &quot;เราไม่พบจุดชาร์จ&quot; อาจมีจุดที่เรายังไม่รู้ ถ้าข้อมูลตรวจไว้เกิน 90 วัน หน้าแผนจะบอกวันที่ตรวจ</p>

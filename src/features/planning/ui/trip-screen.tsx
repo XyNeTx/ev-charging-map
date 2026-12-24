@@ -18,11 +18,13 @@ import type { MapStation } from '../../stations/domain/merge.ts'
 import { shortName } from '../../stations/ui/labels.ts'
 import type { OperatorApp } from '../../stations/ui/station-links.tsx'
 import { carSettingsSchema, withModelSlope, type CarSettings } from '../application/car-settings.ts'
-import { placeStop, removeStop, replanRest, setChargeTo } from '../application/plan-edit.ts'
+import { placeStop, removeStop, replanRest, setChargeTo, toRefs } from '../application/plan-edit.ts'
 import { routeParts, stationDots, stopPins } from '../application/map-view.ts'
 import { answerOf, segmentsOf, type Segment } from '../application/plan-view.ts'
+import type { FindClimbs } from '../application/route-climbs.ts'
 import { emptyTripForm, isSamePlace, tripFormReducer, tripFormSchema } from '../application/trip-form.ts'
 import type { OnRoute } from '../domain/along.ts'
+import { autoPlan } from '../domain/auto-plan.ts'
 import { DEFAULT_RESERVE_PERCENT, shownPercent } from '../domain/battery.ts'
 import { createTrip, evaluate, type Evaluation, type Stop, type Trip } from '../domain/trip.ts'
 import type { Vehicle } from '../domain/vehicle.ts'
@@ -32,9 +34,10 @@ import { ChangeSheet } from './change-sheet.tsx'
 import { OthersSheet } from './others-sheet.tsx'
 import { PlanScreen } from './plan-screen.tsx'
 import { StopSheet } from './stop-sheet.tsx'
-import { answerText, Credits, LookupBusy, LookupFailed, RouteNotices, StaleNotice, UnverifiedNotice } from './trip-answer.tsx'
+import { answerText, ClimbNotice, Credits, LookupBusy, LookupFailed, RouteNotices, StaleNotice, UnverifiedNotice } from './trip-answer.tsx'
 import { CarButton, PlaceField, RoundTripSwitch, RouteChoice, StartPercentSlider } from './trip-fields.tsx'
 import { UndoToast } from './undo-toast.tsx'
+import { useClimbs } from './use-climbs.ts'
 import { usePlan } from './use-plan.ts'
 import { useRoutes } from './use-routes.ts'
 
@@ -44,6 +47,7 @@ export type Places = { index: PlaceIndex; towns: Town[]; areaOf: (at: LngLat) =>
 
 type Props = {
   findRoutes: FindRoutes
+  findClimbs: FindClimbs
   searchElsewhere: SearchElsewhere
   loadPlaces: () => Promise<Places>
   stations: readonly MapStation[]
@@ -65,7 +69,7 @@ const WIDE = '(min-width: 1024px)'
 const NEXT_LABELS = { from: 'เลือกต้นทาง', to: 'เลือกปลายทาง', car: 'เลือกรถเพื่อดูจุดชาร์จ', plan: 'ดูจุดแวะชาร์จ' }
 const EXAMPLES = ['เพชรบูรณ์', 'เชียงใหม่', 'นครราชสีมา']
 
-export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, vehicles, operatorApps, mapStyleUrl, reportUrl }: Props) {
+export function TripScreen({ findRoutes, findClimbs, searchElsewhere, loadPlaces, stations, vehicles, operatorApps, mapStyleUrl, reportUrl }: Props) {
   const [form, dispatch] = useReducer(tripFormReducer, null, () => readStored(session, FORM_KEY, tripFormSchema) ?? emptyTripForm)
   const [car, setCar] = useState<CarSettings | null>(() => {
     const saved = readStored(local, CAR_KEY, carSettingsSchema)
@@ -110,9 +114,21 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
     () => (legs && car ? createTrip(legs, stations, { startPercent: 0, reservePercent: car.reservePercent, dcConnector: car.dcConnector, kmPerPercent: car.kmPerPercent, now }) : null),
     [legs, stations, car, now],
   )
-  const trip = useMemo(() => baseTrip && { ...baseTrip, startPercent }, [baseTrip, startPercent])
-  const { stops, undoable, apply, undo, forgetUndo } = usePlan(trip, JSON.stringify([from?.at, to?.at, round, form.routeIndex, startPercent, car]))
+  const rate = car?.climbPercentPer100m ?? null
+  const rateBack = car?.descentPercentPer100m ?? 0
+  const [climbAttempt, setClimbAttempt] = useState(0)
+  const climbing = useClimbs(findClimbs, rate === null ? null : legs, climbAttempt)
+  const climbs = climbing.status === 'ok' ? climbing.climbs : null
+  const trip = useMemo(
+    () => baseTrip && { ...baseTrip, startPercent, climb: climbs && rate !== null ? { parts: climbs, climbPercentPer100m: rate, descentPercentPer100m: rateBack } : null },
+    [baseTrip, startPercent, climbs, rate, rateBack],
+  )
+  const { stops, edited, undoable, apply, undo, forgetUndo } = usePlan(trip, JSON.stringify([from?.at, to?.at, round, form.routeIndex, startPercent, car]))
   const view = useMemo(() => (trip && stops ? { trip, stops, answer: answerOf(trip, stops), evaluation: evaluate(trip, stops), segments: segmentsOf(trip, stops) } : null), [trip, stops])
+
+  const moved = useMemo(() => trip?.climb && stops && !edited && JSON.stringify(toRefs(autoPlan({ ...trip, climb: null }).stops)) !== JSON.stringify(toRefs(stops)), [trip, stops, edited])
+  const climbState = climbing.status === 'ok' ? (moved ? 'moved' : null) : climbing.status === 'idle' ? 'no-rate' : climbing.status
+  const climbM = climbs && climbs.reduce((sum, c) => sum + c.climbM, 0)
 
   // หน้าแผนแทนหน้านี้ทั้งหน้า กลับมาแล้วต้องอยู่ตำแหน่งเลื่อนเดิม
   const planOpen = view !== null && stack.some((o) => o.kind === 'plan')
@@ -210,7 +226,12 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
       : []
   const names = { from: from?.name ?? '', to: to?.name ?? '', end: (round ? from : to)?.name ?? '' }
   const text = view && answerText(view.answer, names.end, view.trip.reservePercent)
-  const notices = legs && <RouteNotices routes={legs} offRoad={offRoad} />
+  const notices = legs && (
+    <>
+      <RouteNotices routes={legs} offRoad={offRoad} />
+      {view && climbState && <ClimbNotice state={climbState} onRetry={() => setClimbAttempt(climbAttempt + 1)} />}
+    </>
+  )
   const mapNotice = mapFailed && (
     <Caution>
       <div className="flex flex-wrap items-center gap-2">
@@ -322,7 +343,7 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
                       <span className="block text-muted">{`รวม ${totalKm(legs)} กม.`}</span>
                     </span>
                   </output>
-                  <Credits battery={view !== null} />
+                  <Credits battery={view !== null} climbM={climbM} />
                 </>
               )}
               <button type="button" onClick={() => open({ kind: 'about' })} className="flex min-h-11 items-center gap-2 self-start text-left text-info underline">
@@ -361,6 +382,7 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
               </>
             }
             footnote={<StaleNotice stops={view.stops} now={now} />}
+            climbM={climbM}
             otherRoute={twoRoutes}
             view={wide || mapFailed ? null : { map: mapOpen, onMap: openMap, onList: close }}
             onBack={() => closeTo(0)}

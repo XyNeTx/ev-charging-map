@@ -34,6 +34,8 @@ type Props = {
   notices: ReactNode
   /** ข้อความรองใต้การ์ดแรก */
   footnote: ReactNode
+  /** ไต่รวมทั้งทริป null = คิดบนทางราบ */
+  climbM: number | null
   /** มีอีกเส้นทางให้เลือก */
   otherRoute: boolean
   /** null = ไม่มีปุ่มสลับ เพราะเห็นแผนที่อยู่แล้วหรือแผนที่เปิดไม่ได้ */
@@ -52,7 +54,7 @@ function stepOf(reel: HTMLElement): number {
   return first instanceof HTMLElement && second instanceof HTMLElement ? second.offsetLeft - first.offsetLeft : 0
 }
 
-export function PlanScreen({ trip, answer, text, title, names, evaluation, segments, card, onCard, chosen, notices, footnote, otherRoute, view, onBack, onReplan, onChange, onOpen, onOthers }: Props) {
+export function PlanScreen({ trip, answer, text, title, names, evaluation, segments, card, onCard, chosen, notices, footnote, climbM, otherRoute, view, onBack, onReplan, onChange, onOpen, onOthers }: Props) {
   const heading = useRef<HTMLHeadingElement>(null)
   const reel = useRef<HTMLOListElement>(null)
   const scene = useRef<HTMLDivElement>(null)
@@ -208,7 +210,7 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
               {leg(last - 1)}
             </div>
             <div className="rounded-control bg-surface px-3 py-2">
-              <Credits battery />
+              <Credits battery climbM={climbM} />
             </div>
           </li>
         </ol>

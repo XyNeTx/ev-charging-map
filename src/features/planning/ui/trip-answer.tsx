@@ -82,13 +82,47 @@ export function StaleNotice({ stops, now }: { stops: readonly Stop[]; now: Date 
   return note && <p className="rounded-control bg-surface px-3 py-2 text-note">{note}</p>
 }
 
-export function Credits({ battery }: { battery: boolean }) {
+type ClimbNoticeProps = {
+  /** no-rate = ยังไม่รู้ว่ารถคันนี้ใช้แบตขึ้นเขาเท่าไร */
+  state: 'loading' | 'failed' | 'no-rate' | 'moved'
+  onRetry: () => void
+}
+
+/** สิ่งที่ต้องรู้เรื่องการขึ้นเขา รวมแล้วและแผนไม่เปลี่ยน = ไม่ต้องบอก */
+export function ClimbNotice({ state, onRetry }: ClimbNoticeProps) {
+  if (state === 'failed') {
+    return (
+      <Caution>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="flex-[1_1_9rem]">ยังไม่รวมการขึ้นเขา ถ้าทางเป็นภูเขาให้เผื่อแบตเพิ่ม</p>
+          <button type="button" onClick={onRetry} className="button-soft">
+            ลองใหม่
+          </button>
+        </div>
+      </Caution>
+    )
+  }
+  if (state === 'no-rate') return <Caution>ยังไม่รวมการขึ้นเขา เพราะยังไม่ได้ใส่ค่าขึ้นเขาในข้อมูลรถ</Caution>
+  return <output className="block rounded-control bg-surface px-3 py-2">{state === 'loading' ? 'กำลังรวมการขึ้นเขา' : 'รวมการขึ้นเขาแล้ว จุดแวะจึงต่างจากแผนทางราบ'}</output>
+}
+
+/** climbM = ไต่รวมทั้งทริป null = คิดบนทางราบ */
+export function Credits({ battery, climbM }: { battery: boolean; climbM: number | null }) {
   return (
     <p className="text-note text-muted">
-      {battery && 'แบตเป็นค่าประมาณบนทางราบ '}เส้นทางและจุดชาร์จบางส่วน{' '}
+      {battery && (climbM === null ? 'แบตเป็นค่าประมาณบนทางราบ ' : `แบตเป็นค่าประมาณ รวมทางขึ้นเขา ${Math.round(climbM).toLocaleString('th-TH')} ม. แล้ว `)}เส้นทางและจุดชาร์จบางส่วน{' '}
       <a href="https://www.openstreetmap.org/copyright" className="underline">
         © OpenStreetMap contributors
       </a>
+      {climbM !== null && (
+        <>
+          {' '}
+          ความสูง{' '}
+          <a href="https://open-meteo.com/en/docs/elevation-api" className="underline">
+            Open-Meteo
+          </a>
+        </>
+      )}
     </p>
   )
 }
