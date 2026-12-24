@@ -16,16 +16,19 @@ function readSaved(): Saved | null {
   return saved && { signature: saved.signature, edit: { stops: saved.stops, undo: null } }
 }
 
-/** จุดแวะที่ผู้ใช้แก้ไว้ ใช้ได้เฉพาะกับ signature เดิม (สถานที่ เส้นทาง แบต และรถ) เปลี่ยนแล้วจัดใหม่ให้เอง */
+/**
+ * จุดแวะที่ผู้ใช้แก้ไว้ ใช้ได้เฉพาะกับ signature เดิม (สถานที่ เส้นทาง แบต และรถ) เปลี่ยนแล้วจัดใหม่ให้เอง
+ * ความสูงไม่อยู่ใน signature เพราะมาช้ากว่าแผน และห้ามเปลี่ยนจุดที่ผู้ใช้เลือกเอง
+ */
 export function usePlan(trip: Trip | null, signature: string) {
   const [saved, setSaved] = useState<Saved | null>(readSaved)
   const current = useMemo(() => {
     if (!trip) return null
     const mine = saved?.signature === signature ? saved.edit : null
     const stops = mine && fromRefs(trip, mine.stops)
-    if (mine && stops) return { edit: mine, stops }
+    if (mine && stops) return { edit: mine, stops, edited: true }
     const auto = autoPlan(trip).stops
-    return { edit: { stops: toRefs(auto), undo: null }, stops: auto }
+    return { edit: { stops: toRefs(auto), undo: null }, stops: auto, edited: false }
   }, [trip, signature, saved])
 
   useEffect(() => {
@@ -43,5 +46,5 @@ export function usePlan(trip: Trip | null, signature: string) {
     if (edit) setSaved({ signature, edit: undoEdit(edit) })
   }, [edit, signature])
   const forgetUndo = useCallback(() => setSaved((s) => s && { ...s, edit: { ...s.edit, undo: null } }), [])
-  return { stops: current?.stops ?? null, undoable: edit?.undo ?? null, apply, undo, forgetUndo }
+  return { stops: current?.stops ?? null, edited: current?.edited ?? false, undoable: edit?.undo ?? null, apply, undo, forgetUndo }
 }

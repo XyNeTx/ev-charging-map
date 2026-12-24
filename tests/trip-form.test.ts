@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { carSettingsSchema, parseCarInput, toCarInput } from '../src/features/planning/application/car-settings.ts'
+import { carSettingsSchema, parseCarInput, toCarInput, withModelSlope } from '../src/features/planning/application/car-settings.ts'
 import { emptyTripForm, isSamePlace, tripFormReducer, tripFormSchema } from '../src/features/planning/application/trip-form.ts'
+import { vehicleSchema } from '../src/features/planning/domain/vehicle.ts'
 import type { Place } from '../src/features/places/domain/schema.ts'
 import { readStored, writeStored } from '../src/shared/browser/storage.ts'
 
@@ -30,15 +31,24 @@ describe('ฟอร์มจะไปไหน', () => {
 })
 
 describe('ค่ารถ', () => {
-  const full = { name: 'รถทดสอบ', dcConnector: 'CHAdeMO', kmPerPercent: '3.5', reservePercent: '20', acConnector: '', batteryKwh: '', maxDcKw: '', maxAcKw: '' }
+  const full = { name: 'รถทดสอบ', dcConnector: 'CHAdeMO', fullRangeKm: '350', reservePercent: '20', acConnector: '', batteryKwh: '', maxDcKw: '', maxAcKw: '', climbPercentPer100m: '1.2', descentPercentPer100m: '' }
   test('ช่องว่างเป็นไม่ทราบ และแปลงกลับไปแก้ได้เหมือนเดิม', () => {
     const result = parseCarInput(null, full)
-    expect(result).toEqual({ ok: true, car: { id: null, name: 'รถทดสอบ', dcConnector: 'CHAdeMO', acConnector: null, kmPerPercent: 3.5, reservePercent: 20, batteryKwh: null, maxDcKw: null, maxAcKw: null } })
+    expect(result).toEqual({ ok: true, car: { id: null, name: 'รถทดสอบ', dcConnector: 'CHAdeMO', acConnector: null, kmPerPercent: 3.5, reservePercent: 20, batteryKwh: null, maxDcKw: null, maxAcKw: null, climbPercentPer100m: 1.2, descentPercentPer100m: null } })
     expect(result.ok && toCarInput(result.car)).toEqual(full)
   })
   test('บอกช่องที่ผิด', () => {
-    const result = parseCarInput(null, { ...full, name: ' ', dcConnector: '', kmPerPercent: '', batteryKwh: '3', maxDcKw: '501', maxAcKw: 'abc' })
-    expect(!result.ok && Object.keys(result.errors)).toEqual(['name', 'dcConnector', 'kmPerPercent', 'batteryKwh', 'maxDcKw', 'maxAcKw'])
+    const result = parseCarInput(null, { ...full, name: ' ', dcConnector: '', fullRangeKm: '49', batteryKwh: '3', maxDcKw: '501', maxAcKw: 'abc', climbPercentPer100m: '6' })
+    expect(!result.ok && Object.keys(result.errors)).toEqual(['name', 'dcConnector', 'fullRangeKm', 'batteryKwh', 'maxDcKw', 'maxAcKw', 'climbPercentPer100m'])
+  })
+  test('ค่าที่เก็บไว้ก่อนมีช่องขึ้นเขายังใช้ได้ และรถที่รู้จักได้ค่าของรุ่นนั้น', () => {
+    const old = { id: 'test-ev', name: 'รถทดสอบ', dcConnector: 'CCS2', acConnector: null, kmPerPercent: 4, reservePercent: 20, batteryKwh: null, maxDcKw: null, maxAcKw: null }
+    const car = readStored(fake(JSON.stringify(old)), 'k', carSettingsSchema)
+    expect(car).toEqual({ ...old, climbPercentPer100m: null, descentPercentPer100m: null })
+    const model = vehicleSchema.parse({ id: 'test-ev', name: 'รถทดสอบ', dcConnector: 'CCS2', acConnector: null, batteryKwh: null, maxDcKw: null, maxAcKw: null, kmPerPercent: 4, climbPercentPer100m: 1.5, descentPercentPer100m: 0.5 })
+    expect(withModelSlope(car!, [model])).toMatchObject({ climbPercentPer100m: 1.5, descentPercentPer100m: 0.5, reservePercent: 20 })
+    expect(withModelSlope({ ...car!, climbPercentPer100m: 2 }, [model])).toMatchObject({ climbPercentPer100m: 2 })
+    expect(withModelSlope({ ...car!, id: null }, [model])).toMatchObject({ climbPercentPer100m: null })
   })
   test('รถใหม่ได้แบตสำรองตั้งต้น 15', () => {
     expect(toCarInput({}).reservePercent).toBe('15')

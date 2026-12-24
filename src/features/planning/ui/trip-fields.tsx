@@ -1,4 +1,4 @@
-import { ArrowUp, Car, Circle, Undo2 } from 'lucide-react'
+import { ArrowUp, Car, Circle, Minus, Plus, Undo2, type LucideIcon } from 'lucide-react'
 import { useId } from 'react'
 import type { Place } from '../../places/domain/schema.ts'
 import { MIN_START_PERCENT } from '../application/trip-form.ts'
@@ -27,17 +27,21 @@ export function StartPercentSlider({ value, reserve, onChange }: SliderProps) {
   const id = useId()
   return (
     <div>
-      <div className="flex flex-wrap items-end justify-between gap-x-3">
-        <div>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div className="flex-[1_1_8rem]">
           <label htmlFor={id} className="text-lead font-semibold">
             ตอนนี้แบตเหลือเท่าไร
           </label>
-          <p className="text-muted">ลากรถไปทางซ้ายหรือขวา</p>
+          <p className="text-muted">ลากรถหรือกดปุ่ม</p>
         </div>
-        <span className="text-[2.75rem] leading-none font-bold">
-          {value}
-          <span className="text-title">%</span>
-        </span>
+        <div className="flex items-center gap-2">
+          <Step label="ลด 1%" Icon={Minus} disabled={value <= MIN_START_PERCENT} onClick={() => onChange(value - 1)} />
+          <span className="min-w-[2.1em] text-center text-[2.75rem] leading-none font-bold tabular-nums">
+            {value}
+            <span className="text-title">%</span>
+          </span>
+          <Step label="เพิ่ม 1%" Icon={Plus} disabled={value >= 100} onClick={() => onChange(value + 1)} />
+        </div>
       </div>
       <div className="lane mt-2">
         <span aria-hidden className="hazard absolute inset-y-[7px] left-0 opacity-75" style={{ width: onLane(reserve) }} />
@@ -49,6 +53,14 @@ export function StartPercentSlider({ value, reserve, onChange }: SliderProps) {
     </div>
   )
 }
+
+type StepProps = { label: string; Icon: LucideIcon; disabled: boolean; onClick: () => void }
+
+const Step = ({ label, Icon, disabled, onClick }: StepProps) => (
+  <button type="button" aria-label={label} disabled={disabled} onClick={onClick} className="button-round disabled:opacity-40">
+    <Icon aria-hidden size={24} strokeWidth={3} />
+  </button>
+)
 
 const TILE = 'flex min-h-17 items-center gap-3 rounded-[0.875rem] border-3 px-3 py-2 text-left leading-tight'
 

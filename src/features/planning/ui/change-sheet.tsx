@@ -4,7 +4,7 @@ import { staleNote } from '../../stations/ui/labels.ts'
 import { changeOptions, NO_FILTER, passes, type ChangeOption, type StationFilter } from '../application/plan-view.ts'
 import type { OnRoute } from '../domain/along.ts'
 import type { Stop, Trip } from '../domain/trip.ts'
-import { ArriveNumber, PointSummary } from './plan-screen.tsx'
+import { ArriveNumber, PointSummary } from './point-summary.tsx'
 
 type Props = { trip: Trip; stops: readonly Stop[]; index: number; onPick: (point: OnRoute) => void; onClose: () => void }
 

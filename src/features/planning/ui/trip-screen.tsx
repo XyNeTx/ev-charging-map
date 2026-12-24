@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpDown } from 'lucide-react'
+import { ArrowRight, ArrowUpDown, Info } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { readStored, writeStored } from '../../../shared/browser/storage.ts'
 import { createTrack } from '../../../shared/geo/track.ts'
@@ -17,32 +17,37 @@ import type { FindRoutes, RouteOption } from '../../routing/domain/route.ts'
 import type { MapStation } from '../../stations/domain/merge.ts'
 import { shortName } from '../../stations/ui/labels.ts'
 import type { OperatorApp } from '../../stations/ui/station-links.tsx'
-import { carSettingsSchema, type CarSettings } from '../application/car-settings.ts'
-import { placeStop, removeStop, replanRest, setChargeTo } from '../application/plan-edit.ts'
+import { carSettingsSchema, withModelSlope, type CarSettings } from '../application/car-settings.ts'
+import { placeStop, removeStop, replanRest, setChargeTo, toRefs } from '../application/plan-edit.ts'
 import { routeParts, stationDots, stopPins } from '../application/map-view.ts'
 import { answerOf, segmentsOf, type Segment } from '../application/plan-view.ts'
+import type { FindClimbs } from '../application/route-climbs.ts'
 import { emptyTripForm, isSamePlace, tripFormReducer, tripFormSchema } from '../application/trip-form.ts'
 import type { OnRoute } from '../domain/along.ts'
+import { autoPlan } from '../domain/auto-plan.ts'
 import { DEFAULT_RESERVE_PERCENT, shownPercent } from '../domain/battery.ts'
 import { createTrip, evaluate, type Evaluation, type Stop, type Trip } from '../domain/trip.ts'
 import type { Vehicle } from '../domain/vehicle.ts'
 import { AboutSheet } from './about-sheet.tsx'
 import { CarSheet } from './car-sheet.tsx'
 import { ChangeSheet } from './change-sheet.tsx'
+import { OthersSheet } from './others-sheet.tsx'
 import { PlanScreen } from './plan-screen.tsx'
 import { StopSheet } from './stop-sheet.tsx'
-import { answerText, Credits, LookupBusy, LookupFailed, RouteNotices, StaleNotice, UnverifiedNotice } from './trip-answer.tsx'
+import { answerText, ClimbNotice, Credits, LookupBusy, LookupFailed, RouteNotices, StaleNotice, UnverifiedNotice } from './trip-answer.tsx'
 import { CarButton, PlaceField, RoundTripSwitch, RouteChoice, StartPercentSlider } from './trip-fields.tsx'
 import { UndoToast } from './undo-toast.tsx'
+import { useClimbs } from './use-climbs.ts'
 import { usePlan } from './use-plan.ts'
 import { useRoutes } from './use-routes.ts'
 
-const TripMap = lazy(() => import('./trip-map.tsx'))
+const loadMap = () => lazy(() => import('./trip-map.tsx'))
 
 export type Places = { index: PlaceIndex; towns: Town[]; areaOf: (at: LngLat) => string }
 
 type Props = {
   findRoutes: FindRoutes
+  findClimbs: FindClimbs
   searchElsewhere: SearchElsewhere
   loadPlaces: () => Promise<Places>
   stations: readonly MapStation[]
@@ -53,7 +58,7 @@ type Props = {
   reportUrl: string | null
 }
 
-type Overlay = { kind: 'from' | 'to' | 'car' | 'plan' | 'map' | 'about' } | { kind: 'pick'; end: 'from' | 'to' } | { kind: 'change'; index: number } | { kind: 'station'; point: OnRoute }
+type Overlay = { kind: 'from' | 'to' | 'car' | 'plan' | 'map' | 'about' } | { kind: 'pick'; end: 'from' | 'to' } | { kind: 'change'; index: number } | { kind: 'others'; index: number } | { kind: 'station'; point: OnRoute }
 
 const FORM_KEY = 'trip'
 const CAR_KEY = 'car'
@@ -64,13 +69,16 @@ const WIDE = '(min-width: 1024px)'
 const NEXT_LABELS = { from: 'เลือกต้นทาง', to: 'เลือกปลายทาง', car: 'เลือกรถเพื่อดูจุดชาร์จ', plan: 'ดูจุดแวะชาร์จ' }
 const EXAMPLES = ['เพชรบูรณ์', 'เชียงใหม่', 'นครราชสีมา']
 
-export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, vehicles, operatorApps, mapStyleUrl, reportUrl }: Props) {
+export function TripScreen({ findRoutes, findClimbs, searchElsewhere, loadPlaces, stations, vehicles, operatorApps, mapStyleUrl, reportUrl }: Props) {
   const [form, dispatch] = useReducer(tripFormReducer, null, () => readStored(session, FORM_KEY, tripFormSchema) ?? emptyTripForm)
-  const [car, setCar] = useState<CarSettings | null>(() => readStored(local, CAR_KEY, carSettingsSchema))
+  const [car, setCar] = useState<CarSettings | null>(() => {
+    const saved = readStored(local, CAR_KEY, carSettingsSchema)
+    return saved && withModelSlope(saved, vehicles)
+  })
   const [towns, setTowns] = useState<readonly Town[]>([])
   const [attempt, setAttempt] = useState(0)
   const [now] = useState(() => new Date())
-  const { stack, open, close, closeAll, replace } = useOverlay<Overlay>()
+  const { stack, open, close, closeTo, replace } = useOverlay<Overlay>()
   const top = stack.at(-1)
   const loadIndex = useCallback(async () => (await loadPlaces()).index, [loadPlaces])
 
@@ -106,23 +114,39 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
     () => (legs && car ? createTrip(legs, stations, { startPercent: 0, reservePercent: car.reservePercent, dcConnector: car.dcConnector, kmPerPercent: car.kmPerPercent, now }) : null),
     [legs, stations, car, now],
   )
-  const trip = useMemo(() => baseTrip && { ...baseTrip, startPercent }, [baseTrip, startPercent])
-  const { stops, undoable, apply, undo, forgetUndo } = usePlan(trip, JSON.stringify([from?.at, to?.at, round, form.routeIndex, startPercent, car]))
+  const rate = car?.climbPercentPer100m ?? null
+  const rateBack = car?.descentPercentPer100m ?? 0
+  const [climbAttempt, setClimbAttempt] = useState(0)
+  const climbing = useClimbs(findClimbs, rate === null ? null : legs, climbAttempt)
+  const climbs = climbing.status === 'ok' ? climbing.climbs : null
+  const trip = useMemo(
+    () => baseTrip && { ...baseTrip, startPercent, climb: climbs && rate !== null ? { parts: climbs, climbPercentPer100m: rate, descentPercentPer100m: rateBack } : null },
+    [baseTrip, startPercent, climbs, rate, rateBack],
+  )
+  const { stops, edited, undoable, apply, undo, forgetUndo } = usePlan(trip, JSON.stringify([from?.at, to?.at, round, form.routeIndex, startPercent, car]))
   const view = useMemo(() => (trip && stops ? { trip, stops, answer: answerOf(trip, stops), evaluation: evaluate(trip, stops), segments: segmentsOf(trip, stops) } : null), [trip, stops])
+
+  const moved = useMemo(() => trip?.climb && stops && !edited && JSON.stringify(toRefs(autoPlan({ ...trip, climb: null }).stops)) !== JSON.stringify(toRefs(stops)), [trip, stops, edited])
+  const climbState = climbing.status === 'ok' ? (moved ? 'moved' : null) : climbing.status === 'idle' ? 'no-rate' : climbing.status
+  const climbM = climbs && climbs.reduce((sum, c) => sum + c.climbM, 0)
 
   // หน้าแผนแทนหน้านี้ทั้งหน้า กลับมาแล้วต้องอยู่ตำแหน่งเลื่อนเดิม
   const planOpen = view !== null && stack.some((o) => o.kind === 'plan')
   const planButton = useRef<HTMLButtonElement>(null)
   const homeScroll = useRef<number | null>(null)
   const panel = useRef<HTMLDivElement>(null)
-  const [expanded, setExpanded] = useState<number | null>(null)
+  const [card, setCard] = useState(0)
   const [chosen, setChosen] = useState<number | null>(null)
   useSheen(panel)
 
   // จอกว้างเห็นแผนที่ตลอด จอเล็กเห็นเมื่อเปิดดูหรือกำลังเลือกจุด โหลดเมื่อเห็นครั้งแรก
   const [mapFailed, setMapFailed] = useState(false)
+  // lazy จำผลที่โหลดพลาดไว้ ลองใหม่ต้องสร้างใหม่
+  const [TripMap, setTripMap] = useState(loadMap)
   const wide = useMedia(WIDE)
   const picking = top?.kind === 'pick' && !mapFailed ? top.end : null
+  /** จุดที่แตะไว้ รอกดยืนยัน */
+  const [spot, setSpot] = useState<LngLat | null>(null)
   const mapOpen = !mapFailed && (picking !== null || (planOpen && stack.some((o) => o.kind === 'map')))
   const mapVisible = wide || mapOpen
   const [mapUsed, setMapUsed] = useState(mapVisible)
@@ -157,7 +181,10 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
   }
   const failMap = useCallback(() => setMapFailed(true), [])
   /** ปิดแผ่นค้นหาแล้วค่อยเข้าโหมดเลือก เพื่อให้ back ครั้งเดียวยกเลิกได้ */
-  const pickOnMap = (end: 'from' | 'to') => () => replace({ kind: 'pick', end })
+  const pickOnMap = (end: 'from' | 'to') => () => {
+    setSpot(null)
+    replace({ kind: 'pick', end })
+  }
   async function pickExample(name: string) {
     const { index } = await loadPlaces()
     const place = exactPlaces(index, `${name} ตัวเมือง${name}`)[0]
@@ -182,7 +209,9 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
   }, [track, view])
   const pins = useMemo(() => (planOpen ? stopPins(view.stops) : []), [planOpen, view])
   const dots = useMemo(() => (planOpen ? stationDots(view.trip, view.stops) : []), [planOpen, view])
-  const openLeg = planOpen && expanded !== null && expanded <= view.stops.length ? { fromKm: view.stops[expanded - 1]?.point.km ?? 0, toKm: view.stops[expanded]?.point.km ?? view.trip.totalKm } : null
+  // จอเล็กเปิดแผนที่เพื่อดูทั้งทริป จอกว้างแผนที่ตามช่วงของการ์ดที่ดูอยู่
+  const openLeg = planOpen && wide && card > 0 && card <= view.stops.length + 1 ? { fromKm: view.stops[card - 2]?.point.km ?? 0, toKm: view.stops[card - 1]?.point.km ?? view.trip.totalKm } : null
+  const pickNear = picking === null ? null : ((picking === 'from' ? from : to)?.at ?? null)
   const ends = useMemo(() => [from, to].filter((p) => p !== null), [from, to])
 
   const loading = outbound.status === 'loading' || inbound.status === 'loading'
@@ -197,12 +226,33 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
       : []
   const names = { from: from?.name ?? '', to: to?.name ?? '', end: (round ? from : to)?.name ?? '' }
   const text = view && answerText(view.answer, names.end, view.trip.reservePercent)
-  const notices = legs && <RouteNotices routes={legs} offRoad={offRoad} />
-  const mapNotice = mapFailed && <Caution>เปิดแผนที่ไม่ได้ แผนยังใช้ได้ตามปกติ</Caution>
+  const notices = legs && (
+    <>
+      <RouteNotices routes={legs} offRoad={offRoad} />
+      {view && climbState && <ClimbNotice state={climbState} onRetry={() => setClimbAttempt(climbAttempt + 1)} />}
+    </>
+  )
+  const mapNotice = mapFailed && (
+    <Caution>
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="flex-[1_1_9rem]">เปิดแผนที่ไม่ได้ แผนยังใช้ได้ตามปกติ</p>
+        <button
+          type="button"
+          onClick={() => {
+            setTripMap(loadMap)
+            setMapFailed(false)
+          }}
+          className="button-soft"
+        >
+          ลองใหม่
+        </button>
+      </div>
+    </Caution>
+  )
 
   function openPlan() {
     homeScroll.current = panel.current?.scrollTop ?? 0
-    setExpanded(null)
+    setCard(0)
     setChosen(null)
     open({ kind: 'plan' })
   }
@@ -210,17 +260,27 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
     listScroll.current = panel.current?.scrollTop ?? 0
     open({ kind: 'map' })
   }
+  const others = stack.find((o) => o.kind === 'others')
+  const othersOf = others && view?.segments[others.index]
   const nextStep = missing ?? (!car ? 'car' : view ? 'plan' : null)
 
   return (
     <div className={`shell ${mapOnly ? 'shell-show-map' : ''}`}>
       <div ref={panel} className="shell-panel">
         {picking && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b-3 border-ink bg-surface py-2.5 pr-3 pl-5 font-medium">
-            <output className="min-w-0 flex-1">{`แตะแผนที่เพื่อเลือก${picking === 'from' ? 'ต้นทาง' : 'ปลายทาง'}`}</output>
-            <button type="button" onClick={close} className="button-soft">
-              ยกเลิก
-            </button>
+          <div className="grid gap-3 border-b-3 border-ink bg-surface px-4 py-3">
+            <output className="font-medium">
+              {spot ? 'แตะที่อื่นเพื่อเปลี่ยน' : `แตะแผนที่เพื่อเลือก${picking === 'from' ? 'ต้นทาง' : 'ปลายทาง'}`}
+              <span className="block text-note text-muted">ซูมเข้าก่อนแตะ จุดจะแม่นขึ้น</span>
+            </output>
+            <div className="flex flex-wrap gap-2.5">
+              <button type="button" onClick={close} className="button-soft flex-1">
+                ยกเลิก
+              </button>
+              <button type="button" disabled={!spot} onClick={() => spot && void pickAt(picking, spot)} className="button-soft flex-1 bg-caution! disabled:opacity-50">
+                ใช้จุดนี้
+              </button>
+            </div>
           </div>
         )}
         <main hidden={planOpen || mapOnly} className="scenery flex min-h-full flex-col">
@@ -238,15 +298,18 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
           <div className="mt-5 flex flex-1 flex-col rounded-t-panel bg-surface">
             <div className="mx-auto flex w-full max-w-[37.5rem] flex-1 flex-col gap-5 px-4 pt-5">
               {to === null && (
-                <ul aria-label="ตัวอย่างปลายทาง" className="flex flex-wrap gap-2">
-                  {EXAMPLES.map((name) => (
-                    <li key={name}>
-                      <button type="button" onClick={() => void pickExample(name)} className="button-soft">
-                        {name}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                <section>
+                  <h2 className="mb-2 font-semibold">ตัวอย่างปลายทาง</h2>
+                  <ul className="flex flex-wrap gap-2">
+                    {EXAMPLES.map((name) => (
+                      <li key={name}>
+                        <button type="button" onClick={() => void pickExample(name)} className="button-soft">
+                          {name}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               )}
               <StartPercentSlider value={startPercent} reserve={car?.reservePercent ?? DEFAULT_RESERVE_PERCENT} onChange={(value) => dispatch({ type: 'startPercent', startPercent: value })} />
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-2.5">
@@ -280,9 +343,13 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
                       <span className="block text-muted">{`รวม ${totalKm(legs)} กม.`}</span>
                     </span>
                   </output>
-                  <Credits battery={view !== null} />
+                  <Credits battery={view !== null} climbM={climbM} />
                 </>
               )}
+              <button type="button" onClick={() => open({ kind: 'about' })} className="flex min-h-11 items-center gap-2 self-start text-left text-info underline">
+                <Info aria-hidden size={20} className="shrink-0" />
+                เว็บนี้ทำงานยังไง และข้อมูลมาจากไหน
+              </button>
               {nextStep && (
                 <div className="sticky bottom-0 -mx-4 mt-auto bg-linear-to-t from-surface from-80% px-4 pt-4 pb-5">
                   <button ref={planButton} type="button" onClick={() => (nextStep === 'plan' ? openPlan() : open({ kind: nextStep }))} className="button-main">
@@ -304,24 +371,25 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
             names={names}
             evaluation={view.evaluation}
             segments={view.segments}
-            expanded={expanded}
-            onExpand={setExpanded}
+            card={card}
+            onCard={setCard}
             chosen={chosen}
             notices={
               <>
                 {mapNotice}
                 <UnverifiedNotice stops={view.stops} />
-                <StaleNotice stops={view.stops} now={now} />
                 {notices}
               </>
             }
+            footnote={<StaleNotice stops={view.stops} now={now} />}
+            climbM={climbM}
             otherRoute={twoRoutes}
             view={wide || mapFailed ? null : { map: mapOpen, onMap: openMap, onList: close }}
-            onBack={closeAll}
+            onBack={() => closeTo(0)}
             onReplan={() => edit(replanRest(view.trip, view.stops).stops, 'จัดจุดแวะให้ใหม่แล้ว', 'replan', null)}
             onChange={(index) => open({ kind: 'change', index })}
             onOpen={(point) => open({ kind: 'station', point })}
-            onAdd={(point) => edit(placeStop(view.trip, view.stops, null, point), `เพิ่ม ${shortName(point.station)} แล้วจัดจุดถัดไปใหม่`, 'add', point)}
+            onOthers={(index) => open({ kind: 'others', index })}
           />
         )}
         {planOpen && undoable && (top?.kind === 'plan' || top?.kind === 'map') && (
@@ -339,13 +407,13 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
         {(top?.kind === 'from' || top?.kind === 'to') && (
           <PlaceSearch key={top.kind} title={top.kind === 'from' ? 'ออกจากที่ไหน' : 'จะไปที่ไหน'} loadIndex={loadIndex} searchElsewhere={searchElsewhere} onPick={pick(top.kind)} onPickOnMap={mapFailed ? null : pickOnMap(top.kind)} onClose={close} />
         )}
-        {stack.some((o) => o.kind === 'car') && (
+        {top?.kind === 'car' && (
           <CarSheet
             car={car}
             vehicles={vehicles}
             onClose={close}
-            onAbout={() => open({ kind: 'about' })}
-            onSave={(saved) => {
+            onSave={(input) => {
+              const saved = withModelSlope(input, vehicles)
               setCar(saved)
               writeStored(local, CAR_KEY, saved)
               close()
@@ -353,6 +421,18 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
           />
         )}
         {top?.kind === 'about' && <AboutSheet reportUrl={reportUrl} onClose={close} />}
+        {othersOf && view && (
+          <OthersSheet
+            trip={view.trip}
+            segment={othersOf}
+            onClose={close}
+            onOpen={(point) => open({ kind: 'station', point })}
+            onAdd={(point) => {
+              edit(placeStop(view.trip, view.stops, null, point), `เพิ่ม ${shortName(point.station)} แล้วจัดจุดถัดไปใหม่`, 'add', point)
+              close()
+            }}
+          />
+        )}
         {top?.kind === 'change' && view && (
           <ChangeSheet
             trip={view.trip}
@@ -374,7 +454,8 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
             onClose={close}
             onEdit={(next, message, tag, done) => {
               edit(next, message, tag, tag === 'add' ? top.point : null)
-              if (done) close()
+              // เปิดซ้อนจากรายการจุดอื่นได้ เสร็จแล้วกลับไปที่แผน
+              if (done) closeTo(stack.findIndex((o) => o.kind === 'others' || o.kind === 'station'))
             }}
           />
         )}
@@ -395,7 +476,9 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
                 routeKey={go ? `${from?.at.join()} ${to?.at.join()} ${form.routeIndex} ${legs?.length ?? 0}` : ''}
                 visible={mapVisible}
                 picking={picking !== null}
-                onPick={(at) => picking && void pickAt(picking, at)}
+                pickNear={pickNear}
+                spot={picking === null ? null : spot}
+                onPick={setSpot}
                 onOpenStop={(number) => {
                   const stop = view?.stops[number - 1]
                   if (stop) open({ kind: 'station', point: stop.point })
