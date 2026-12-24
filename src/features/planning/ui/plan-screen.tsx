@@ -1,19 +1,21 @@
-import { ArrowRight, ChevronDown, ChevronLeft, List, Map as MapIcon, Plus, Undo2 } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ArrowRight, ChevronLeft, ChevronRight, List, Map as MapIcon, Undo2 } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Caution } from '../../../shared/ui/caution.tsx'
 import { Hanging } from '../../../shared/ui/hanging.tsx'
 import { useReducedMotion } from '../../../shared/ui/use-media.ts'
 import { canUse } from '../../stations/domain/usable.ts'
-import { shortName, usableHeads } from '../../stations/ui/labels.ts'
+import { shortName } from '../../stations/ui/labels.ts'
 import type { Answer, Segment } from '../application/plan-view.ts'
 import type { OnRoute } from '../domain/along.ts'
 import { shownPercent } from '../domain/battery.ts'
 import type { Evaluation, Trip } from '../domain/trip.ts'
-import { CarTop } from './car-top.tsx'
+import { driveTo, DriveScene } from './drive-scene.tsx'
 import { percentText, pointWarnings, whereText } from './point-text.ts'
 import { Credits, type AnswerText } from './trip-answer.tsx'
 
 const SPEAK_AFTER_MS = 500
+/** ปัดเลยจุดพอดีไม่เกินนี้ ถือว่าจอดแล้ว */
+const PARKED = 0.06
 
 type Props = {
   trip: Trip
@@ -24,12 +26,14 @@ type Props = {
   names: { from: string; to: string; end: string }
   evaluation: Evaluation
   segments: readonly Segment[]
-  /** ช่วงที่กางอยู่ เปิดได้ครั้งละช่วง */
-  expanded: number | null
-  onExpand: (index: number | null) => void
-  /** จุดแวะที่เพิ่งเลือก แผนจะเลื่อนไปหา */
+  /** การ์ดที่ดูอยู่ 0 = ต้นทาง แล้วตามด้วยจุดแวะ สุดท้าย = ปลายทาง */
+  card: number
+  onCard: (card: number) => void
+  /** จุดแวะที่เพิ่งเลือก แผนจะขับไปหา */
   chosen: number | null
   notices: ReactNode
+  /** ข้อความรองใต้การ์ดแรก */
+  footnote: ReactNode
   /** มีอีกเส้นทางให้เลือก */
   otherRoute: boolean
   /** null = ไม่มีปุ่มสลับ เพราะเห็นแผนที่อยู่แล้วหรือแผนที่เปิดไม่ได้ */
@@ -38,12 +42,20 @@ type Props = {
   onReplan: () => void
   onChange: (index: number) => void
   onOpen: (point: OnRoute) => void
-  onAdd: (point: OnRoute) => void
+  /** ดูจุดอื่นในช่วงก่อนถึงการ์ดนั้น */
+  onOthers: (segment: number) => void
 }
 
-export function PlanScreen({ trip, answer, text, title, names, evaluation, segments, expanded, onExpand, chosen, notices, otherRoute, view, onBack, onReplan, onChange, onOpen, onAdd }: Props) {
+/** ระยะระหว่างต้นการ์ดสองใบที่ติดกัน */
+function stepOf(reel: HTMLElement): number {
+  const [first, second] = reel.children
+  return first instanceof HTMLElement && second instanceof HTMLElement ? second.offsetLeft - first.offsetLeft : 0
+}
+
+export function PlanScreen({ trip, answer, text, title, names, evaluation, segments, card, onCard, chosen, notices, footnote, otherRoute, view, onBack, onReplan, onChange, onOpen, onOthers }: Props) {
   const heading = useRef<HTMLHeadingElement>(null)
-  const road = useRef<HTMLOListElement>(null)
+  const reel = useRef<HTMLOListElement>(null)
+  const scene = useRef<HTMLDivElement>(null)
   const reduced = useReducedMotion()
   const [spoken, setSpoken] = useState('')
   const sentence = `${text.title} ${text.note}`
@@ -52,15 +64,58 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
     const timer = setTimeout(() => setSpoken(sentence), SPEAK_AFTER_MS)
     return () => clearTimeout(timer)
   }, [sentence])
-  const chosenKey = chosen === null ? undefined : evaluation.stops[chosen]?.point.station.key
+
+  const { stops, end } = evaluation
+  const last = stops.length + 1
+  function goTo(next: number, smooth = !reduced) {
+    const list = reel.current
+    list?.scrollTo({ left: next * stepOf(list), behavior: smooth ? 'smooth' : 'instant' })
+  }
+  function onScroll() {
+    const list = reel.current
+    const step = list ? stepOf(list) : 0
+    if (!list || step === 0) return
+    const at = Math.min(last, Math.max(0, list.scrollLeft / step))
+    const nearest = Math.round(at)
+    // ปิด animation ไว้ วิวเปลี่ยนเมื่อถึงการ์ดเท่านั้น
+    driveTo(scene.current, reduced ? nearest : at, Math.abs(at - nearest) < PARKED && nearest > 0 && nearest < last)
+    if (nearest !== card) onCard(nearest)
+  }
+
+  const listHidden = view?.map === true
+  const resume = useRef(card)
   useEffect(() => {
-    if (chosenKey !== undefined) road.current?.querySelector(`[data-stop="${chosen}"]`)?.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' })
+    resume.current = card
+  }, [card])
+  useLayoutEffect(() => {
+    // กลับจากแผนที่ browser อาจลืมตำแหน่งที่ปัดไว้
+    if (listHidden) return
+    const list = reel.current
+    if (list) list.scrollLeft = resume.current * stepOf(list)
+  }, [listHidden])
+
+  useEffect(() => {
+    // จำนวนจุดแวะเปลี่ยนโดยไม่ได้ปัด การ์ดที่ดูอยู่อาจกลายเป็นปลายทาง
+    const at = Math.min(resume.current, last)
+    driveTo(scene.current, at, at > 0 && at < last)
+  }, [last])
+
+  const chosenKey = chosen === null ? undefined : stops[chosen]?.point.station.key
+  useEffect(() => {
+    const list = reel.current
+    if (chosen !== null && chosenKey !== undefined && list) list.scrollTo({ left: (chosen + 1) * stepOf(list), behavior: reduced ? 'instant' : 'smooth' })
   }, [chosen, chosenKey, reduced])
 
-  const reachesEnd = evaluation.end.status !== 'unreachable'
+  const reachesEnd = end.status !== 'unreachable'
+  const replan = answer.kind === 'low' || answer.kind === 'empty'
+  const kms = [0, ...stops.map((s) => s.point.km), trip.totalKm]
+  const leg = (i: number) => {
+    const segment = segments[i]
+    return segment && <LegInfo trip={trip} segment={segment} turnName={names.to} onOthers={() => onOthers(i)} />
+  }
   return (
-    <main className={`flex flex-col ${view?.map ? '' : 'min-h-full'}`}>
-      <div className="sticky top-0 z-3 bg-sky pb-3 shadow-md [@media(max-height:30rem)]:static">
+    <main className={`flex flex-col ${listHidden ? '' : 'min-h-full'}`}>
+      <div className="sticky top-0 z-3 bg-sky pb-1 [@media(max-height:30rem)]:static">
         <div aria-hidden className="gantry" />
         <div className="mx-auto max-w-[37.5rem]">
           <Hanging swing={sentence} className={`flex items-center gap-3 p-2.5 ${text.tone === 'danger' ? '[--board:var(--color-danger)]' : ''}`}>
@@ -87,55 +142,74 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
               ))}
             </div>
           )}
+          {!listHidden && <Strip kms={kms} stops={stops} names={names} card={card} onPick={goTo} />}
         </div>
       </div>
       <output className="sr-only">{spoken}</output>
 
-      <div hidden={view?.map === true} className="flex flex-1 flex-col bg-grass">
-        <ol ref={road} aria-label="แผนการเดินทาง" className="roadside mx-auto grid w-full max-w-[37.5rem] flex-1 content-start gap-5 pt-5 pr-4 pb-28">
-          {/* รถอยู่กับที่บนจอ เลื่อนแผน = ขับไปตามถนน */}
-          <li role="presentation" className="pointer-events-none sticky top-[45%] z-2 -mb-5 h-0">
-            <CarTop className="absolute top-0 -left-[84px] w-[76px] rotate-90" />
-          </li>
+      <div hidden={listHidden} className={listHidden ? '' : 'flex flex-1 flex-col bg-grass'}>
+        <div className="relative flex min-h-30 flex-1 flex-col">
+          <DriveScene ref={scene} stops={stops.map(({ point }) => ({ key: `${point.station.key} ${point.leg}`, verified: point.station.verified }))} />
+          <button type="button" aria-label="การ์ดก่อนหน้า" disabled={card === 0} onClick={() => goTo(card - 1)} className="button-round absolute bottom-6 left-3 bg-surface disabled:opacity-40">
+            <ChevronLeft aria-hidden size={26} />
+          </button>
+          <button type="button" aria-label="การ์ดถัดไป" disabled={card >= last} onClick={() => goTo(card + 1)} className="button-round absolute right-3 bottom-6 bg-surface disabled:opacity-40">
+            <ChevronRight aria-hidden size={26} />
+          </button>
+        </div>
+        <ol ref={reel} onScroll={onScroll} aria-label="แผนการเดินทาง" className="reel mx-auto w-full max-w-[37.5rem]">
           <li className="grid gap-3">
             {notices}
-            {(answer.kind === 'low' || answer.kind === 'empty') && (
-              <button type="button" onClick={onReplan} className="button-main mb-1.5">
-                จัดจุดแวะให้ใหม่
-              </button>
-            )}
             {answer.kind === 'stuck' && <Caution>{`ลองออกด้วยแบตมากกว่านี้${otherRoute ? ' หรือกลับไปเลือกอีกเส้นทาง' : ''}`}</Caution>}
-            <div className="rounded-control border-3 border-ink bg-surface px-4 py-2">
-              <p className="font-semibold">{`ออกจาก${names.from} แบต ${shownPercent(trip.startPercent)}%`}</p>
-              <p className="text-note text-muted">{title}</p>
+            <div className="sign px-3.5 py-3">
+              <h2 className="text-title font-semibold">{`ออกจาก${names.from} แบต ${shownPercent(trip.startPercent)}%`}</h2>
+              <p>{title}</p>
+              {stops.length > 0 && (
+                <ul className="mt-2">
+                  {stops.map(({ point, arrive, status }, i) => (
+                    <li key={`${point.station.key} ${point.leg}`} className="border-t-2 border-surface/50">
+                      <button type="button" onClick={() => goTo(i + 1)} className="flex min-h-12 w-full flex-wrap items-center gap-x-2.5 py-2 text-left leading-tight">
+                        <Badge>{i + 1}</Badge>
+                        <span className="min-w-0 flex-[1_1_7rem]">
+                          <span className="block font-medium">{shortName(point.station)}</span>
+                          <span className="block text-note">{`กม. ${point.km.toFixed(0)}`}</span>
+                        </span>
+                        <span className="text-note">
+                          ถึงเหลือ <span className={`text-lead font-semibold ${status === 'ok' ? '' : 'text-caution'}`}>{percentText(arrive)}</span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <button type="button" onClick={replan ? onReplan : () => goTo(1)} className="button-main mt-3 mb-1.5">
+                {replan ? 'จัดจุดแวะให้ใหม่' : 'ออกเดินทาง'}
+                {!replan && <ArrowRight aria-hidden size={24} strokeWidth={3} />}
+              </button>
             </div>
+            {footnote}
           </li>
-          {segments.flatMap((segment, i) => {
-            const stop = evaluation.stops[i]
-            const rows = [
-              <li key={`leg-${i}`}>
-                <LegRow trip={trip} segment={segment} turnName={names.to} open={expanded === i} onToggle={() => onExpand(expanded === i ? null : i)} onOpen={onOpen} onAdd={onAdd} />
-              </li>,
-            ]
-            if (stop) {
-              rows.push(
-                <li key={`stop-${i}`} data-stop={i} className="relative">
-                  <Arm />
-                  <StopCard trip={trip} number={i + 1} stop={stop} onOpen={() => onOpen(stop.point)} onChange={() => onChange(i)} />
-                </li>,
-              )
-            }
-            return rows
-          })}
-          <li className="relative">
-            <Arm />
-            <div className={`sign px-4 py-3 ${reachesEnd ? '' : '[--board:var(--color-danger)]'}`}>
-              <h2 className="text-title font-semibold">{names.end}</h2>
-              <p>{reachesEnd ? `ถึงแล้วแบตเหลือ ${percentText(evaluation.end.arrive)}` : 'แบตไม่พอถึงที่นี่'}</p>
+          {stops.map((stop, i) => (
+            <li key={`stop-${i}`}>
+              <StopCard trip={trip} number={i + 1} stop={stop} km={segments[i]?.driveKm ?? 0} onOpen={() => onOpen(stop.point)} onChange={() => onChange(i)}>
+                {leg(i)}
+              </StopCard>
+            </li>
+          ))}
+          <li className="grid gap-3">
+            <div className={`sign px-3.5 py-3 ${reachesEnd ? '' : '[--board:var(--color-danger)]'}`}>
+              <div className="flex flex-wrap items-center gap-3">
+                <Milestone km={segments[last - 1]?.driveKm ?? 0} />
+                <h2 className="min-w-0 flex-[1_1_8rem] text-title font-semibold">{reachesEnd ? `ถึง${names.end}` : `แบตไม่พอถึง${names.end}`}</h2>
+              </div>
+              <p className="mt-3 text-center text-note">
+                แบตเหลือ <Flap low={end.status !== 'ok'}>{percentText(end.arrive)}</Flap>
+              </p>
+              {leg(last - 1)}
             </div>
-          </li>
-          <li className="rounded-control bg-surface px-3 py-2">
-            <Credits battery />
+            <div className="rounded-control bg-surface px-3 py-2">
+              <Credits battery />
+            </div>
           </li>
         </ol>
       </div>
@@ -143,23 +217,59 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
   )
 }
 
-/** แขนยึดป้ายกับถนน */
-const Arm = () => <span aria-hidden className="absolute top-12 -left-[18px] h-2 w-6 rounded-sm bg-[#9fa5ab]" />
+type StripProps = { kms: readonly number[]; stops: Evaluation['stops']; names: Props['names']; card: number; onPick: (card: number) => void }
 
-type StopCardProps = { trip: Trip; number: number; stop: Evaluation['stops'][number]; onOpen: () => void; onChange: () => void }
+/** เส้นทางย่อ เห็นทั้งทริป ระยะห่างตาม กม. จุดเยอะเลื่อนข้างได้ */
+function Strip({ kms, stops, names, card, onPick }: StripProps) {
+  const nav = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const button = nav.current?.querySelector<HTMLElement>(`[data-card="${card}"]`)
+    if (button && nav.current) nav.current.scrollLeft = button.offsetLeft - nav.current.clientWidth / 2
+  }, [card])
+  return (
+    <nav ref={nav} aria-label="ทุกจุดในแผน" className="relative mx-2 flex items-center overflow-x-auto py-1.5 [scrollbar-width:none]">
+      {kms.map((km, i) => {
+        const stop = stops[i - 1]
+        const name = stop ? `จุดแวะที่ ${i} ${shortName(stop.point.station)}` : i === 0 ? `ต้นทาง ${names.from}` : `ปลายทาง ${names.end}`
+        const color = !stop ? 'size-5 rounded-full border-ink bg-surface' : `h-8 min-w-8 rounded-lg border-surface px-1 text-surface ${stop.point.station.verified ? 'bg-sign' : 'border-dashed bg-unsure'}`
+        return [
+          i > 0 && <span key={`line-${i}`} aria-hidden style={{ flexGrow: Math.max(1, km - (kms[i - 1] ?? 0)) }} className={`-mx-2 h-1.5 min-w-3 basis-0 ${i <= card ? 'bg-caution' : 'bg-surface'}`} />,
+          <button key={`card-${i}`} data-card={i} type="button" aria-label={name} aria-current={i === card ? 'step' : undefined} onClick={() => onPick(i)} className="relative grid size-11 shrink-0 place-items-center outline-offset-0!">
+            <span className={`grid place-items-center border-2 text-[min(1rem,20px)] leading-none font-bold ${color} ${i === card ? 'ring-4 ring-ink' : ''}`}>{stop && i}</span>
+          </button>,
+        ]
+      })}
+    </nav>
+  )
+}
 
-function StopCard({ trip, number, stop: { point, arrive, chargeTo, status }, onOpen, onChange }: StopCardProps) {
+const Badge = ({ children }: { children: number }) => <span className="grid size-[1.9rem] shrink-0 place-items-center rounded-full bg-surface text-base font-bold text-ink">{children}</span>
+
+const Milestone = ({ km }: { km: number }) => (
+  <p className="milestone text-ink">
+    ขับ <span className="block text-[1.625rem] font-bold">{km.toFixed(0)}</span> กม.
+  </p>
+)
+
+type StopCardProps = { trip: Trip; number: number; stop: Evaluation['stops'][number]; km: number; onOpen: () => void; onChange: () => void; children: ReactNode }
+
+function StopCard({ trip, number, stop: { point, arrive, chargeTo, status }, km, onOpen, onChange, children }: StopCardProps) {
   const { station } = point
   const warnings = [...(status === 'low' ? [`มาถึงแบตเหลือน้อยกว่า ${trip.reservePercent}%`] : []), ...pointWarnings(point, trip)]
   return (
     <div className={`sign px-3.5 py-3 ${status === 'unreachable' ? '[--board:var(--color-danger)]' : station.verified ? '' : '[--board:var(--color-unsure)]'}`}>
-      <h2 className="flex items-start gap-2.5 text-title font-semibold">
-        <span className="sr-only">จุดแวะที่</span>
-        <span className="grid size-[1.9rem] shrink-0 place-items-center rounded-full bg-surface text-base font-bold text-ink">{number}</span>
-        <span className="min-w-0 flex-1">{shortName(station)}</span>
-      </h2>
-      <p>{whereText(point, trip)}</p>
-      <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-1.5 text-center text-note">
+      <div className="flex flex-wrap items-center gap-3">
+        <Milestone km={km} />
+        <div className="min-w-0 flex-[1_1_8rem]">
+          <h2 className="flex items-start gap-2.5 text-title font-semibold">
+            <span className="sr-only">จุดแวะที่</span>
+            <Badge>{number}</Badge>
+            <span className="min-w-0 flex-1">{shortName(station)}</span>
+          </h2>
+          <p>{whereText(point, trip)}</p>
+        </div>
+      </div>
+      <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-1.5 text-center text-note">
         <p>
           มาถึงแบตเหลือ <Flap low={status !== 'ok'}>{percentText(arrive)}</Flap>
         </p>
@@ -183,6 +293,7 @@ function StopCard({ trip, number, stop: { point, arrive, chargeTo, status }, onO
           รายละเอียด
         </button>
       </div>
+      {children}
     </div>
   )
 }
@@ -194,89 +305,29 @@ const Flap = ({ low = false, children }: { low?: boolean; children: string }) =>
   </span>
 )
 
-type LegRowProps = { trip: Trip; segment: Segment; turnName: string; open: boolean; onToggle: () => void; onOpen: (point: OnRoute) => void; onAdd: (point: OnRoute) => void }
+type LegInfoProps = { trip: Trip; segment: Segment; turnName: string; onOthers: () => void }
 
-function LegRow({ trip, segment, turnName, open, onToggle, onOpen, onAdd }: LegRowProps) {
-  const usable = segment.points.filter((p) => canUse(p.point.station, trip.dcConnector))
-  const others = segment.points.length - usable.length
+/** เรื่องของช่วงก่อนถึงการ์ดนี้ */
+function LegInfo({ trip, segment, turnName, onOthers }: LegInfoProps) {
+  const usable = segment.points.filter((p) => canUse(p.point.station, trip.dcConnector)).length
   return (
-    <div className="grid gap-3">
+    <div className="mt-3 grid gap-3 empty:hidden">
+      {segment.points.length > 0 && (
+        <button type="button" onClick={onOthers} className="button-soft">
+          {`จุดอื่นระหว่างทาง ${usable} จุด`}
+        </button>
+      )}
       {segment.turn && (
         <p className="flex items-center gap-3 rounded-[0.875rem] border-3 border-surface bg-info px-4 py-2.5 font-medium text-surface">
           <Undo2 aria-hidden size={28} strokeWidth={3} className="shrink-0 -rotate-90" />
           {segment.turn.arrive !== null && segment.turn.arrive > 0 ? `ถึง${turnName} แบตเหลือ ${percentText(segment.turn.arrive)} แล้วกลับ` : `แบตไม่พอถึง${turnName}`}
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-3">
-        <p className="milestone">
-          ขับ <span className="block text-[1.625rem] font-bold">{segment.driveKm.toFixed(0)}</span> กม.
-        </p>
-        {segment.points.length > 0 && (
-          <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-h-12 max-w-fit min-w-0 flex-[1_1_8rem] items-center gap-2 rounded-control bg-surface px-3 py-2 text-left leading-tight font-medium">
-            {open ? 'ซ่อนจุดอื่น' : `จุดอื่นระหว่างทาง ${usable.length} จุด`}
-            <ChevronDown aria-hidden size={20} className={`shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
-          </button>
-        )}
-      </div>
-      {open && segment.points.length > 0 && (
-        <ul className="expand divide-y divide-line rounded-sign bg-surface px-3 py-1">
-          {usable.map(({ point, arrive }) => (
-            <li key={`${point.station.key} ${point.leg}`}>
-              <StationRow trip={trip} point={point} arrive={arrive} onOpen={onOpen} onAdd={onAdd} />
-            </li>
-          ))}
-          {others > 0 && <li className="py-3 text-note text-muted">{`อีก ${others} จุดใช้กับรถคันนี้ไม่ได้ ปิดอยู่ ไม่เปิดให้คนทั่วไป หรือไม่รู้ชนิดหัวชาร์จ`}</li>}
-        </ul>
-      )}
       {segment.gaps.map((g) => (
         <Caution key={g.fromKm}>
-          <strong className="font-semibold">{`ช่วง ${g.driveKm.toFixed(0)} กม. นี้เราไม่พบจุดชาร์จ`}</strong> อาจมีจุดที่เรายังไม่รู้
+          <strong className="font-semibold">{`ช่วง ${g.driveKm.toFixed(0)} กม. ก่อนถึงที่นี่เราไม่พบจุดชาร์จ`}</strong> อาจมีจุดที่เรายังไม่รู้
         </Caution>
       ))}
     </div>
-  )
-}
-
-type StationRowProps = { trip: Trip; point: OnRoute; arrive: number | null; onOpen: (point: OnRoute) => void; onAdd: (point: OnRoute) => void }
-
-function StationRow({ trip, point, arrive, onOpen, onAdd }: StationRowProps) {
-  const name = shortName(point.station)
-  return (
-    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 py-3">
-      <button type="button" onClick={() => onOpen(point)} className="min-w-0 flex-[1_1_8rem] text-left">
-        <PointSummary trip={trip} point={point} />
-      </button>
-      <ArriveNumber trip={trip} arrive={arrive} />
-      {arrive !== null && arrive > 0 && (
-        <button type="button" onClick={() => onAdd(point)} aria-label={`แวะ ${name}`} className="button-round border-sign bg-sign text-surface">
-          <Plus aria-hidden size={24} strokeWidth={3} />
-        </button>
-      )}
-    </div>
-  )
-}
-
-/** ชื่อ หัวชาร์จ และคำเตือนของจุดในรายการ */
-export function PointSummary({ trip, point, children }: { trip: Trip; point: OnRoute; children?: ReactNode }) {
-  return (
-    <>
-      <span className="block leading-snug font-medium">{shortName(point.station)}</span>
-      {children}
-      <span className="block text-note text-muted">{`${whereText(point, trip)} ${usableHeads(point.station, trip.dcConnector)}`}</span>
-      {pointWarnings(point, trip).map((w) => (
-        <span key={w} className="block text-note text-unsure">
-          {w}
-        </span>
-      ))}
-    </>
-  )
-}
-
-export function ArriveNumber({ trip, arrive }: { trip: Trip; arrive: number | null }) {
-  const low = arrive === null || arrive < trip.reservePercent
-  return (
-    <span className="shrink-0 text-right text-note leading-tight">
-      ถึงเหลือ <span className={`block font-semibold ${arrive !== null && arrive > 0 ? 'text-2xl' : 'text-base'} ${low ? 'text-danger' : ''}`}>{percentText(arrive)}</span>
-    </span>
   )
 }

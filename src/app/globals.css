@@ -274,21 +274,60 @@
     animation: flap 320ms;
   }
 
-  /* ถนนด้านซ้ายของแผน: ขอบทาง 18px + ถนน 56px + ขอบทาง 4px */
-  .roadside {
-    position: relative;
-    min-height: 100%;
-    padding-left: 92px;
-    background: linear-gradient(90deg, transparent 14px, #fff 14px 18px, var(--color-road) 18px 74px, #fff 74px 78px, transparent 78px);
-  }
-  .roadside::before {
-    content: "";
+  /* วิวข้างทางในหน้าแผน เลื่อนด้วย --drive ที่ตั้งจากการปัด */
+  .drive {
     position: absolute;
-    top: 0;
+    inset: 0;
+    overflow: hidden;
+    background: linear-gradient(var(--color-sky), #e4f2f7 75%);
+  }
+  .drive-layer {
+    position: absolute;
     bottom: 0;
-    left: 44px;
-    width: 4px;
-    background: repeating-linear-gradient(var(--color-caution) 0 24px, transparent 24px 44px);
+    left: 0;
+    max-width: none;
+  }
+  .drive-pump {
+    position: absolute;
+    bottom: 48px;
+    left: calc(27% - 84px);
+  }
+  .drive-car {
+    position: absolute;
+    bottom: 17px;
+    left: 27%;
+    width: 104px;
+    overflow: visible;
+  }
+  .drive-wheel {
+    transform: rotate(var(--turn, 0deg));
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .drive-cable {
+    opacity: 0;
+    transition: opacity 200ms;
+  }
+  .drive[data-plugged] .drive-cable {
+    opacity: 1;
+  }
+  /* การ์ดแผน ปัดข้างทีละใบ เห็นขอบใบถัดไปเล็กน้อยให้รู้ว่าปัดได้ */
+  .reel {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding: 18px 26px 88px;
+    scroll-padding: 0 26px;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .reel > * {
+    flex: 0 0 100%;
+    min-width: 0;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
   }
 
   .sheet {
@@ -302,9 +341,6 @@
   }
   .pin {
     animation: pin-in 180ms var(--ease-main);
-  }
-  .expand {
-    animation: expand-in 260ms var(--ease-main);
   }
 
   /* จอเล็กดูทีละอย่าง: แผงบังแผนที่เต็มจอ หรือเหลือแค่หัวแผงแล้วแผนที่อยู่ข้างล่าง (shell-show-map) */
@@ -373,16 +409,6 @@
 @keyframes pin-in {
   from {
     scale: 0.8;
-  }
-}
-
-@keyframes expand-in {
-  from {
-    clip-path: inset(0 0 100% 0);
-    opacity: 0;
-  }
-  to {
-    clip-path: inset(0);
   }
 }
 
