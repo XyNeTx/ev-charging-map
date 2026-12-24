@@ -3,7 +3,8 @@ import { mergeStations } from '../src/features/stations/domain/merge.ts'
 import type { OsmStation, Station } from '../src/features/stations/domain/schema.ts'
 import { alternatives, nextIfUnavailable } from '../src/features/planning/domain/fallback.ts'
 import { autoPlan } from '../src/features/planning/domain/auto-plan.ts'
-import { canAdd, canUse, isStale } from '../src/features/stations/domain/usable.ts'
+import { changeOptions } from '../src/features/planning/application/plan-view.ts'
+import { canAdd, canUse, isStale, likelyUse } from '../src/features/stations/domain/usable.ts'
 import { createTrip, evaluate, type Stop, type Trip } from '../src/features/planning/domain/trip.ts'
 import { longGaps } from '../src/features/planning/domain/gaps.ts'
 import type { RouteOption } from '../src/features/routing/domain/route.ts'
@@ -221,5 +222,45 @@ describe('เตือนช่วงเกิน 80 กม.', () => {
   })
   test('ไม่นับระยะบนเรือ', () => {
     expect(span(trip(100, [], { legs: [northRoute(100, [{ fromKm: 40, toKm: 70 }])] }))).toEqual([])
+  })
+})
+
+const pluz = (id: string, spot: Spot, over: Partial<Station> = {}) => checked(id, spot, { operator: 'EV Station PluZ', chargers: [], ...over })
+const merged = (over: Partial<Station>) => mergeStations([pluz('p', { km: 100 }, over)], [], new Set())
+
+describe('PluZ ที่น่าจะมี CCS2', () => {
+  const unknownDc = { type: 'DC' as const, connector: null, kw: 120, count: 2 }
+  const ac = { type: 'AC' as const, connector: 'Type2' as const, kw: 22, count: 1 }
+
+  test.each([
+    [{}, true],
+    [{ chargers: [unknownDc] }, true],
+    [{ chargers: [ac] }, false],
+    [{ status: 'unavailable' as const }, false],
+    [{ access: 'restricted' as const }, false],
+    [{ operator: 'PEA Volta' }, false],
+    [{ chargers: dc() }, false],
+  ])('%j → %s', (over, likely) => {
+    expect(merged(over).map((s) => likelyUse(s, 'CCS2'))).toEqual([likely])
+  })
+  test('รถหัวอื่นไม่นับ และไม่ถือว่ายืนยันแล้ว', () => {
+    expect(merged({}).map((s) => [likelyUse(s, 'CHAdeMO'), likelyUse(s, null), canUse(s, 'CCS2')])).toEqual([[false, false, false]])
+  })
+  test('จุดที่ยืนยันแล้วพาไปถึงได้ ไม่เลือก PluZ ที่เดาแม้ไกลกว่า', () => {
+    const plan = autoPlan(trip(500, [checked('a', { km: 200 }), pluz('p', { km: 320 })], { kmPerPercent: 5 }))
+    expect(plan.complete).toBe(true)
+    expect(keys(plan.stops)).toEqual(['a'])
+  })
+  test('ไม่มีจุดที่ยืนยันแล้ว ใช้ PluZ', () => {
+    const plan = autoPlan(trip(500, [pluz('p', { km: 250 })]))
+    expect(plan.complete).toBe(true)
+    expect(keys(plan.stops)).toEqual(['p'])
+  })
+  test('จุดที่ยืนยันแล้วไปไม่ครบทาง ใช้ PluZ เฉพาะช่วงที่ขาด', () => {
+    expect(keys(autoPlan(trip(700, [checked('a', { km: 250 }), pluz('p', { km: 450 })])).stops)).toEqual(['a', 'p'])
+  })
+  test('PluZ ที่แผนเลือกอยู่ในรายการเปลี่ยนจุดด้วย', () => {
+    const t = trip(500, [pluz('p', { km: 250 })])
+    expect(changeOptions(t, autoPlan(t).stops, 0).map((o) => o.point.station.key)).toEqual(['p'])
   })
 })

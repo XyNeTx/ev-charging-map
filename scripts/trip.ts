@@ -9,7 +9,7 @@ import { createClimbFinder } from '../src/features/planning/application/route-cl
 import type { OnRoute } from '../src/features/planning/domain/along.ts'
 import { DEFAULT_RESERVE_PERCENT, shownPercent } from '../src/features/planning/domain/battery.ts'
 import { alternatives, nextIfUnavailable } from '../src/features/planning/domain/fallback.ts'
-import { createTrip, type TripClimb } from '../src/features/planning/domain/trip.ts'
+import { createTrip, type Trip, type TripClimb } from '../src/features/planning/domain/trip.ts'
 import { vehicleSchema, type Vehicle } from '../src/features/planning/domain/vehicle.ts'
 import { routesVia } from '../src/features/routing/domain/label.ts'
 import type { RouteOption } from '../src/features/routing/domain/route.ts'
@@ -17,7 +17,7 @@ import { createElevationFinder } from '../src/features/routing/infrastructure/op
 import { createRouteFinder } from '../src/features/routing/infrastructure/osrm.ts'
 import { mergeStations, rejectedOsmIds } from '../src/features/stations/domain/merge.ts'
 import { candidateSchema, openFileSchema, osmFileSchema, stationSchema } from '../src/features/stations/domain/schema.ts'
-import { isStale } from '../src/features/stations/domain/usable.ts'
+import { isStale, likelyUse } from '../src/features/stations/domain/usable.ts'
 import { services } from '../src/shared/config.ts'
 import { ServiceError } from '../src/shared/http/fetch-json.ts'
 import { readJson } from './read-json.ts'
@@ -93,7 +93,7 @@ function printLegWarnings({ legs }: Extract<LegsResult, { status: 'ok' }>, journ
   }
 }
 
-function describePoint({ station: s, km, offKm, backup }: OnRoute, now: Date): string {
+function describePoint({ station: s, km, offKm, backup }: OnRoute, { now, dcConnector }: Trip): string {
   return [
     `กม. ${km.toFixed(0)}`,
     backup ? `(จุดสำรอง ห่าง ${offKm.toFixed(1)} กม.)` : '',
@@ -101,6 +101,7 @@ function describePoint({ station: s, km, offKm, backup }: OnRoute, now: Date): s
     `[${s.key}]`,
     s.verified ? 'ตรวจแล้ว' : 'ยังไม่ได้ตรวจ',
     s.verified && isStale(s.station, now) ? 'ข้อมูลเก่า' : '',
+    likelyUse(s, dcConnector) ? 'น่าจะมี CCS2 แต่ยังไม่ยืนยัน' : '',
     s.access === null ? 'ไม่ทราบว่าเปิดให้คนทั่วไปไหม' : '',
   ]
     .filter((x) => x !== '')
@@ -110,11 +111,11 @@ function describePoint({ station: s, km, offKm, backup }: OnRoute, now: Date): s
 function printStops({ trip, plan, evaluation }: TripPlan): void {
   for (const [i, { point, arrive, chargeTo }] of evaluation.stops.entries()) {
     if (arrive === null || chargeTo === null) continue
-    console.log(`\n${i + 1}. ${point.leg === 0 ? 'ขาไป' : 'ขากลับ'} ${describePoint(point, trip.now)}`)
+    console.log(`\n${i + 1}. ${point.leg === 0 ? 'ขาไป' : 'ขากลับ'} ${describePoint(point, trip)}`)
     console.log(`   เหลือ ${shownPercent(arrive)}% ชาร์จถึง ${shownPercent(chargeTo)}%`)
     const next = nextIfUnavailable(trip, point, arrive)
-    console.log(`   ถ้าชาร์จที่นี่ไม่ได้: ${next ? `อีก ${next.driveKm.toFixed(0)} กม. ${next.arrive <= 0 ? 'ไปไม่ถึง' : `เหลือ ${shownPercent(next.arrive)}%`} ${describePoint(next.point, trip.now)}` : 'ไม่พบจุดถัดไปในข้อมูลของเรา'}`)
-    for (const option of alternatives(trip, plan.stops, i)) console.log(`   แวะแทนได้: เหลือ ${shownPercent(option.arrive)}% ${describePoint(option.point, trip.now)}`)
+    console.log(`   ถ้าชาร์จที่นี่ไม่ได้: ${next ? `อีก ${next.driveKm.toFixed(0)} กม. ${next.arrive <= 0 ? 'ไปไม่ถึง' : `เหลือ ${shownPercent(next.arrive)}%`} ${describePoint(next.point, trip)}` : 'ไม่พบจุดถัดไปในข้อมูลของเรา'}`)
+    for (const option of alternatives(trip, plan.stops, i)) console.log(`   แวะแทนได้: เหลือ ${shownPercent(option.arrive)}% ${describePoint(option.point, trip)}`)
   }
 }
 
