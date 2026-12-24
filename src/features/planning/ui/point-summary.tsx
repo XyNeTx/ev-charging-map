@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { shortName, usableHeads } from '../../stations/ui/labels.ts'
+import { PlaceLine } from '../../stations/ui/place.tsx'
 import type { OnRoute } from '../domain/along.ts'
 import type { Trip } from '../domain/trip.ts'
 import { percentText, pointWarnings, whereText } from './point-text.ts'
@@ -11,6 +12,7 @@ export function PointSummary({ trip, point, children }: { trip: Trip; point: OnR
       <span className="block leading-snug font-medium">{shortName(point.station)}</span>
       {children}
       <span className="block text-note text-muted">{`${whereText(point, trip)} ${usableHeads(point.station, trip.dcConnector)}`}</span>
+      <PlaceLine station={point.station} />
       {pointWarnings(point, trip).map((w) => (
         <span key={w} className="block text-note text-unsure">
           {w}

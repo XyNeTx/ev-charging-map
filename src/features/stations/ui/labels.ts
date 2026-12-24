@@ -1,4 +1,5 @@
 import type { MapStation } from '../domain/merge.ts'
+import { isPublicPlace, type PlaceKind, type ShopKind } from '../domain/place.ts'
 import type { Charger, Connector } from '../domain/schema.ts'
 import { checkedOn, connectorUnknown, isStale, matchingChargers } from '../domain/usable.ts'
 
@@ -54,14 +55,45 @@ const describeCharger = ({ type, connector, kw, cabinetKw, count }: Charger) =>
 
 export const describeChargers = (chargers: readonly Charger[]) => (chargers.length === 0 ? 'ไม่ทราบชนิดหัว' : chargers.map(describeCharger).join(', '))
 
+export const PLACE_NAMES: Record<PlaceKind, string> = {
+  gas: 'ปั๊มน้ำมัน',
+  mall: 'ห้างหรือซูเปอร์มาร์เก็ต',
+  convenience: 'ร้านสะดวกซื้อ',
+  hotel: 'โรงแรมหรือรีสอร์ต',
+  food: 'ร้านอาหารหรือคาเฟ่',
+  dealer: 'ศูนย์รถยนต์',
+  office: 'สำนักงานหรือหน่วยงาน',
+  condo: 'คอนโดหรือหอพัก',
+  hospital: 'โรงพยาบาล',
+  school: 'สถานศึกษา',
+  temple: 'วัด',
+}
+export const SHOP_NAMES: Record<ShopKind, string> = { convenience: 'ร้านสะดวกซื้อ', mall: 'ซูเปอร์มาร์เก็ต', cafe: 'คาเฟ่', food: 'ร้านอาหาร', toilet: 'ห้องน้ำ' }
+
+const ACCESS = { public: 'เปิดให้คนทั่วไป', customer: 'เฉพาะลูกค้าของสถานที่', restricted: 'ไม่เปิดให้คนทั่วไป' }
+/** ไม่มีแหล่งไหนบอกว่าใครใช้ได้ จึงบอกจากประเภทของที่ */
+const ASK_FIRST: Partial<Record<PlaceKind, string>> = { hotel: 'อาจต้องเป็นลูกค้าที่พัก โทรถามก่อน', condo: 'อาจใช้ได้เฉพาะผู้พักอาศัย ถามก่อน', food: 'อาจต้องเป็นลูกค้าของร้าน' }
+
+/** ใครเข้าไปใช้จุดนี้ได้ */
+export function accessNote({ access, place }: MapStation): string {
+  if (access !== null) return ACCESS[access]
+  if (isPublicPlace(place)) return 'คนทั่วไปเข้าได้'
+  return (place && ASK_FIRST[place]) ?? 'ไม่แน่ใจว่าคนทั่วไปใช้ได้'
+}
+
+/** เช่น "ปั๊มน้ำมัน ใกล้ๆ มี 7-Eleven, Café Amazon" null = ไม่รู้ทั้งคู่ */
+export function waitText({ place, nearby }: MapStation): string | null {
+  const shops = [...new Set(nearby.map((n) => n.name ?? SHOP_NAMES[n.kind]))].slice(0, 3)
+  const parts = [...(place ? [PLACE_NAMES[place]] : []), ...(shops.length > 0 ? [`ใกล้ๆ มี ${shops.join(', ')}`] : [])]
+  return parts.length === 0 ? null : parts.join(' ')
+}
+
 /** เรื่องที่ผู้ใช้ต้องรู้ก่อนเลือกจุดนี้ */
 export function stationWarnings(s: MapStation, connector: Connector | null): string[] {
   const warnings: string[] = []
   if (!s.verified) warnings.push('ยังไม่ยืนยันว่ามีจริง')
   else if (s.station.status === 'unavailable') warnings.push('ใช้ไม่ได้ตอนตรวจล่าสุด')
-  if (s.access === null) warnings.push('ไม่แน่ใจว่าคนทั่วไปใช้ได้')
-  if (s.access === 'customer') warnings.push('เฉพาะลูกค้าของสถานที่')
-  if (s.access === 'restricted') warnings.push('ไม่เปิดให้คนทั่วไป')
+  if (s.access !== 'public' && !(s.access === null && isPublicPlace(s.place))) warnings.push(accessNote(s))
   if (connectorUnknown(s, connector)) warnings.push(`ไม่รู้ว่ามีหัว ${connectorName(connector)} ไหม เช็กในแอปก่อนไป`)
   else if (connector !== null && matchingChargers(s, connector).length === 0) warnings.push(`${[...new Set(s.chargers.map((c) => connectorName(c.connector)))].join(', ')} ใช้ชาร์จ DC กับรถคันนี้ไม่ได้`)
   return warnings

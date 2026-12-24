@@ -1,15 +1,19 @@
 import { distanceKm } from '../../../shared/geo/distance.ts'
 import { brandOf } from './brand.ts'
+import type { StationPlacesFile, Surroundings } from './place.ts'
 import type { Candidate, OpenStation, OsmStation, Station } from './schema.ts'
 
 type Shared = Pick<Station, 'operator' | 'placeName' | 'lat' | 'lng' | 'access' | 'chargers' | 'openHours'>
 
 /** จุดชาร์จที่เว็บใช้ มาจากไฟล์เดียวทั้งจุด ไม่ผสมทีละ field */
 export type MapStation = Shared &
+  Surroundings &
   (
     | { verified: true; key: string; name: string; station: Station }
     | { verified: false; key: string; name: string | null; from: 'osm' | OpenStation['source']; editedAt: string | null }
   )
+
+const UNKNOWN_PLACE: Surroundings = { place: null, nearby: [] }
 
 const SAME_PLACE_KM = 0.1
 /** พิกัดในชุดข้อมูลสถานที่เป็นตำแหน่งปั๊มหรือห้าง คลาดจากหัวชาร์จได้มากกว่า */
@@ -56,8 +60,14 @@ export function mergeStations(stations: readonly Station[], osm: readonly OsmSta
     return true
   })
   return [
-    ...stations.filter((s) => s.status !== 'closed').map((s): MapStation => ({ ...shared(s), verified: true, key: s.id, name: s.name, station: s })),
-    ...mapped.map((o): MapStation => ({ ...shared({ ...o, placeName: null }), verified: false, key: o.osmId, name: o.name, from: 'osm', editedAt: o.osmEditedAt })),
-    ...added.map((o): MapStation => ({ ...shared({ ...o, access: null, chargers: [], openHours: null }), verified: false, key: o.id, name: o.name, from: o.source, editedAt: o.updatedAt })),
+    ...stations.filter((s) => s.status !== 'closed').map((s): MapStation => ({ ...shared(s), ...UNKNOWN_PLACE, verified: true, key: s.id, name: s.name, station: s })),
+    ...mapped.map((o): MapStation => ({ ...shared({ ...o, placeName: null }), ...UNKNOWN_PLACE, verified: false, key: o.osmId, name: o.name, from: 'osm', editedAt: o.osmEditedAt })),
+    ...added.map((o): MapStation => ({ ...shared({ ...o, access: null, chargers: [], openHours: null }), ...UNKNOWN_PLACE, verified: false, key: o.id, name: o.name, from: o.source, editedAt: o.updatedAt })),
   ]
+}
+
+/** เติมประเภทสถานที่และร้านรอบๆ จุดที่ยังไม่มีในไฟล์คงเป็นไม่รู้ */
+export function withPlaces(stations: readonly MapStation[], file: StationPlacesFile): MapStation[] {
+  const known = new Map(file.stations.map(([key, place, nearby]) => [key, { place, nearby: nearby.map(([kind, name, meters]) => ({ kind, name, meters })) }]))
+  return stations.map((s) => ({ ...s, ...known.get(s.key) }))
 }

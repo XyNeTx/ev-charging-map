@@ -4,6 +4,7 @@ import { Caution, Diamond } from '../../../shared/ui/caution.tsx'
 import { Sheet } from '../../../shared/ui/sheet.tsx'
 import { canAdd } from '../../stations/domain/usable.ts'
 import { dataDate, shortName } from '../../stations/ui/labels.ts'
+import { PlaceCard } from '../../stations/ui/place.tsx'
 import { StationFacts } from '../../stations/ui/station-facts.tsx'
 import { StationLinks, type OperatorApp } from '../../stations/ui/station-links.tsx'
 import type { OnRoute } from '../domain/along.ts'
@@ -85,6 +86,7 @@ export function StopSheet({ trip, point, arrive, chargeTo, maxDcKw, apps, onChar
             แวะที่นี่ด้วย
           </button>
         )}
+        <PlaceCard station={station} />
         <StationLinks station={station} apps={apps} main={!addable} />
         {fallback && (
           <section>

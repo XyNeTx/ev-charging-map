@@ -6,6 +6,7 @@ import type { LocateState } from '../../../shared/ui/use-locate.ts'
 import type { Place } from '../../places/domain/schema.ts'
 import type { MapStation } from '../../stations/domain/merge.ts'
 import { shortName, staleNote, stationWarnings, usableHeads } from '../../stations/ui/labels.ts'
+import { PlaceLine } from '../../stations/ui/place.tsx'
 import type { CarSettings } from '../application/car-settings.ts'
 import { nearestStations, type FindNear, type Near, type Reach } from '../application/near.ts'
 import { arrivePercent } from '../domain/battery.ts'
@@ -153,6 +154,7 @@ function NearestList({ onlyReachable, here, car, startPercent, now, stations, fi
                 <span className="block leading-snug font-medium">{shortName(n.station)}</span>
                 <span className="block font-semibold">{driveText(n, n.minutes === null)}</span>
                 <span className="block text-note text-muted">{[n.station.operator, car && usableHeads(n.station, connector)].filter((x) => x !== null).join(' ')}</span>
+                <PlaceLine station={n.station} />
                 {stationWarnings(n.station, connector).map((w) => (
                   <span key={w} className="block text-note text-unsure">
                     {w}

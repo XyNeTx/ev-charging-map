@@ -10,7 +10,7 @@ const SIGNS = [
 ]
 
 const SOURCES = [
-  { name: 'เส้นทาง จุดชาร์จที่ยังไม่ยืนยัน และสถานที่', by: '© OpenStreetMap contributors', license: 'ODbL 1.0', href: 'https://www.openstreetmap.org/copyright' },
+  { name: 'เส้นทาง จุดชาร์จที่ยังไม่ยืนยัน สถานที่ และร้านรอบจุดชาร์จ', by: '© OpenStreetMap contributors', license: 'ODbL 1.0', href: 'https://www.openstreetmap.org/copyright' },
   { name: 'แผนที่', by: 'OpenFreeMap, © OpenMapTiles', license: 'ข้อมูลจาก OpenStreetMap', href: 'https://openfreemap.org' },
   { name: 'ความสูงตามเส้นทาง', by: 'Open-Meteo จาก Copernicus DEM', license: 'CC BY 4.0', href: 'https://open-meteo.com/en/docs/elevation-api' },
   { name: 'ชื่อและพิกัดจังหวัด อำเภอ ตำบล', by: 'thai-province-data', license: 'MIT', href: 'https://github.com/kongvut/thai-province-data' },
@@ -19,7 +19,7 @@ const SOURCES = [
   { name: 'จุดชาร์จในสระบุรี สุพรรณบุรี สิงห์บุรี ตราด และนครราชสีมา', by: 'สำนักงานจังหวัด ผ่าน data.go.th', license: 'Open Data Common', href: 'https://data.go.th' },
   { name: 'จุดชาร์จ EleX by EGAT', by: 'กฟผ.', license: '© กฟผ.', href: 'https://elexaev.com/station-maps-th/' },
   { name: 'จุดชาร์จเติมไฟ (Termfai)', by: 'การไฟฟ้าส่วนภูมิภาค', license: '© การไฟฟ้าส่วนภูมิภาค', href: 'https://termfai.pea.co.th/th/stations' },
-  { name: 'ปั๊ม PTT และ Shell ที่มีที่ชาร์จ', by: 'All the Places', license: 'CC0 1.0', href: 'https://www.alltheplaces.xyz' },
+  { name: 'ปั๊ม PTT และ Shell ที่มีที่ชาร์จ และร้านรอบจุดชาร์จ', by: 'All the Places', license: 'CC0 1.0', href: 'https://www.alltheplaces.xyz' },
   { name: 'จุดชาร์จที่ยังไม่ยืนยันบางส่วน', by: '© Foursquare Labs, Inc.', license: 'Apache 2.0', href: 'https://opensource.foursquare.com/os-places/' },
   { name: 'จุดชาร์จที่ยังไม่ยืนยันบางส่วน (สถานที่จาก Meta และ Uberall)', by: 'Overture Maps Foundation', license: 'CDLA Permissive 2.0', href: 'https://overturemaps.org' },
   { name: 'จุดชาร์จ PEA VOLTA', by: 'การไฟฟ้าส่วนภูมิภาค', license: '© PEA', href: 'https://www.pea.co.th/en/knowledge/ev-charging' },

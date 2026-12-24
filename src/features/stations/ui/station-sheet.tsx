@@ -4,6 +4,7 @@ import { Sheet } from '../../../shared/ui/sheet.tsx'
 import type { MapStation } from '../domain/merge.ts'
 import type { Connector } from '../domain/schema.ts'
 import { dataDate, headCount, shortName, stationWarnings, topPower } from './labels.ts'
+import { PlaceCard } from './place.tsx'
 import { StationFacts } from './station-facts.tsx'
 import { StationLinks, type OperatorApp } from './station-links.tsx'
 
@@ -41,6 +42,7 @@ export function StationSheet({ station, connector, maxDcKw, apps, onClose, child
             </ul>
           </Caution>
         )}
+        <PlaceCard station={station} />
         <StationLinks station={station} apps={apps} main />
         <StationFacts station={station} connector={connector} maxDcKw={maxDcKw} road={null} />
         <p className="text-note text-muted">ข้อมูลจากการตรวจล่าสุด ไม่ใช่การยืนยันว่าหัวว่างหรือใช้งานได้ตอนนี้</p>

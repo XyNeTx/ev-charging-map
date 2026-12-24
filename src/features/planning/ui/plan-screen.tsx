@@ -4,7 +4,7 @@ import { Caution } from '../../../shared/ui/caution.tsx'
 import { Hanging } from '../../../shared/ui/hanging.tsx'
 import { useReducedMotion } from '../../../shared/ui/use-media.ts'
 import { canAdd } from '../../stations/domain/usable.ts'
-import { shortName } from '../../stations/ui/labels.ts'
+import { shortName, waitText } from '../../stations/ui/labels.ts'
 import type { Answer, Segment } from '../application/plan-view.ts'
 import type { OnRoute } from '../domain/along.ts'
 import { shownPercent } from '../domain/battery.ts'
@@ -265,6 +265,7 @@ type StopCardProps = { trip: Trip; number: number; stop: Evaluation['stops'][num
 
 function StopCard({ trip, number, stop: { point, arrive, chargeTo, status }, km, onOpen, onChange, children }: StopCardProps) {
   const { station } = point
+  const wait = waitText(station)
   const warnings = [...(status === 'low' ? [`${arrive !== null && arrive >= trip.reservePercent ? 'ระหว่างทางบนเขา' : 'มาถึง'}แบตเหลือน้อยกว่า ${trip.reservePercent}%`] : []), ...pointWarnings(point, trip)]
   return (
     <div className={`sign px-3.5 py-3 ${status === 'unreachable' ? '[--board:var(--color-danger)]' : station.verified ? '' : '[--board:var(--color-unsure)]'}`}>
@@ -279,6 +280,7 @@ function StopCard({ trip, number, stop: { point, arrive, chargeTo, status }, km,
           <p>{whereText(point, trip)}</p>
         </div>
       </div>
+      {wait !== null && <p className="mt-2 leading-snug">{wait}</p>}
       <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-1.5 text-center text-note">
         <p>
           มาถึงแบตเหลือ <Flap low={status !== 'ok'}>{percentText(arrive)}</Flap>
