@@ -3,7 +3,7 @@ import { mergeStations } from '../src/features/stations/domain/merge.ts'
 import type { ExternalStation } from '../src/features/stations/domain/schema.ts'
 import { addExternal, replaceSource } from '../src/features/stations/domain/external.ts'
 import { parseExternal } from '../src/features/stations/infrastructure/external-file.ts'
-import { canAdd, canPlan, canUse, isConfirmed, needsCheck } from '../src/features/stations/domain/usable.ts'
+import { canAdd, canPlan, canUse, isAcOnly, isConfirmed, needsCheck } from '../src/features/stations/domain/usable.ts'
 import { feedSchema, convertFeed } from '../src/features/stations/infrastructure/station-feed.ts'
 import { dataDate, pinText, stationWarnings } from '../src/features/stations/ui/labels.ts'
 import { beside, candidate, osmStation, station, stationSets } from './builders.ts'
@@ -64,6 +64,12 @@ describe('ยืมกำลังไฟจากจุดภายนอกท�
     expect(got.chargers).toEqual(cabinet)
     expect(got).toMatchObject({ caution: null, outsidePower: true })
     expect([canUse(got, 'CCS2'), canPlan(got, 'CCS2')]).toEqual([false, true])
+  })
+  test('จุดที่รู้แค่หัว AC ได้หัว DC เพิ่ม จึงไม่ถูกซ่อนเหมือนมีแต่ AC', () => {
+    const ac = { type: 'AC' as const, connector: 'Type2' as const, kw: 22, count: 1 }
+    const got = find(merge([ext(beside(50))], [pluz('test-a', 50, { chargers: [ac] })]), 'test-a')
+    expect(got).toMatchObject({ chargers: [ac, ...cabinet], outsidePower: true })
+    expect(isAcOnly(got)).toBe(false)
   })
   test('ไม่ทับข้อมูลหัวเดิม และไม่ใส่ให้จุดที่คนทั่วไปใช้ไม่ได้', () => {
     const own = station({ operator: 'PTT', ...beside(50) })
