@@ -78,6 +78,14 @@ describe('คำตอบบนสุดของแผน', () => {
   })
 })
 
+const empty = (startPercent: number, stations: Station[]) => answerOf(tripOf(700, stations, { startPercent }), [])
+
+test('แบตตอนออกไม่พอถึงจุดแรก บอกให้ชาร์จก่อน แต่ถ้าเต็มแล้วก็ไปไม่ถึงให้บอกว่าไม่พบจุด', () => {
+  expect(empty(20, [at(300)])).toEqual({ kind: 'charge-first' })
+  expect(empty(20, [at(500)])).toMatchObject({ kind: 'stuck' })
+  expect(empty(100, [])).toMatchObject({ kind: 'stuck' })
+})
+
 describe('ช่วงระหว่างจุดแวะ', () => {
   test('ระยะ จุดระหว่างทาง และช่วงที่ไม่พบจุด', () => {
     const t = tripOf(400, [at(100), at(300), at(350)])

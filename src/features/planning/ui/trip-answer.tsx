@@ -60,6 +60,7 @@ export function answerText(answer: Answer, end: string, reserve: number): Answer
     return answer.stops === 0 ? { title: 'ไม่ต้องแวะชาร์จ', note, tone: 'ok', mark: '✓' } : { title: `แวะชาร์จ ${answer.stops} ครั้ง`, note, tone: 'caution', mark: String(answer.stops) }
   }
   const bad = { tone: 'danger', mark: '!' } as const
+  if (answer.kind === 'charge-first') return { ...bad, title: 'แบตน้อยเกินไป', note: 'ไปไม่ถึงจุดชาร์จที่เรารู้จัก ชาร์จก่อนออกเดินทาง' }
   if (answer.kind === 'stuck') return { ...bad, title: `ไปได้ถึง กม. ${answer.km.toFixed(0)}`, note: 'หลังจากนี้เราไม่พบจุดชาร์จ อาจมีจุดที่เรายังไม่รู้' }
   return { ...bad, title: 'แบตไม่พอ', note: answer.kind === 'empty' ? `แบตจะหมดราว กม. ${answer.km.toFixed(0)}` : `มีช่วงที่แบตเหลือน้อยกว่า ${reserve}%` }
 }
