@@ -93,8 +93,8 @@ export function StopSheet({ trip, point, arrive, chargeTo, maxDcKw, apps, onChar
           </section>
         )}
         <PowerFigures station={station} connector={trip.dcConnector} />
-        <PlaceCard station={station} />
         {addable && <NavigateLink station={station} main={false} />}
+        <PlaceCard station={station} />
         <div>
           {fallback && !fallback.risky && (
             <Fold title="ถ้าชาร์จที่นี่ไม่ได้">
