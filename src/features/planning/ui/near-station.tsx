@@ -58,7 +58,7 @@ export function NearStation({ near, here, car, startPercent, now, findRoutes, fi
         ) : (
           <>
             <p className="text-[2rem] leading-tight font-bold text-muted">{busy ? '…' : 'ไม่รู้'}</p>
-            <p className="font-medium">{`เส้นตรง ${straightKm(near.km).toFixed(0)} กม.`}</p>
+            <p className="font-medium">{`เส้นตรง ${straightKm(near.km).toFixed(near.km < 13 ? 1 : 0)} กม.`}</p>
           </>
         )}
         <output className="block text-note text-muted">{busy ?? (known ? `ออกด้วยแบต ${startPercent}% ${climb ? `รวมทางขึ้นเขา ${Math.round(climbM).toLocaleString('th-TH')} ม. แล้ว` : 'คิดบนทางราบ ยังไม่รวมทางขึ้นเขา'}` : '')}</output>
