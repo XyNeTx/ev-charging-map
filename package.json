@@ -13,6 +13,7 @@
     "validate": "node scripts/validate.ts",
     "build:places": "node scripts/build-places.ts",
     "import:osm": "node scripts/import-osm.ts",
+    "import:open": "node scripts/import-open.ts",
     "import:places": "node scripts/import-places.ts",
     "trip": "node scripts/trip.ts",
     "test": "vitest run",

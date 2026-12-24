@@ -3,8 +3,8 @@ import { Caution } from '../../../shared/ui/caution.tsx'
 import { Sheet } from '../../../shared/ui/sheet.tsx'
 
 const SIGNS = [
-  { name: 'ป้ายเขียว', color: 'border-surface bg-sign outline-2 outline-sign', meaning: 'จุดชาร์จที่มีแหล่งของผู้ให้บริการยืนยัน' },
-  { name: 'ป้ายส้ม', color: 'border-dashed border-surface bg-unsure outline-2 outline-unsure', meaning: 'อาสาสมัครบันทึกไว้ใน OpenStreetMap เรายังไม่ได้ยืนยัน อาจปิดไปแล้วหรือไม่มีจริง' },
+  { name: 'ป้ายเขียว', color: 'border-surface bg-sign outline-2 outline-sign', meaning: 'จุดชาร์จที่ผู้ให้บริการหรือหน่วยงานรัฐเผยแพร่เอง อาจเป็นข้อมูลเก่า ดูวันที่ในรายละเอียด' },
+  { name: 'ป้ายส้ม', color: 'border-dashed border-surface bg-unsure outline-2 outline-unsure', meaning: 'มาจาก OpenStreetMap หรือชุดข้อมูลสถานที่แบบเปิด เรายังไม่ได้ยืนยัน อาจปิดไปแล้วหรือไม่มีจริง' },
   { name: 'ป้ายเหลือง', color: 'border-ink bg-caution', meaning: 'เรื่องที่ควรระวัง' },
   { name: 'ป้ายแดง', color: 'border-surface bg-danger outline-2 outline-danger', meaning: 'แบตไม่พอ หรือไปต่อไม่ได้' },
 ]
@@ -16,6 +16,12 @@ const SOURCES = [
   { name: 'ชื่อและพิกัดจังหวัด อำเภอ ตำบล', by: 'thai-province-data', license: 'MIT', href: 'https://github.com/kongvut/thai-province-data' },
   { name: 'พิกัดตำบลส่วนที่ขาดหรือคลาด (ปัดทศนิยม)', by: 'กรมแผนที่ทหาร และ OCHA', license: 'CC BY-IGO', href: 'https://data.humdata.org/dataset/cod-ab-tha' },
   { name: 'ที่ตั้งตัวเมืองกรุงเทพ', by: 'Natural Earth', license: 'สาธารณสมบัติ', href: 'https://www.naturalearthdata.com' },
+  { name: 'จุดชาร์จในสระบุรี สุพรรณบุรี สิงห์บุรี ตราด และนครราชสีมา', by: 'สำนักงานจังหวัด ผ่าน data.go.th', license: 'Open Data Common', href: 'https://data.go.th' },
+  { name: 'จุดชาร์จ EleX by EGAT', by: 'กฟผ.', license: '© กฟผ.', href: 'https://elexaev.com/station-maps-th/' },
+  { name: 'จุดชาร์จเติมไฟ (Termfai)', by: 'การไฟฟ้าส่วนภูมิภาค', license: '© การไฟฟ้าส่วนภูมิภาค', href: 'https://termfai.pea.co.th/th/stations' },
+  { name: 'ปั๊ม PTT และ Shell ที่มีที่ชาร์จ', by: 'All the Places', license: 'CC0 1.0', href: 'https://www.alltheplaces.xyz' },
+  { name: 'จุดชาร์จที่ยังไม่ยืนยันบางส่วน', by: '© Foursquare Labs, Inc.', license: 'Apache 2.0', href: 'https://opensource.foursquare.com/os-places/' },
+  { name: 'จุดชาร์จที่ยังไม่ยืนยันบางส่วน (สถานที่จาก Meta และ Uberall)', by: 'Overture Maps Foundation', license: 'CDLA Permissive 2.0', href: 'https://overturemaps.org' },
   { name: 'จุดชาร์จ PEA VOLTA', by: 'การไฟฟ้าส่วนภูมิภาค', license: '© PEA', href: 'https://www.pea.co.th/en/knowledge/ev-charging' },
 ]
 
@@ -49,7 +55,7 @@ export function AboutSheet({ reportUrl, onClose }: { reportUrl: string | null; o
           <p>คิดจากค่ารถที่ตั้งไว้กับทางขึ้นลงเขาตามเส้นทาง ยังไม่รวมความเร็ว แอร์ ฝน และน้ำหนัก ความสูงเป็นของพื้นดิน สะพานและอุโมงค์จึงคลาดได้ ระยะเข้าจุดชาร์จเป็นค่าประมาณบนทางราบ ทริปแรกควรเผื่อแบตมากกว่าปกติ</p>
         </Part>
         <Part title="เราอาจไม่รู้จักทุกจุด">
-          <p>ช่วงที่ขึ้นว่า &quot;เราไม่พบจุดชาร์จ&quot; อาจมีจุดที่เรายังไม่รู้ ถ้าข้อมูลตรวจไว้เกิน 90 วัน หน้าแผนจะบอกวันที่ตรวจ</p>
+          <p>ไทยมีสถานีราว 4,600 แห่ง เรารู้จักไม่ถึงครึ่ง เพราะบางเจ้าไม่อนุญาตให้นำรายชื่อไปเผยแพร่ หลายจุดบอกแค่ว่ามีที่ชาร์จแต่ไม่บอกชนิดหัว ระบบจึงไม่จัดให้แวะเอง ช่วงที่ขึ้นว่า &quot;เราไม่พบจุดชาร์จ&quot; อาจมีจุดที่เรายังไม่รู้ ถ้าข้อมูลตรวจไว้เกิน 90 วัน หน้าแผนจะบอกวันที่ตรวจ</p>
         </Part>
         <Part title="ข้อมูลของคุณ">
           <p>ต้นทาง ปลายทาง และค่ารถเก็บใน browser เครื่องนี้ เราไม่มีเซิร์ฟเวอร์เก็บข้อมูล แต่ต้องส่งบางอย่างให้บริการเหล่านี้ ซึ่งอาจเก็บ log ของตัวเอง</p>

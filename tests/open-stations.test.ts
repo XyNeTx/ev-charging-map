@@ -1,0 +1,98 @@
+import { describe, expect, test } from 'vitest'
+import boundary from '../data/thailand-boundary.json'
+import { brandOf } from '../src/features/stations/domain/brand.ts'
+import { mergeStations } from '../src/features/stations/domain/merge.ts'
+import type { OpenStation, Station } from '../src/features/stations/domain/schema.ts'
+import { CHAINS, convertPlaces, placesSchema } from '../src/features/stations/infrastructure/all-the-places.ts'
+import { dataDate, describeChargers, pinText, stationWarnings, usableHeads } from '../src/features/stations/ui/labels.ts'
+import { boundarySchema } from '../src/shared/geo/boundary.ts'
+import { beside, osmStation, station } from './builders.ts'
+
+const open = (over: Partial<OpenStation> = {}): OpenStation => ({ id: 'alltheplaces/ptt_th/1', source: 'alltheplaces', name: 'PTT ทดสอบ', operator: 'EV Station PluZ', placeName: null, ...beside(10), updatedAt: '2026-12-12T13:32:53Z', ...over })
+const keys = (...args: Parameters<typeof mergeStations>) => mergeStations(...args).map((s) => s.key)
+const none = new Set<string>()
+
+describe('ผู้ให้บริการสะกดหลายแบบ', () => {
+  test.each([
+    ['PEA Volta', 'pea'],
+    ['Provincial Electricity Authority', 'pea'],
+    ['ptt', 'pluz'],
+    ['EV Station PluZ', 'pluz'],
+    ['Elex PT by Egat', 'elex'],
+    ['ReverSharger', 'rever'],
+    ['ABB Sharge', 'sharge'],
+    ['E Anywhere', 'ea'],
+    ['Nex Moev', 'nexmoev'],
+    ['Galvanic', 'galvanic'],
+    ['โรงแรมทดสอบ', 'other'],
+  ])('%s → %s', (operator, id) => {
+    expect(brandOf({ operator, name: null })).toBe(id)
+  })
+  test('ไม่มีผู้ให้บริการดูจากชื่อ แต่ถ้ามีไม่เดาจากชื่อปั๊ม', () => {
+    expect(brandOf({ operator: null, name: 'PT ปักธงชัย' })).toBe('pt')
+    expect(brandOf({ operator: 'REVERSHARGER', name: 'สถานีบริการน้ำมันบางจาก' })).toBe('rever')
+    expect(brandOf({ operator: null, name: null })).toBe('other')
+  })
+})
+
+describe('รวมชุดข้อมูลสถานที่แบบเปิด', () => {
+  const near = beside(10.2)
+  test('เจ้าเดียวกันในระยะ 300 เมตรถือว่าซ้ำ คนละเจ้าไม่ซ้ำ', () => {
+    expect(keys([station({ id: 'a', operator: 'PTT', ...near })], [], none, [open()])).toEqual(['a'])
+    expect(keys([station({ id: 'a', operator: 'PEA VOLTA', ...near })], [], none, [open()])).toEqual(['a', 'alltheplaces/ptt_th/1'])
+    expect(keys([], [osmStation({ operator: 'EV Station Pluz', ...near })], none, [open()])).toEqual(['node/1'])
+  })
+  test('ไม่รู้ผู้ให้บริการถือว่าซ้ำเมื่อใกล้กว่า 150 เมตร', () => {
+    expect(keys([], [osmStation(beside(10.1))], none, [open()])).toEqual(['node/1'])
+    expect(keys([], [osmStation(near)], none, [open()])).toHaveLength(2)
+  })
+  test('จุดที่ปิดแล้วไม่โผล่กลับมา และแหล่งเปิดไม่ซ้ำกันเอง', () => {
+    expect(keys([station({ operator: 'PTT', status: 'closed', ...near })], [], none, [open()])).toEqual([])
+    expect(keys([], [], none, [open(), open({ id: 'foursquare/x', source: 'foursquare', ...near })])).toEqual(['alltheplaces/ptt_th/1'])
+  })
+  test('บอกว่ามาจากไหน และไม่เดาหัวชาร์จ', () => {
+    const [s] = mergeStations([], [], none, [open()])
+    expect(s).toMatchObject({ verified: false, chargers: [], access: null })
+    expect(s && dataDate(s)).toBe('จาก All the Places แก้ล่าสุด 12 ธ.ค. 2026')
+    expect(s && usableHeads(s, 'CCS2')).toBe('ไม่ทราบชนิดหัว')
+  })
+})
+
+test('รู้แค่กำลังตู้ แสดงว่าเป็นของตู้', () => {
+  const chargers = [{ type: 'DC' as const, connector: 'CCS2' as const, kw: null, cabinetKw: 120, count: 2 }]
+  expect(describeChargers(chargers)).toBe('CCS2 ตู้ 120 kW 2 หัว')
+  expect(usableHeads(mergeStations([station({ chargers })], [], none)[0]!, 'CCS2')).toBe('ใช้ได้ 2 หัว ตู้ 120 kW')
+  expect(describeChargers([{ type: 'DC', connector: null, kw: 120, count: 2 }])).toBe('DC ไม่ทราบชนิดหัว 120 kW 2 หัว')
+})
+
+const feature = (properties: Record<string, unknown>, coordinates: unknown = [100.65, 14.8]) => ({ properties: { ref: '7', 'fuel:electricity': 'yes', ...properties }, geometry: { type: 'Point', coordinates } })
+
+const text = (...chargers: Station['chargers']) => pinText(mergeStations([station({ chargers })], [], none)[0]!)
+const head = (type: 'AC' | 'DC', kw: number | null, count: number | null) => ({ type, connector: null, kw, count })
+
+describe('ข้อความใต้หมุด', () => {
+  test('บอกหัวที่เร็วที่สุดและจำนวนหัว ไม่รู้ไม่เดา', () => {
+    expect(text(head('DC', 50, 2), head('DC', 120, 2), head('AC', 22, 1))).toBe('120 kW · 4 หัว')
+    expect(text(head('AC', 22, 2))).toBe('AC 22 kW · 2 หัว')
+    expect(text({ ...head('DC', null, 2), cabinetKw: 120 })).toBe('ตู้ 120 kW · 2 หัว')
+    expect(text(head('DC', 60, null))).toBe('60 kW')
+    expect(text(head('DC', null, null))).toBe('')
+    expect(text()).toBe('')
+  })
+  test('ยังไม่เลือกรถ ไม่เตือนว่าหัวไม่ตรง', () => {
+    const [s] = mergeStations([station()], [], none)
+    expect([null, 'CHAdeMO' as const].map((c) => stationWarnings(s!, c).length)).toEqual([0, 1])
+  })
+})
+
+describe('แปลงจาก All the Places', () => {
+  const thailand = boundarySchema.parse(boundary).rings
+  const convert = (spider: keyof typeof CHAINS, ...features: unknown[]) => convertPlaces(placesSchema.parse({ features }), spider, '2026-12-12T13:32:53Z', thailand)
+  test('เอาเฉพาะสาขาที่มีที่ชาร์จและอยู่ในไทย', () => {
+    const rows = [feature({ branch: 'สถานีบริการ สาขาทดสอบ' }), feature({ ref: '8', 'fuel:electricity': undefined }), feature({ ref: '9' }, [104.92, 11.56]), feature({ ref: '10' }, null), { properties: { ref: '11', 'fuel:electricity': 'yes' }, geometry: null }]
+    expect(convert('ptt_th', ...rows)).toEqual([{ id: 'alltheplaces/ptt_th/7', source: 'alltheplaces', name: 'PTT สาขาทดสอบ', operator: 'EV Station PluZ', placeName: null, lat: 14.8, lng: 100.65, updatedAt: '2026-12-12T13:32:53Z' }])
+  })
+  test('ชื่อ Shell อ่านง่ายขึ้น', () => {
+    expect(convert('shell', feature({ 'addr:city': 'T.NONG HONG A.THUNGSONG', 'addr:street_address': '298 M.7' }))[0]).toMatchObject({ name: 'Shell Nong Hong Thungsong', placeName: '298 M.7' })
+  })
+})

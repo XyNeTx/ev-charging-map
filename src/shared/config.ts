@@ -10,18 +10,30 @@ export const services = {
   reportUrl: null,
 } as const
 
-/** หน้าแอปทางการของผู้ให้บริการ operators เทียบกับชื่อในข้อมูลแบบตัวพิมพ์เล็ก ไม่มีในนี้ = ซ่อนปุ่ม */
+/** หน้าแอปทางการ ตรวจชื่อผู้เผยแพร่ใน App Store และ Google Play แล้ว brand ตรงกับ BrandId ไม่มีในนี้ = ซ่อนปุ่ม */
+const app = (brand: string, name: string, appStoreId: number, googlePlayId: string) => ({
+  brand,
+  name,
+  appStore: `https://apps.apple.com/th/app/id${appStoreId}`,
+  googlePlay: `https://play.google.com/store/apps/details?id=${googlePlayId}`,
+})
+
 export const operatorApps = [
-  {
-    name: 'PEA VOLTA',
-    operators: ['pea volta', 'pea', 'provincial electricity authority'],
-    appStore: 'https://apps.apple.com/th/app/pea-volta/id1503297093',
-    googlePlay: 'https://play.google.com/store/apps/details?id=com.pea.peavolta',
-  },
-  {
-    name: 'EleXA',
-    operators: ['elex by egat', 'elexa', 'elex', 'egat'],
-    appStore: 'https://apps.apple.com/th/app/elexa/id1557651291',
-    googlePlay: 'https://play.google.com/store/apps/details?id=egat.smd.ev',
-  },
+  app('pluz', 'EV Station PluZ', 6535679105, 'com.pttor.evstationpluz'),
+  app('pea', 'PEA VOLTA', 1503297093, 'com.pea.peavolta'),
+  app('elex', 'EleXA', 1557651291, 'egat.smd.ev'),
+  app('ea', 'EA Anywhere', 6480576942, 'evapp.eaanywhere'),
+  app('rever', 'ReverSharger', 1492566430, 'com.sharge.shargeapp'),
+  app('sharge', 'Recharge', 6504095266, 'com.sharge.rechargeapp'),
+  app('evolt', 'EVolt', 1471528625, 'th.evolt.echarge'),
+  app('mea', 'MEA EV', 1321755208, 'th.mea.evcharger'),
+  app('altervim', 'Altervim Super Charge', 1623559338, 'com.altervim.econnect'),
+  app('spark', 'SPARK EV', 6478201256, 'hk.com.cstl.evcs.intl.spark'),
+  app('onecharge', 'OneCharge', 1626951113, 'com.onecharge.app'),
+  app('igreen', 'iGreen+', 6459449843, 'uni.UNIBB6F75A'),
+  app('chargeplus', 'Charge+', 1481750244, 'com.chargeplus.chargeapp'),
+  app('galvanic', 'Galvanic', 1639079783, 'th.co.geoninesoftware.Galvanic'),
+  app('nexmoev', 'NEXMOEV', 6737757574, 'th.co.geoninesoftware.NEXMOEV'),
+  app('termfai', 'Termfai', 6741893096, 'com.pea.termfai'),
+  app('tesla', 'Tesla', 582007913, 'com.teslamotors.tesla'),
 ]

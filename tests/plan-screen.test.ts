@@ -3,6 +3,7 @@ import { fromRefs, placeStop, recordEdit, removeStop, replanRest, setChargeTo, s
 import { answerOf, changeOptions, NO_FILTER, passes, segmentsOf } from '../src/features/planning/application/plan-view.ts'
 import { autoPlan } from '../src/features/planning/domain/auto-plan.ts'
 import { shownPercent } from '../src/features/planning/domain/battery.ts'
+import { alternatives, nextIfUnavailable } from '../src/features/planning/domain/fallback.ts'
 import { createTrip, type Stop, type Trip } from '../src/features/planning/domain/trip.ts'
 import type { RouteOption } from '../src/features/routing/domain/route.ts'
 import { mergeStations } from '../src/features/stations/domain/merge.ts'
@@ -25,6 +26,9 @@ const kms = (stops: readonly Stop[]) => stops.map((s) => Math.round(s.point.km))
 
 const long = tripOf(1000, [200, 330, 450, 580, 700, 820].map((km) => at(km)))
 const auto = autoPlan(long).stops
+
+/** กม. 330 ไม่รู้ชนิดหัว */
+const withUnknown = tripOf(700, [at(200), at(330, { chargers: [] }), at(450), at(580)])
 
 describe('กฎของหน้าจอ (design-handoff หัวข้อ 5)', () => {
   test('1. ปัด % ลงเสมอ', () => {
@@ -131,11 +135,25 @@ describe('filter ในหน้าเปลี่ยนจุด', () => {
   })
 })
 
+const unknownDc = { type: 'DC' as const, connector: null, kw: null, count: null }
+
 const named = (over: Partial<Station>) => mergeStations([station(over)], [], new Set())[0]!
 
 const next = (arrive: number) => ({ point: pointAt(long, 330), driveKm: 60, arrive })
 
 const checked = (day: string) => named({ sources: [{ ...station().sources[0]!, checkedAt: `${day}T09:00:00+07:00` }] })
+
+const warn = (chargers: Station['chargers']) => stationWarnings(verified(chargers), 'CCS2')
+
+describe('จุดที่ไม่รู้ชนิดหัว', () => {
+  test('ระบบไม่เลือกให้เองและไม่ใช้เป็นจุดสำรอง แต่ผู้ใช้เพิ่มเองได้', () => {
+    const plan = autoPlan(withUnknown).stops
+    expect(kms(plan)).not.toContain(330)
+    expect(alternatives(withUnknown, [stop(withUnknown, 450)], 0).map((o) => Math.round(o.point.km))).toEqual([200])
+    expect(nextIfUnavailable(withUnknown, pointAt(withUnknown, 200), 50)?.point.station.key).toBe('k450')
+    expect(kms(placeStop(withUnknown, plan, null, pointAt(withUnknown, 330)))).toContain(330)
+  })
+})
 
 describe('ข้อความของจุดชาร์จ', () => {
   test('จุดที่ไปต่อเมื่อชาร์จไม่ได้ ต่ำกว่าแบตสำรองหรือไม่พบจุดถือว่าเสี่ยง', () => {
@@ -149,6 +167,10 @@ describe('ข้อความของจุดชาร์จ', () => {
     expect(staleNote([checked('2026-12-01')], NOW)).toBeNull()
     expect(stationWarnings(old, 'CCS2')).toEqual([])
   })
+  test('ไม่รู้ชนิดหัวเตือนให้เช็ก ไม่บอกว่าใช้ไม่ได้', () => {
+    expect([warn([]), warn([unknownDc])]).toEqual([['ไม่รู้ว่ามีหัว CCS2 ไหม เช็กในแอปก่อนไป'], ['ไม่รู้ว่ามีหัว CCS2 ไหม เช็กในแอปก่อนไป']])
+    expect(warn([{ ...unknownDc, connector: 'CHAdeMO' }])).toEqual(['CHAdeMO ใช้ชาร์จ DC กับรถคันนี้ไม่ได้'])
+  })
   test('ตัดชื่อผู้ให้บริการที่นำหน้า', () => {
     expect(shortName(named({ name: 'PEA VOLTA ตาก', operator: 'PEA VOLTA' }))).toBe('ตาก')
     expect(shortName(named({ name: 'PEA VOLTAตาก', operator: 'PEA VOLTA' }))).toBe('PEA VOLTAตาก')
@@ -159,5 +181,6 @@ describe('ข้อความของจุดชาร์จ', () => {
     expect(usableHeads(verified(dc(null, null)), 'CCS2')).toBe('ใช้ได้ ไม่ทราบจำนวนหัว')
     expect(usableHeads(verified(dc(50, 2)), 'CHAdeMO')).toBe('ใช้กับรถคันนี้ไม่ได้')
     expect(usableHeads(verified([]), 'CCS2')).toBe('ไม่ทราบชนิดหัว')
+    expect(usableHeads(verified([unknownDc]), 'CCS2')).toBe('ไม่ทราบชนิดหัว')
   })
 })

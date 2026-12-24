@@ -3,7 +3,7 @@ import { mergeStations } from '../src/features/stations/domain/merge.ts'
 import type { OsmStation, Station } from '../src/features/stations/domain/schema.ts'
 import { alternatives, nextIfUnavailable } from '../src/features/planning/domain/fallback.ts'
 import { autoPlan } from '../src/features/planning/domain/auto-plan.ts'
-import { canUse, isStale } from '../src/features/stations/domain/usable.ts'
+import { canAdd, canUse, isStale } from '../src/features/stations/domain/usable.ts'
 import { createTrip, evaluate, type Stop, type Trip } from '../src/features/planning/domain/trip.ts'
 import { longGaps } from '../src/features/planning/domain/gaps.ts'
 import type { RouteOption } from '../src/features/routing/domain/route.ts'
@@ -165,6 +165,8 @@ describe('คิดแบตตามจุดแวะ', () => {
   })
 })
 
+const add = (over: Parameters<typeof station>[0], connector: 'CCS2' | null = 'CCS2') => mergeStations([station(over)], [], new Set()).map((s) => canAdd(s, connector))[0]
+
 describe('จุดที่รถใช้ได้และข้อมูลเก่า', () => {
   test.each([
     [{}, true],
@@ -177,6 +179,13 @@ describe('จุดที่รถใช้ได้และข้อมูล�
     [{ chargers: dc(null) }, true],
   ])('%j → %s', (over, usable) => {
     expect(mergeStations([station(over)], [], new Set()).map((s) => canUse(s, 'CCS2'))).toEqual([usable])
+  })
+  test('ไม่รู้ชนิดหัวเพิ่มเองได้ แต่รู้ว่าหัวไม่ตรงหรือเข้าไม่ได้เพิ่มไม่ได้', () => {
+    const unknownDc = { type: 'DC' as const, connector: null, kw: null, count: null }
+    const ac = { type: 'AC' as const, connector: 'Type2' as const, kw: 22, count: 1 }
+    expect([{}, { chargers: [] }, { chargers: [unknownDc] }, { chargers: [ac, unknownDc] }].map((o) => add(o))).toEqual([true, true, true, true])
+    expect([{ chargers: [ac] }, { chargers: [{ ...ac, connector: null }] }, { chargers: [], access: 'restricted' as const }, { chargers: [], status: 'unavailable' as const }].map((o) => add(o))).toEqual([false, false, false, false])
+    expect(add({ chargers: [] }, null)).toBe(false)
   })
   test('90 วันยังไม่เก่า 91 วันเก่า และใช้วันที่ล่าสุด', () => {
     const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString()

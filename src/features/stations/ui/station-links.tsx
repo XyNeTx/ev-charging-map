@@ -1,7 +1,8 @@
 import { Navigation } from 'lucide-react'
+import { brandOf } from '../domain/brand.ts'
 import type { MapStation } from '../domain/merge.ts'
 
-export type OperatorApp = { name: string; operators: readonly string[]; appStore: string; googlePlay: string }
+export type OperatorApp = { brand: string; name: string; appStore: string; googlePlay: string }
 
 const isApple = () => /iPhone|iPad|Macintosh/.test(window.navigator.userAgent)
 
@@ -15,7 +16,8 @@ type Props = {
 /** ส่งเฉพาะพิกัดจุดชาร์จ ไม่ส่งต้นทางหรือปลายทางของผู้ใช้ */
 export function StationLinks({ station: s, apps, main }: Props) {
   const at = `${s.lat},${s.lng}`
-  const app = apps.find((a) => s.operator !== null && a.operators.includes(s.operator.toLowerCase()))
+  const brand = brandOf(s)
+  const app = apps.find((a) => a.brand === brand)
   return (
     <div className="grid gap-3">
       <a href={`https://www.google.com/maps/dir/?api=1&destination=${at}`} target="_blank" rel="noreferrer" className={main ? 'button-main' : 'button-soft'}>

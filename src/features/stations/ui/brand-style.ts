@@ -1,0 +1,32 @@
+import type { BrandId } from '../domain/brand.ts'
+
+/** ชื่อย่อและสีป้ายที่วาดเอง ไม่ใช่โลโก้ของผู้ให้บริการ ตัวขาวบนทุกสีต้องมี contrast 4.5 ขึ้นไป */
+export const BRAND_STYLES: Record<BrandId, { label: string; color: string }> = {
+  elex: { label: 'EleX', color: '#9a4a00' },
+  pea: { label: 'PEA', color: '#6b2c91' },
+  mea: { label: 'MEA', color: '#a3480b' },
+  pluz: { label: 'PluZ', color: '#1559a8' },
+  ea: { label: 'EA', color: '#1d6f42' },
+  rever: { label: 'REVER', color: '#8a1538' },
+  evolt: { label: 'Evolt', color: '#00695c' },
+  sharge: { label: 'SHRG', color: '#20262e' },
+  tesla: { label: 'Tesla', color: '#b3131b' },
+  shell: { label: 'Shell', color: '#b01c10' },
+  altervim: { label: 'ALTV', color: '#0b6b75' },
+  spark: { label: 'Spark', color: '#5b3cc4' },
+  mg: { label: 'MG', color: '#a11d2b' },
+  gwm: { label: 'GWM', color: '#3b4a5a' },
+  byd: { label: 'BYD', color: '#7a1f1f' },
+  ginka: { label: 'GINKA', color: '#3f6212' },
+  igreen: { label: 'iGrn', color: '#2f6b1f' },
+  termfai: { label: 'เติมไฟ', color: '#92400e' },
+  onecharge: { label: 'ONE', color: '#334e8c' },
+  onion: { label: 'ONiON', color: '#4a4a8a' },
+  chargeplus: { label: 'CHG+', color: '#12616b' },
+  galvanic: { label: 'GLVN', color: '#3d6b1f' },
+  nexmoev: { label: 'NEX', color: '#1d3fa8' },
+  bangchak: { label: 'BCP', color: '#33691e' },
+  caltex: { label: 'CTX', color: '#9b1c31' },
+  pt: { label: 'PT', color: '#0f5132' },
+  other: { label: 'EV', color: '#565c63' },
+}

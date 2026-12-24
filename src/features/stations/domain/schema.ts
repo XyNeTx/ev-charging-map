@@ -11,6 +11,8 @@ export const chargerSchema = z.strictObject({
   connector: connectorSchema.nullable(),
   /** กำลังสูงสุดต่อหัว ไม่ใช่กำลังรวมของสถานี */
   kw: z.number().positive().max(1000).nullable(),
+  /** กำลังของตู้ ใส่เมื่อรู้แค่กำลังตู้แต่ไม่รู้กำลังต่อหัว */
+  cabinetKw: z.number().positive().max(1000).optional(),
   count: z.int().positive().max(200).nullable(),
 })
 
@@ -80,5 +82,27 @@ export const osmFileSchema = z.strictObject({
   stations: z.array(osmStationSchema),
 })
 
+/** ชุดข้อมูลสถานที่แบบเปิด บอกว่ามีที่ชาร์จแต่ส่วนใหญ่ไม่บอกหัว */
+export const openSourceSchema = z.enum(['alltheplaces', 'foursquare', 'overture'])
+export const openStationSchema = z.strictObject({
+  /** ชื่อแหล่ง/รหัสในแหล่งนั้น */
+  id: z.string().regex(/^(alltheplaces|foursquare|overture)\/\S+$/),
+  source: openSourceSchema,
+  name: text,
+  operator: text.nullable(),
+  placeName: text.nullable(),
+  lat,
+  lng,
+  updatedAt: dateTime,
+})
+
+/** จุดจาก alltheplaces สร้างด้วย npm run import:open ห้ามแก้มือ */
+export const openFileSchema = z.strictObject({
+  sources: z.record(openSourceSchema, z.strictObject({ license: text, url: z.url(), release: text })),
+  stations: z.array(openStationSchema),
+})
+
+export type OpenStation = z.infer<typeof openStationSchema>
+export type OpenFile = z.infer<typeof openFileSchema>
 export type OsmStation = z.infer<typeof osmStationSchema>
 export type OsmFile = z.infer<typeof osmFileSchema>

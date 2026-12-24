@@ -1,5 +1,5 @@
 import { distanceKm, insideRings, type LngLat } from '../../../shared/geo/distance.ts'
-import type { Candidate, Station } from './schema.ts'
+import type { Candidate, OpenStation, Station } from './schema.ts'
 
 export type Report = { errors: string[]; warnings: string[] }
 
@@ -7,6 +7,7 @@ type Input = {
   stations: readonly Station[]
   candidates: readonly Candidate[]
   vehicles: readonly { id: string }[]
+  open: readonly Pick<OpenStation, 'id' | 'lat' | 'lng'>[]
   thailand: readonly (readonly LngLat[])[]
 }
 
@@ -24,7 +25,7 @@ function duplicates(values: readonly (string | null)[]): string[] {
 }
 
 /** กฎที่ schema ตรวจไม่ได้ เพราะต้องดูหลายจุดหรือหลายไฟล์พร้อมกัน */
-export function validateData({ stations, candidates, vehicles, thailand }: Input): Report {
+export function validateData({ stations, candidates, vehicles, open, thailand }: Input): Report {
   const errors: string[] = []
   const warnings: string[] = []
 
@@ -33,8 +34,9 @@ export function validateData({ stations, candidates, vehicles, thailand }: Input
   for (const id of duplicates(candidates.map((c) => c.id))) errors.push(`candidates: id ซ้ำ ${id}`)
   for (const id of duplicates(candidates.map((c) => c.osmId))) errors.push(`candidates: osmId ซ้ำ ${id}`)
   for (const id of duplicates(vehicles.map((v) => v.id))) errors.push(`vehicles: id ซ้ำ ${id}`)
+  for (const id of duplicates(open.map((o) => o.id))) errors.push(`open: id ซ้ำ ${id}`)
 
-  for (const [file, list] of [['stations', stations], ['candidates', candidates]] as const) {
+  for (const [file, list] of [['stations', stations], ['candidates', candidates], ['open', open]] as const) {
     for (const p of list) {
       if (!insideRings([p.lng, p.lat], thailand)) errors.push(`${file}: ${p.id} พิกัดอยู่นอกประเทศไทย (สลับ lat กับ lng หรือไม่)`)
     }
