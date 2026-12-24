@@ -28,11 +28,11 @@ export function StartPercentSlider({ value, reserve, onChange }: SliderProps) {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <div className="flex-[1_1_9rem]">
+        <div className="flex-[1_1_8rem]">
           <label htmlFor={id} className="text-lead font-semibold">
             ตอนนี้แบตเหลือเท่าไร
           </label>
-          <p className="text-muted">ลากรถ หรือกด − และ +</p>
+          <p className="text-muted">ลากรถหรือกดปุ่ม</p>
         </div>
         <div className="flex items-center gap-2">
           <Step label="ลด 1%" Icon={Minus} disabled={value <= MIN_START_PERCENT} onClick={() => onChange(value - 1)} />
