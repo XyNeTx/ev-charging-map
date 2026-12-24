@@ -252,15 +252,18 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
           <div className="mt-5 flex flex-1 flex-col rounded-t-panel bg-surface">
             <div className="mx-auto flex w-full max-w-[37.5rem] flex-1 flex-col gap-5 px-4 pt-5">
               {to === null && (
-                <ul aria-label="ตัวอย่างปลายทาง" className="flex flex-wrap gap-2">
-                  {EXAMPLES.map((name) => (
-                    <li key={name}>
-                      <button type="button" onClick={() => void pickExample(name)} className="button-soft">
-                        {name}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                <section>
+                  <h2 className="mb-2 font-semibold">ตัวอย่างปลายทาง</h2>
+                  <ul className="flex flex-wrap gap-2">
+                    {EXAMPLES.map((name) => (
+                      <li key={name}>
+                        <button type="button" onClick={() => void pickExample(name)} className="button-soft">
+                          {name}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               )}
               <StartPercentSlider value={startPercent} reserve={car?.reservePercent ?? DEFAULT_RESERVE_PERCENT} onChange={(value) => dispatch({ type: 'startPercent', startPercent: value })} />
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-2.5">
