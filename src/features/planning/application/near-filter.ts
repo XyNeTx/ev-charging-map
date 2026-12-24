@@ -2,7 +2,7 @@ import { brandOf, type BrandId } from '../../stations/domain/brand.ts'
 import type { MapStation } from '../../stations/domain/merge.ts'
 import { hasFood, type PlaceKind } from '../../stations/domain/place.ts'
 import type { Charger, Connector } from '../../stations/domain/schema.ts'
-import { canUse, connectorUnknown, hasLimitedHours, isAcOnly, isConfirmed, isOpen, matchingChargers } from '../../stations/domain/usable.ts'
+import { canUse, connectorUnknown, hasLimitedHours, isAcOnly, isConfirmed, isOpen, matchingChargers, unknownDcChargers } from '../../stations/domain/usable.ts'
 
 /** car = หัว DC ตรงกับรถ, unknown = ไม่รู้ชนิดหัว, ac = ชาร์จช้า */
 export type HeadKind = 'car' | 'unknown' | 'ac'
@@ -39,7 +39,14 @@ function hasKind(s: MapStation, kind: HeadKind, connector: Connector | null): bo
 export function filterStations(stations: readonly MapStation[], filter: NearFilter, connector: Connector | null): readonly MapStation[] {
   const { heads, minKw, minHeads, brands, places, food, allDay, verified } = filter
   /** ความเร็วและจำนวนหัวดูจากหัวแบบที่เลือกไว้เท่านั้น */
-  const relevant = (s: MapStation) => (heads.length === 0 ? s.chargers.filter((c) => !isAc(c)) : [...(heads.includes('car') ? matchingChargers(s, connector) : []), ...(heads.includes('ac') ? s.chargers.filter(isAc) : [])])
+  const relevant = (s: MapStation) =>
+    heads.length === 0
+      ? s.chargers.filter((c) => !isAc(c))
+      : [
+          ...(heads.includes('car') ? matchingChargers(s, connector) : []),
+          ...(heads.includes('unknown') && connectorUnknown(s, connector) ? unknownDcChargers(s) : []),
+          ...(heads.includes('ac') ? s.chargers.filter(isAc) : []),
+        ]
   return stations.filter(
     (s) =>
       (heads.length === 0 ? !isAcOnly(s) : heads.some((kind) => hasKind(s, kind, connector))) &&
