@@ -96,7 +96,11 @@ export function applyPeaMap(stations: readonly Station[], rows: readonly PeaRow[
     if (found.length > 1) {
       // แผนที่มีหนึ่งแถวต่อกำลังตู้ แถวที่ขัดกันเชื่อเฉพาะแถวของตู้ที่สถานีมี
       const heads = new Set(s.chargers.flatMap((c) => [c.kw, c.cabinetKw]))
-      const own = hoursOf(near.filter((r) => heads.has(layerKw(r.layer))))
+      const own = hoursOf(near.filter((r) => {
+        const kw = layerKw(r.layer)
+        // ไม่รู้กำลังทั้งสองฝั่งไม่ได้แปลว่าตู้เดียวกัน
+        return kw !== undefined && heads.has(kw)
+      }))
       if (own.length === 1) found = own
     }
     const [openHours, other] = found

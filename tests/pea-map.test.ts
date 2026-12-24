@@ -66,6 +66,12 @@ describe('applyPeaMap', () => {
     expect(applyPeaMap([old], [short, row()], CHECKED)).toMatchObject({ stations: [old], conflicts: ['pea-volta-test: 06:00-20:00, 24/7'] })
   })
 
+  test('ตู้ที่ไม่รู้กำลังไม่ตรงกับแถวที่ไม่บอกกำลัง', () => {
+    const old = pea({ chargers: [{ type: 'DC', connector: 'CCS2', kw: null, count: 1 }] })
+    const rows = [{ ...short, layer: 'VOLTA CONNEXT' }, row({ layer: 'DC VOLTA 25 KW' })]
+    expect(applyPeaMap([old], rows, CHECKED)).toMatchObject({ stations: [old], conflicts: ['pea-volta-test: 06:00-20:00, 24/7'] })
+  })
+
   test('แถวที่ตรงกันใช้ได้แม้กำลังไม่ตรงกับตู้', () => {
     expect(applyPeaMap([pea({ chargers: [] })], [short, { ...short, layer: '120 kW' }], CHECKED).stations[0]?.openHours).toBe('06:00-20:00')
   })
