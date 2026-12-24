@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ทดสอบเปิดแอป</title>
+<style>
+  body { font: 17px/1.5 -apple-system, sans-serif; margin: 0 auto; max-width: 34rem; padding: 16px 16px 120px; color: #17181c }
+  h1 { font-size: 1.4rem; margin: 0 0 8px } h2 { font-size: 1.1rem; margin: 22px 0 8px }
+  .row { display: flex; gap: 8px; margin: 8px 0; align-items: center }
+  a, button { font: inherit; min-height: 48px; border: 2px solid #17181c; border-radius: 12px; background: #fff; color: inherit; text-decoration: none; padding: 0 14px; display: inline-flex; align-items: center }
+  .row a { flex: 1 } .ok a { background: #0b6b45; color: #fff; border-color: #0b6b45 }
+  .bar { position: fixed; inset: auto 0 0; background: #ffc629; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)) }
+  .bar button { width: 100%; justify-content: center; font-weight: 700 }
+</style>
+<h1>ทดสอบเปิดแอป</h1>
+<p>กดทีละปุ่ม เฉพาะแอปที่มีในเครื่อง ถ้าแอปเปิดขึ้นมา ปุ่มจะเป็นสีเขียวเอง ถ้าขึ้นว่าเปิดไม่ได้ ให้กดปุ่มถัดไป แอปไหนเขียวแล้วข้ามไปแอปต่อไปได้เลย</p>
+<div id="list"></div>
+<div class="bar"><button id="copy">คัดลอกผลไปวางในแชต</button></div>
+<script>
+  const APPS = {
+    'EV Station PluZ': ['com.pttor.evstationpluz://', 'evstationpluz://', 'line3rdp.com.pttor.evstationpluz://'],
+    'PEA VOLTA': ['com.pea.peavolta://', 'peavolta://', 'line3rdp.com.pea.peavolta://'],
+    'Termfai': ['com.pea.termfai://', 'termfai://', 'line3rdp.com.pea.termfai://'],
+    'EleXA': ['egat.smd.ev://', 'elexa://', 'line3rdp.egat.smd.ev://'],
+    'EA Anywhere': ['evapp.eaanywhere://', 'eaanywhere://', 'line3rdp.evapp.eaanywhere://'],
+    'ReverSharger': ['com.sharge.shargeapp://', 'reversharger://', 'https://sharge.page.link/'],
+    'Recharge': ['com.sharge.rechargeapp://', 'rechargeapp://'],
+    'EVolt': ['th.evolt.echarge://', 'evolt://', 'line3rdp.th.evolt.echarge://'],
+    'MEA EV': ['th.or.mea.ev://', 'meaev://'],
+    'Altervim Super Charge': ['com.altervim.econnect://', 'altervim://', 'https://altervim.page.link/'],
+    'SPARK EV': ['hk.com.cstl.evcs.intl.spark://', 'sparkev://'],
+    'OneCharge': ['com.onecharge.app://', 'onecharge://'],
+    'Charge+': ['com.chargeplus.chargeapp://', 'https://app.chargeplus.com/link/'],
+    'iGreen+': ['io.csenergy://'],
+    'Galvanic': ['th.co.geoninesoftware.Galvanic://', 'galvanic://'],
+    'NEXMOEV': ['th.co.geoninesoftware.NEXMOEV://', 'nexmoev://'],
+  }
+  const done = JSON.parse(localStorage.appTest || '{}')
+  let pending = null
+  const mark = (url, ok) => { done[url] = ok; localStorage.appTest = JSON.stringify(done); draw() }
+  function draw() {
+    list.replaceChildren(...Object.entries(APPS).flatMap(([name, urls]) => {
+      const h = document.createElement('h2'); h.textContent = name
+      return [h, ...urls.map((url, i) => {
+        const row = document.createElement('div'); row.className = 'row' + (done[url] ? ' ok' : '')
+        const a = document.createElement('a'); a.href = url; a.textContent = `แบบที่ ${i + 1}${done[url] ? ' เปิดแอปได้ ✓' : url in done ? ' ลองแล้ว' : ''}`
+        const web = url.startsWith('https')
+        a.onclick = () => { if (!web) { pending = url; if (!(url in done)) { done[url] = false; localStorage.appTest = JSON.stringify(done) } } }
+        row.append(a)
+        if (web) { const b = document.createElement('button'); b.textContent = done[url] ? 'ยกเลิก' : 'แอปเปิด'; b.onclick = () => mark(url, !done[url]); row.append(b) }
+        return row
+      })]
+    }))
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden && pending) { mark(pending, true); pending = null } else if (!document.hidden) draw() })
+  copy.onclick = async () => {
+    const text = Object.entries(APPS).map(([name, urls]) => { const tried = urls.filter((u) => u in done); const ok = urls.filter((u) => done[u]); return tried.length || ok.length ? `${name}: ${ok.join(' , ') || 'เปิดไม่ได้ (' + tried.length + ' แบบ)'}` : null }).filter(Boolean).join('\n') || 'ยังไม่ได้ลอง'
+    try { await navigator.clipboard.writeText(text); copy.textContent = 'คัดลอกแล้ว' } catch { prompt('คัดลอกข้อความนี้', text) }
+  }
+  draw()
+</script>
+</html>
