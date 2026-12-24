@@ -98,6 +98,16 @@ describe('แบตน้อย', () => {
     expect(answerOf(low, [])).toMatchObject({ kind: 'charge-first', first: { point: { station: { key: 'k8' } } } })
     expect(answerText(answerOf(low, []), 'ปลายทาง', 15).note).toMatch(/^ไปชาร์จที่ .* ก่อน อีก \d+\.\d กม\. ถึงแล้วแบตเหลือ 1[23]%$/)
   })
+  test('ไม่มีจุดที่รู้ชนิดหัวในระยะ บอกจุดที่น่าจะใช้ได้พร้อมคำเตือน มีแล้วบอกจุดที่รู้ก่อน', () => {
+    const likely = at(5, { operator: 'EV Station PluZ', chargers: [] })
+    const only = answerOf(tripOf(500, [likely, at(250)], { startPercent: 15 }), [])
+    expect(only).toMatchObject({ kind: 'charge-first', first: { likely: true, point: { station: { key: 'k5' } } } })
+    expect(answerText(only, 'ปลายทาง', 15).note).toMatch(/น่าจะมี CCS2 แต่ยังไม่ยืนยัน บางสาขาอาจมีแค่ Type 2 เช็กในแอปก่อนไป$/)
+    const pin = mergeStations([at(250)], [osmStation({ operator: 'EV Station PluZ', chargers: [], ...beside(5) })], new Set())
+    const trip = createTrip([northRoute(500)], pin, { startPercent: 15, reservePercent: 15, kmPerPercent: 4, dcConnector: 'CCS2', now: NOW })
+    expect(answerText(answerOf(trip, []), 'ปลายทาง', 15).note).toMatch(/\(ยังไม่ยืนยันว่ามีจริง\)$/)
+    expect(answerOf(tripOf(500, [likely, at(8), at(250)], { startPercent: 15 }), [])).toMatchObject({ first: { likely: false, point: { station: { key: 'k8' } } } })
+  })
   test('แวะจุดนั้นแล้วแผนใช้ได้ ไม่บอกว่าไปไม่ถึงอีก', () => {
     const stops = placeStop(low, [], null, pointAt(low, 8))
     expect(kms(stops)).toEqual([8, 250])
@@ -156,6 +166,13 @@ const verified = (chargers: Station['chargers']) => mergeStations([station({ cha
 
 describe('filter ในหน้าเปลี่ยนจุด', () => {
   const osm = mergeStations([], [osmStation({ operator: 'EA' })], new Set())[0]!
+  test('นับกำลังของตู้ และหัว DC ของเจ้าที่น่าจะมี CCS2', () => {
+    const heads = { type: 'DC' as const, kw: null, cabinetKw: 180, count: 4 }
+    const of = (operator: string, connector: 'CCS2' | null) => mergeStations([station({ operator, chargers: [{ ...heads, connector }] })], [], new Set())[0]!
+    for (const filter of [{ ...NO_FILTER, hub: true }, { ...NO_FILTER, fast: true }]) {
+      expect([of('EA', 'CCS2'), of('EV Station PluZ', null), of('iGreen+', null)].map((s) => passes(s, 'CCS2', filter))).toEqual([true, true, false])
+    }
+  })
   test('4 หัว, 150 kW, ตรวจแล้ว และผู้ให้บริการ ค่าที่ไม่รู้ไม่ผ่าน', () => {
     expect([dc(50, 4), dc(50, 3), dc(50, null)].map((c) => passes(verified(c), 'CCS2', { ...NO_FILTER, hub: true }))).toEqual([true, false, false])
     expect([dc(150, 1), dc(120, 1), dc(null, 1)].map((c) => passes(verified(c), 'CCS2', { ...NO_FILTER, fast: true }))).toEqual([true, false, false])

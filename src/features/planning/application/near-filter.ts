@@ -2,7 +2,7 @@ import { brandOf, type BrandId } from '../../stations/domain/brand.ts'
 import type { MapStation } from '../../stations/domain/merge.ts'
 import { hasFood, type PlaceKind } from '../../stations/domain/place.ts'
 import type { Charger, Connector } from '../../stations/domain/schema.ts'
-import { canUse, connectorUnknown, hasLimitedHours, isAcOnly, isConfirmed, isOpen, matchingChargers } from '../../stations/domain/usable.ts'
+import { canUse, connectorUnknown, hasLimitedHours, isAcOnly, isConfirmed, isOpen, matchingChargers, ratedKw, unknownDcChargers } from '../../stations/domain/usable.ts'
 
 /** car = หัว DC ตรงกับรถ, unknown = ไม่รู้ชนิดหัว, ac = ชาร์จช้า */
 export type HeadKind = 'car' | 'unknown' | 'ac'
@@ -35,15 +35,21 @@ function hasKind(s: MapStation, kind: HeadKind, connector: Connector | null): bo
   return isOpen(s) && (kind === 'unknown' ? connectorUnknown(s, connector) : s.chargers.some(isAc))
 }
 
+function chargersOf(s: MapStation, kind: HeadKind, connector: Connector | null): readonly Charger[] {
+  if (kind === 'car') return matchingChargers(s, connector)
+  if (kind === 'ac') return s.chargers.filter(isAc)
+  return connectorUnknown(s, connector) ? unknownDcChargers(s) : []
+}
+
 /** กรองทุกอย่างยกเว้น reachable จุดที่มีแต่ AC เห็นเมื่อเลือก AC เท่านั้น ไม่รู้ค่าไหน = ไม่ผ่านตัวกรองของค่านั้น */
 export function filterStations(stations: readonly MapStation[], filter: NearFilter, connector: Connector | null): readonly MapStation[] {
   const { heads, minKw, minHeads, brands, places, food, allDay, verified } = filter
   /** ความเร็วและจำนวนหัวดูจากหัวแบบที่เลือกไว้เท่านั้น */
-  const relevant = (s: MapStation) => (heads.length === 0 ? s.chargers.filter((c) => !isAc(c)) : [...(heads.includes('car') ? matchingChargers(s, connector) : []), ...(heads.includes('ac') ? s.chargers.filter(isAc) : [])])
+  const relevant = (s: MapStation) => (heads.length === 0 ? s.chargers.filter((c) => !isAc(c)) : heads.flatMap((kind) => chargersOf(s, kind, connector)))
   return stations.filter(
     (s) =>
       (heads.length === 0 ? !isAcOnly(s) : heads.some((kind) => hasKind(s, kind, connector))) &&
-      (minKw === 0 || relevant(s).some((c) => (c.kw ?? c.cabinetKw ?? 0) >= minKw)) &&
+      (minKw === 0 || relevant(s).some((c) => ratedKw(c) >= minKw)) &&
       (minHeads === 0 || relevant(s).reduce((sum, c) => sum + (c.count ?? 0), 0) >= minHeads) &&
       (brands.length === 0 || brands.includes(brandOf(s))) &&
       (places.length === 0 || (s.place !== null && s.sure && places.includes(s.place))) &&

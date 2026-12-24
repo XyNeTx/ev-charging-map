@@ -102,7 +102,7 @@ export const openFileSchema = z.strictObject({
   stations: z.array(openStationSchema),
 })
 
-/** จุดจากภายนอก (npm run import:ev-station-external หรือ API) ยังไม่ได้ตรวจ แผนไม่เลือกให้เอง null = ไม่รู้ */
+/** จุดจากภายนอก (npm run import:ev-station-external หรือ API) null = ไม่รู้ */
 export const externalStationSchema = z.strictObject({
   id: z.string().regex(/^(feed|ext)\/\S+$/),
   name: text,

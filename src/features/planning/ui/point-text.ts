@@ -27,9 +27,9 @@ export function driveText({ km, minutes }: { km: number; minutes: number | null 
   return `${km.toFixed(1)} กม. ขับราว ${[hours > 0 ? `${hours} ชม.` : '', rest > 0 ? `${rest} นาที` : ''].filter((x) => x !== '').join(' ')}`
 }
 
-/** เวลาเปิดและเรื่องที่ยังไม่แน่ของจุดที่แนะนำให้ไป ต่อท้ายประโยค */
-export const stationNotes = ({ openHours, caution }: MapStation) =>
-  [openHours === null ? null : shopHours(openHours.includes('24/7') ? '24/7' : hoursText(openHours)), caution].map((x) => (x === null ? '' : ` ${x}`)).join('')
+/** จุดที่ไม่ยืนยัน เวลาเปิด และเรื่องที่ยังไม่แน่ของจุดที่แนะนำให้ไป ต่อท้ายประโยค */
+export const stationNotes = (s: MapStation) =>
+  [isConfirmed(s) ? null : '(ยังไม่ยืนยันว่ามีจริง)', s.openHours === null ? null : shopHours(s.openHours.includes('24/7') ? '24/7' : hoursText(s.openHours)), s.caution].map((x) => (x === null ? '' : ` ${x}`)).join('')
 
 /** ช่วงยาวคิดจากจุดที่รู้ว่าหัวตรงกับรถ จึงห้ามบอกว่าไม่มีจุดชาร์จ */
 export const gapText = ({ driveKm }: Gap) => `ช่วง ${driveKm.toFixed(0)} กม. ก่อนถึงที่นี่เราไม่พบจุดที่รู้ว่าใช้กับรถนี้ได้`
@@ -38,7 +38,7 @@ export const gapText = ({ driveKm }: Gap) => `ช่วง ${driveKm.toFixed(0)}
 export function fallbackText(next: ReturnType<typeof nextIfUnavailable>, reservePercent: number): { text: string; risky: boolean } {
   if (!next) return { text: 'เราไม่พบจุดถัดไป อาจมีจุดที่เรายังไม่รู้', risky: true }
   const { station } = next.point
-  const text = `ไปต่อที่ ${shortName(station)} อีก ${next.driveKm.toFixed(0)} กม. ${next.arrive > 0 ? `แบตจะเหลือ ${percentText(next.arrive)}` : 'แต่แบตไม่พอไปถึง'}${isConfirmed(station) ? '' : ' (ยังไม่ยืนยันว่ามีจริง)'}${stationNotes(station)}`
+  const text = `ไปต่อที่ ${shortName(station)} อีก ${next.driveKm.toFixed(0)} กม. ${next.arrive > 0 ? `แบตจะเหลือ ${percentText(next.arrive)}` : 'แต่แบตไม่พอไปถึง'}${stationNotes(station)}`
   return { text, risky: next.arrive < reservePercent }
 }
 

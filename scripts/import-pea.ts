@@ -2,21 +2,27 @@
 import { nearestArea } from '../src/features/places/domain/area.ts'
 import { placesFileSchema } from '../src/features/places/domain/schema.ts'
 import { applyPeaMap, parsePeaMap, withoutHeld } from '../src/features/stations/infrastructure/pea-map.ts'
+import { dateTime } from '../src/shared/schema-fields.ts'
 import { readJson } from './read-json.ts'
 import { openStations } from './station-store.ts'
 
 const KML = 'https://www.google.com/maps/d/kml?mid=1HGW0AWNfy1UmC82D3A8S6YqlQ7VfoTRz&forcekml=1'
 /** น้อยกว่านี้ถือว่าต้นทางมีปัญหา */
 const MIN_ROWS = 360
+const TIMEOUT_MS = 60_000
 
-export async function importPea(): Promise<void> {
-  const [db, places, response] = await Promise.all([openStations(), readJson('data/places.json', placesFileSchema), fetch(KML)])
+/** วันที่ PEA อัปเดตแผนที่ ใช้เป็นวันที่ของหลักฐาน แผนที่ใหม่กว่านี้ให้ส่ง --pea-date */
+const PEA_MAP_DATE = '2026-02-11'
+
+export async function importPea(mapDate = PEA_MAP_DATE): Promise<void> {
+  const checkedAt = dateTime.parse(`${mapDate}T00:00:00+07:00`)
+  const [db, places, response] = await Promise.all([openStations(), readJson('data/places.json', placesFileSchema), fetch(KML, { signal: AbortSignal.timeout(TIMEOUT_MS) })])
   const { checked: stations, candidates } = db.sets
   if (!response.ok) throw new Error(`โหลดแผนที่ PEA ไม่สำเร็จ: ${response.status}`)
   const rows = parsePeaMap(await response.text())
   if (rows.length < MIN_ROWS) throw new Error(`ได้แค่ ${rows.length} แถว ไม่เขียนทับข้อมูลเดิม`)
 
-  const result = applyPeaMap(stations, rows, '2026-02-11T00:00:00+07:00')
+  const result = applyPeaMap(stations, rows, checkedAt)
   const { stations: out, conflicts } = withoutHeld(result, candidates)
   await db.save({ checked: out })
 

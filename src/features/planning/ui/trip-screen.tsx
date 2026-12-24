@@ -240,9 +240,13 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
     replace(target)
   }
   const pickOnMap = (end: PickEnd) => () => startPick({ kind: 'pick', end })
+  const [exampleFailed, setExampleFailed] = useState(false)
   async function pickExample(name: string) {
-    const { index } = await loadPlaces()
-    const place = exactPlaces(index, `${name} ตัวเมือง${name}`)[0]
+    const place = await loadPlaces().then(
+      ({ index }) => exactPlaces(index, `${name} ตัวเมือง${name}`)[0],
+      () => undefined,
+    )
+    setExampleFailed(!place)
     if (place) dispatch({ type: 'place', end: 'to', place })
   }
 
@@ -452,6 +456,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
                       </li>
                     ))}
                   </ul>
+                  {exampleFailed && <output className="mt-2 block text-note text-muted">โหลดรายชื่อสถานที่ไม่ได้ กดอีกครั้ง หรือแตะช่อง "ไปที่" เพื่อค้นหาแทน</output>}
                 </section>
               )}
               <StartPercentSlider value={startPercent} reserve={car?.reservePercent ?? DEFAULT_RESERVE_PERCENT} onChange={(value) => dispatch({ type: 'startPercent', startPercent: value })} />

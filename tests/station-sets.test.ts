@@ -3,8 +3,8 @@ import boundary from '../data/thailand-boundary.json'
 import { GET as getAll } from '../src/app/api/admin/stations/route.ts'
 import { POST } from '../src/app/api/admin/ev-station-external/route.ts'
 import { GET } from '../src/app/api/stations/route.ts'
-import { importExternal, saveSets } from '../src/features/stations/application/save-sets.ts'
-import { mapStations, publicSetsSchema, toPublic } from '../src/features/stations/domain/sets.ts'
+import { importExternal, restoreSet, saveSets } from '../src/features/stations/application/save-sets.ts'
+import { mapStations, publicSetsSchema, toPublic, type StationSets } from '../src/features/stations/domain/sets.ts'
 import { loadStations } from '../src/features/stations/infrastructure/stations-api.ts'
 import { boundarySchema } from '../src/shared/geo/boundary.ts'
 import { candidate, osmStation, station, stationSets } from './builders.ts'
@@ -26,6 +26,7 @@ const ask = async (authorization?: string) => (await getAll(new Request('https:/
 
 const input = (lat: number, lng = 100.65) => [{ name: 'จุดใหม่', operator: 'เจ้าใหม่', lat, lng, source: 'https://example.com/n', chargers: [], openHours: null }]
 const open = () => ({ read: vi.fn(() => Promise.resolve({ version: 3, sets })), save: vi.fn(() => Promise.resolve(true)) })
+const past = (old: Partial<StationSets> | null) => ({ ...open(), readOld: vi.fn(() => Promise.resolve(old)) })
 const send = (key: string, body: string) => POST(new Request('https://example.com', { method: 'POST', headers: { authorization: `Bearer ${key}` }, body }))
 
 afterEach(() => {
@@ -52,6 +53,20 @@ describe('บันทึกลง DB', () => {
     await saveSets(db, { version: 3, sets }, { checked: [] }, rings, now)
     expect(db.save).toHaveBeenCalledWith({ checked: [] }, 3)
     await expect(saveSets(store(false), { version: 3, sets }, { checked: [] }, rings, now)).rejects.toThrow('มีการแก้ DB')
+  })
+})
+
+describe('ย้อนรุ่น', () => {
+  test('บันทึกเฉพาะชุดนั้นเป็นรุ่นใหม่', async () => {
+    const db = past({ external: [] })
+    expect(await restoreSet(db, 1, rings, now)).toBe('external')
+    expect(db.save).toHaveBeenCalledWith({ external: [] }, 3)
+  })
+  test('รุ่นที่ไม่มีหรือข้อมูลผิดไม่เขียน', async () => {
+    const [gone, bad] = [past(null), past({ checked: [station(), station()] })]
+    await expect(restoreSet(gone, 9, rings, now)).rejects.toThrow('ไม่พบรุ่น 9')
+    await expect(restoreSet(bad, 1, rings, now)).rejects.toThrow('id ซ้ำ test-a')
+    expect([gone.save.mock.calls, bad.save.mock.calls]).toEqual([[], []])
   })
 })
 

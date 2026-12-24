@@ -1,5 +1,5 @@
 import type { Vehicle } from '../domain/vehicle.ts'
-import { canPlan, canUse, isConfirmed, matchingChargers } from '../../stations/domain/usable.ts'
+import { canPlan, isConfirmed, likelyUse, matchingChargers, ratedKw, unknownDcChargers } from '../../stations/domain/usable.ts'
 import type { MapStation } from '../../stations/domain/merge.ts'
 import type { OnRoute } from '../domain/along.ts'
 import { batteryStatus, detourKm, drivenKm } from '../domain/battery.ts'
@@ -7,6 +7,9 @@ import { autoPlan } from '../domain/auto-plan.ts'
 import { longGaps, type Gap } from '../domain/gaps.ts'
 import { arrive, drive, evaluate, walk, type Evaluation, type Stop, type Trip } from '../domain/trip.ts'
 import { replanRest, setChargeTo } from './plan-edit.ts'
+
+/** likely = น่าจะมีหัวตรงกับรถ แต่ยังไม่ยืนยัน */
+type Closest = { point: OnRoute; arrive: number; km: number; likely: boolean }
 
 export type Answer =
   /** alone = ถ้าไม่ชาร์จเลย */
@@ -16,7 +19,7 @@ export type Answer =
   /** ต่ำกว่าแบตสำรอง จัดจุดที่เหลือใหม่ช่วยได้ */
   | { kind: 'low' }
   /** แบตตอนออกไม่พอไปถึงจุดชาร์จโดยเหลือเท่าที่เผื่อไว้ แต่ถ้าชาร์จก่อนออกจะไปได้ first = จุดใกล้สุดที่ยังไปถึง */
-  | { kind: 'charge-first'; first: { point: OnRoute; arrive: number; km: number } | null }
+  | { kind: 'charge-first'; first: Closest | null }
   /** จุดแวะเดิมใช้ได้ ถ้าชาร์จที่จุดแวะที่ number ให้มากขึ้น */
   | { kind: 'charge-more'; number: number }
   /** ไม่พบจุดที่ไปต่อได้ */
@@ -24,14 +27,15 @@ export type Answer =
 
 const isFine = ({ stops, end }: Evaluation) => end.status === 'ok' && stops.every((s) => s.status === 'ok')
 
-/** จุดใกล้สุดที่รถใช้ได้และแบตตอนออกยังไปถึง แม้ถึงแล้วจะต่ำกว่าที่เผื่อไว้ */
-function closestCharger(trip: Trip): { point: OnRoute; arrive: number; km: number } | null {
+/** จุดใกล้สุดที่แบตตอนออกยังไปถึง แม้ถึงแล้วจะต่ำกว่าที่เผื่อไว้ จุดที่รู้ว่ารถใช้ได้มาก่อนจุดที่แค่น่าจะใช้ได้ */
+function closestCharger(trip: Trip): Closest | null {
   const { from } = walk(trip, [])
   const near = trip.points.flatMap((point) => {
     const { percent, lowest } = drive(trip, from, point)
-    return lowest > 0 && canUse(point.station, trip.dcConnector) ? [{ point, arrive: percent, km: drivenKm(0, point.km, trip.ferries) + detourKm(point.offKm) }] : []
+    if (lowest <= 0 || !canPlan(point.station, trip.dcConnector)) return []
+    return [{ point, arrive: percent, km: drivenKm(0, point.km, trip.ferries) + detourKm(point.offKm), likely: likelyUse(point.station, trip.dcConnector) }]
   })
-  return near.toSorted((a, b) => a.km - b.km)[0] ?? null
+  return near.toSorted((a, b) => Number(a.likely) - Number(b.likely) || a.km - b.km)[0] ?? null
 }
 
 /** บรรทัดบนสุดของแผน */
@@ -94,11 +98,11 @@ export const NO_FILTER: StationFilter = { hub: false, fast: false, verified: fal
 const HUB_HEADS = 4
 const FAST_KW = 150
 
-/** ไม่รู้จำนวนหัว = ไม่นับเป็น hub, ไม่รู้ kW = ไม่ผ่าน filter kW */
+/** นับหัว DC ที่น่าจะเป็น CCS2 ด้วย ไม่รู้จำนวนหัว = ไม่นับเป็น hub, ไม่รู้ทั้ง kW ต่อหัวและของตู้ = ไม่ผ่าน filter kW */
 export function passes(station: MapStation, connector: Vehicle['dcConnector'], filter: StationFilter): boolean {
-  const heads = matchingChargers(station, connector)
+  const heads = likelyUse(station, connector) ? unknownDcChargers(station) : matchingChargers(station, connector)
   if (filter.hub && heads.reduce((sum, c) => sum + (c.count ?? 0), 0) < HUB_HEADS) return false
-  if (filter.fast && !heads.some((c) => (c.kw ?? 0) >= FAST_KW)) return false
+  if (filter.fast && !heads.some((c) => ratedKw(c) >= FAST_KW)) return false
   if (filter.verified && !isConfirmed(station)) return false
   return filter.operator === null || station.operator === filter.operator
 }

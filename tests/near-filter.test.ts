@@ -51,6 +51,14 @@ describe('ตัวกรองหน้าใกล้ฉัน', () => {
     expect(left({ minHeads: 4, heads: ['car'] })).toEqual(['fast'])
     expect(left({ minHeads: 4, heads: ['ac'] })).toEqual(['slow'])
   })
+  test('ไม่รู้ชนิดหัว กรองความเร็วและจำนวนหัวได้', () => {
+    const mixed = mergeStations([at('tower', 10, { chargers: [dc(null, 4, { connector: null, cabinetKw: 120 })] }), at('both', 20, { chargers: [dc(50, 1), dc(150, 4, { connector: null })] })], [], new Set())
+    const keys = (over: Partial<NearFilter>) => filterStations(mixed, { ...NO_NEAR_FILTER, ...over }, 'CCS2').map((s) => s.key)
+    expect(keys({ heads: ['unknown'], minKw: 100 })).toEqual(['tower'])
+    expect(keys({ heads: ['unknown'], minHeads: 4 })).toEqual(['tower'])
+    // รู้แล้วว่ามีหัวตรงกับรถ จึงดูแค่หัวนั้น
+    expect(keys({ heads: ['car', 'unknown'], minKw: 100 })).toEqual(['tower'])
+  })
   test('ผู้ให้บริการ สถานที่ เวลา และการยืนยัน ใช้พร้อมกันได้', () => {
     expect(left({ brands: ['pea', 'termfai'] })).toEqual(['slow', 'cabinet'])
     expect(left({ brands: ['pea', 'termfai'], heads: ['ac'] })).toEqual(['slow', 'hotel'])

@@ -1,19 +1,25 @@
 import { brandOf, type BrandId } from './brand.ts'
 import type { MapStation } from './merge.ts'
-import type { Connector, Station } from './schema.ts'
+import type { Charger, Connector, Station } from './schema.ts'
 
 const STALE_DAYS = 90
 const DAY_MS = 86_400_000
+
+/** กำลังที่ใช้เทียบเกณฑ์ ไม่รู้ต่อหัวใช้ของตู้ ไม่รู้ทั้งคู่ = 0 */
+export const ratedKw = ({ kw, cabinetKw }: Charger) => kw ?? cabinetKw ?? 0
 
 /** หัว DC ที่ตรงกับรถ */
 export const matchingChargers = (station: MapStation, connector: Connector | null) =>
   connector === null ? [] : station.chargers.filter((c) => c.type === 'DC' && c.connector === connector)
 
+/** หัว DC ที่ไม่รู้ชนิด */
+export const unknownDcChargers = (station: MapStation) => station.chargers.filter((c) => c.type === 'DC' && c.connector === null)
+
 /** ข้อมูลไม่พอจะบอกว่ามีหัว DC ตรงกับรถไหม */
 export const connectorUnknown = (station: MapStation, connector: Connector | null) =>
   connector !== null &&
   matchingChargers(station, connector).length === 0 &&
-  (station.chargers.length === 0 || station.chargers.some((c) => c.type === 'DC' && c.connector === null))
+  (station.chargers.length === 0 || unknownDcChargers(station).length > 0)
 
 /** เปิดอยู่ และคนทั่วไปเข้าได้หรือไม่ทราบ */
 export const isOpen = (station: MapStation) => (!station.verified || station.station.status === 'active') && (station.access === 'public' || station.access === null)
@@ -40,7 +46,7 @@ const PEA_CHADEMO_KW = 50
 function likelyCcs2(station: MapStation): boolean {
   const brand = brandOf(station)
   const dc = station.chargers.filter((c) => c.type === 'DC')
-  if (brand === 'pea') return dc.some((c) => (c.kw ?? c.cabinetKw ?? 0) > PEA_CHADEMO_KW)
+  if (brand === 'pea') return dc.some((c) => ratedKw(c) > PEA_CHADEMO_KW)
   return CCS2_BRANDS.has(brand) && (dc.length > 0 || MOSTLY_DC.has(brand))
 }
 

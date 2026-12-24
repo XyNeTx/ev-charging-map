@@ -14,6 +14,7 @@
     "validate:live": "node --env-file-if-exists=.env.local scripts/validate-live.ts",
     "stations:pull": "node --env-file-if-exists=.env.local scripts/edit-stations.ts pull",
     "stations:push": "node --env-file-if-exists=.env.local scripts/edit-stations.ts push",
+    "stations:restore": "node --env-file-if-exists=.env.local scripts/restore-stations.ts",
     "build:places": "node scripts/build-places.ts",
     "import:ev-station-external": "node --env-file-if-exists=.env.local scripts/import-ev-station-external.ts",
     "import:nearby": "node --env-file-if-exists=.env.local scripts/import-nearby.ts",

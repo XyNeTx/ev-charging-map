@@ -5,12 +5,12 @@ import type { Candidate, ExternalStation, OpenStation, OsmStation, Station } fro
 
 type Shared = Pick<Station, 'operator' | 'placeName' | 'lat' | 'lng' | 'access' | 'chargers' | 'openHours'>
 
-/** จุดชาร์จที่เว็บใช้ มาจากไฟล์เดียวทั้งจุด ไม่ผสมทีละ field ยกเว้นหัวชาร์จที่จุดนั้นไม่มีเลย */
+/** จุดชาร์จที่เว็บใช้ มาจากไฟล์เดียวทั้งจุด ไม่ผสมทีละ field ยกเว้นหัว DC เมื่อจุดนั้นไม่มี */
 export type MapStation = Shared &
   Surroundings & {
     /** เรื่องที่แหล่งข้อมูลขัดกันหรือไม่แน่ใจ ต้องบอกผู้ใช้ */
     caution: string | null
-    /** กำลังไฟและจำนวนหัวยืมมาจากจุดภายนอก ไม่ใช่จากแหล่งของจุดนี้ */
+    /** กำลังไฟและจำนวนหัว DC ยืมมาจากจุดภายนอก ไม่ใช่จากแหล่งของจุดนี้ */
     outsidePower?: true
   } & (
    
@@ -147,7 +147,7 @@ export const rejectedOsmIds = (candidates: readonly Candidate[]): ReadonlySet<st
  * 2. รายชื่อจากเว็บของเจ้าของปั๊ม แต่ละชื่อเป็นคนละปั๊มแม้อยู่ใกล้กัน เช่น ขาเข้ากับขาออก
  * 3. OSM
  * 4. ชุดข้อมูลสถานที่อื่น ใส่เฉพาะที่ที่แหล่งก่อนหน้าไม่มี
- * 5. จุดภายนอก ใส่เฉพาะที่ที่แหล่งก่อนหน้าไม่มี แต่ละชื่อเป็นคนละแห่ง ที่ซ้ำให้ยืมกำลังไฟเมื่อจุดเดิมไม่มีข้อมูลหัวเลย
+ * 5. จุดภายนอก ใส่เฉพาะที่ที่แหล่งก่อนหน้าไม่มี แต่ละชื่อเป็นคนละแห่ง ที่ซ้ำให้ยืมหัว DC เมื่อจุดเดิมไม่มีหัว DC
  */
 export function mergeStations(stations: readonly Station[], osm: readonly OsmStation[], rejected: ReadonlySet<string>, open: readonly OpenStation[] = [], external: readonly Omit<ExternalStation, 'source'>[] = []): MapStation[] {
   const own = open.flatMap((o) => fromOwnSite(o) ?? []).filter((o) => !stations.some((s) => sameVenue(s, o)))
@@ -166,8 +166,8 @@ export function mergeStations(stations: readonly Station[], osm: readonly OsmSta
   const borrowed = outsideHeads(known, external)
   const withPower = (spot: Spot, s: MapStation): MapStation => {
     const chargers = borrowed.get(spot)
-    if (!chargers || s.chargers.length > 0 || s.access === 'restricted' || s.access === 'customer') return s
-    return { ...s, chargers, outsidePower: true }
+    if (!chargers || s.chargers.some((c) => c.type === 'DC') || s.access === 'restricted' || s.access === 'customer') return s
+    return { ...s, chargers: [...s.chargers, ...chargers], outsidePower: true }
   }
   return [
     ...stations.filter((s) => s.status !== 'closed').map((s) => withPower(s, { ...shared(s), ...UNKNOWN_PLACE, caution: CHECKED_CAUTION.get(s.id) ?? null, verified: true, key: s.id, name: s.name, station: s })),

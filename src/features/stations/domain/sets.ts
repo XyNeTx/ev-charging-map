@@ -37,3 +37,10 @@ export type StationStore = {
   /** false = มีการบันทึกอื่นหลัง version นี้ จึงไม่เขียน */
   save: (changes: Partial<StationSets>, version: number) => Promise<boolean>
 }
+/** รุ่นเก่าที่ยังเก็บไว้ */
+export type StationHistory = {
+  /** ใหม่สุดก่อน */
+  history: () => Promise<{ id: number; name: string; savedAt: Date }[]>
+  /** ชุดเดียวที่บันทึกในรุ่นนั้น null = ไม่มีรุ่นนี้แล้ว */
+  readOld: (id: number) => Promise<Partial<StationSets> | null>
+}

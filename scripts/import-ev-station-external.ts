@@ -3,6 +3,7 @@
 //   npm run import:ev-station-external -- osm feed               เฉพาะแหล่งที่ระบุ (osm, open, pea, feed)
 //   npm run import:ev-station-external -- จุดใหม่.csv --dry-run   ไฟล์ .json หรือ .csv ดู docs/ev-station-external.md
 //   npm run import:ev-station-external -- osm --osm-raw raw.json  ใช้ไฟล์ที่ export จาก overpass-turbo.eu แทนการเรียก Overpass
+//   npm run import:ev-station-external -- pea --pea-date 2026-05-01  เมื่อ PEA อัปเดตแผนที่ ใส่วันที่ของแผนที่
 import { readFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { importExternal } from '../src/features/stations/application/save-sets.ts'
@@ -13,11 +14,11 @@ import { importOsm } from './import-osm.ts'
 import { importPea } from './import-pea.ts'
 import { stationStore } from './station-store.ts'
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { 'dry-run': { type: 'boolean', default: false }, 'osm-raw': { type: 'string' } } })
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { 'dry-run': { type: 'boolean', default: false }, 'osm-raw': { type: 'string' }, 'pea-date': { type: 'string' } } })
 const dryRun = values['dry-run']
 
 const SOURCES = new Map<string, () => Promise<void>>([
-  ['pea', importPea],
+  ['pea', () => importPea(values['pea-date'])],
   ['osm', () => importOsm(values['osm-raw'])],
   ['open', importOpen],
   ['feed', importFeed],

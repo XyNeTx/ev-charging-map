@@ -1,15 +1,17 @@
 import { neon } from '@neondatabase/serverless'
 import { z } from 'zod'
-import { stationSetsSchema, type StationStore } from '../domain/sets.ts'
+import { stationSetsSchema, type StationHistory, type StationStore } from '../domain/sets.ts'
 
 const rowsSchema = z.array(z.object({ id: z.int(), name: z.string(), data: z.unknown() }))
+const oneSetSchema = stationSetsSchema.exactPartial()
+const historySchema = z.array(z.object({ id: z.int(), name: z.string(), savedAt: z.coerce.date() }))
 
 const NAMES = Object.keys(stationSetsSchema.shape)
 /** จำนวนชุดเก่าที่เก็บไว้ย้อนกลับ ต่อชื่อ */
 const KEEP = 30
 
 /** ทุกการบันทึกเป็นแถวใหม่ แถวล่าสุดของแต่ละชื่อคือชุดที่ใช้อยู่ แถวเก่าไว้ย้อนกลับ เกิน KEEP แล้วลบ เพื่อไม่ให้ DB เต็ม */
-export function createStationDb(databaseUrl: string): StationStore {
+export function createStationDb(databaseUrl: string): StationStore & StationHistory {
   const sql = neon(databaseUrl)
   return {
     async read() {
@@ -35,6 +37,13 @@ export function createStationDb(databaseUrl: string): StationStore {
         )`,
       ])
       return z.array(z.unknown()).parse(saved).length > 0
+    },
+    async history() {
+      return historySchema.parse(await sql`SELECT id, name, saved_at AS "savedAt" FROM station_sets WHERE name = ANY(${NAMES}) ORDER BY id DESC`)
+    },
+    async readOld(id) {
+      const [row] = rowsSchema.parse(await sql`SELECT id, name, data FROM station_sets WHERE id = ${id}`)
+      return row ? oneSetSchema.parse({ [row.name]: row.data }) : null
     },
   }
 }

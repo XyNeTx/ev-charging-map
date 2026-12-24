@@ -22,7 +22,7 @@ export function StationFacts({ station: s, connector, maxDcKw, road }: Props) {
     <dl className="divide-y divide-line">
       <Fact name="ที่ตั้ง">{s.placeName ?? UNKNOWN}</Fact>
       {road !== null && <Fact name="จากเส้นทาง">{road}</Fact>}
-      <Fact name="หัวชาร์จ">{`${describeChargers(s.chargers)}${s.outsidePower ? ' (กำลังไฟและจำนวนหัวจากแหล่งภายนอก)' : ''}`}</Fact>
+      <Fact name="หัวชาร์จ">{`${describeChargers(s.chargers)}${s.outsidePower ? ' (กำลังไฟและจำนวนหัว DC จากแหล่งภายนอก)' : ''}`}</Fact>
       {connector !== null && <Fact name="กำลังที่รถใช้ได้">{chargingPower(s, connector, maxDcKw)}</Fact>}
       <Fact name="การเข้าใช้">{accessNote(s)}</Fact>
       <Fact name="เวลาเปิด">{s.openHours === null ? UNKNOWN : hoursText(s.openHours)}</Fact>
