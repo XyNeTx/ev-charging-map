@@ -144,7 +144,7 @@ export function TripMap({ stations, connector, styleUrl, ends, me, nearby, reach
   const car = planning && track && progress < 1 ? pointAtKm(track, shownKm) : null
   const legend = [
     { name: 'แบตพอ', color: 'bg-sign' },
-    ...(parts.some((p) => p.kind === 'low') ? [{ name: 'แบตเหลือน้อย', color: 'bg-unsure' }] : []),
+    ...(parts.some((p) => p.kind === 'low') ? [{ name: 'แบตเหลือน้อย', color: 'bg-[repeating-linear-gradient(90deg,var(--color-unsure)_0_7px,transparent_7px_10px)]' }] : []),
     ...(parts.some((p) => p.kind === 'after') ? [{ name: 'ไม่พบจุดชาร์จต่อ', color: 'bg-control' }] : []),
   ]
   return (
@@ -225,7 +225,7 @@ export function TripMap({ stations, connector, styleUrl, ends, me, nearby, reach
         <Layer id="route" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': color.sign, 'line-width': 5 }} />
       </Source>
       <Source id="low" type="geojson" data={drawn.low}>
-        <Layer id="low" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': color.unsure, 'line-width': 6 }} />
+        <Layer id="low" type="line" paint={{ 'line-color': color.unsure, 'line-width': 6, 'line-dasharray': [2, 0.8] }} />
       </Source>
       <Source id="open" type="geojson" data={lines(opened)}>
         <Layer id="open" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': color.caution, 'line-width': 3 }} />

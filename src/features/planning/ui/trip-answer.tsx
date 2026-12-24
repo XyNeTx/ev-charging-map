@@ -151,14 +151,14 @@ export function Credits({ battery, climbM }: { battery: boolean; climbM: number 
   return (
     <p className="text-note text-muted">
       {battery && (climbM === null ? 'แบตเป็นค่าประมาณบนทางราบ ' : `แบตเป็นค่าประมาณ รวมทางขึ้นเขา ${Math.round(climbM).toLocaleString('th-TH')} ม. แล้ว `)}เส้นทางและจุดชาร์จบางส่วน{' '}
-      <a href="https://www.openstreetmap.org/copyright" className="underline">
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">
         © OpenStreetMap contributors
       </a>
       {climbM !== null && (
         <>
           {' '}
           ความสูง{' '}
-          <a href="https://open-meteo.com/en/docs/elevation-api" className="underline">
+          <a href="https://open-meteo.com/en/docs/elevation-api" target="_blank" rel="noreferrer" className="underline">
             Open-Meteo
           </a>
         </>

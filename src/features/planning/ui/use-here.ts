@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import type { Locate, Located } from '../../../shared/browser/locate.ts'
-import type { LngLat } from '../../../shared/geo/distance.ts'
 import { useLocate } from '../../../shared/ui/use-locate.ts'
 import type { Place } from '../../places/domain/schema.ts'
 
@@ -24,9 +23,9 @@ export function useHere(locate: Locate, locationGranted: () => Promise<boolean>)
     setHere(null)
     start()
   }
-  function pickAt(at: LngLat) {
+  function pick(place: Place) {
     cancel()
-    setHere({ name: 'จุดที่เลือกบนแผนที่', detail: '', at })
+    setHere(place)
   }
-  return { here, locating: state, find, pickAt }
+  return { here, locating: state, find, pick }
 }

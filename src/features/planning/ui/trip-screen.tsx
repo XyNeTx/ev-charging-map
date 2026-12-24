@@ -76,7 +76,7 @@ type Props = {
 type PickEnd = 'from' | 'to' | 'near'
 type PickOverlay = { kind: 'pick'; end: PickEnd } | { kind: 'pick'; end: 'replan'; ask: ReplanAsk }
 /** อันล่างสุดเป็น trip หรือ car = เมนูนั้น นอกนั้นคือใกล้ฉันซึ่งเป็นหน้าแรก */
-type Overlay = { kind: 'trip' | 'car' | 'near-list' | 'near-filter' | 'from' | 'to' | 'plan' | 'map' | 'about' | 'replan' } | { kind: 'near-station'; near: Near } | { kind: 'info'; station: MapStation } | PickOverlay | { kind: 'change'; index: number } | { kind: 'others'; index: number } | { kind: 'station'; point: OnRoute }
+type Overlay = { kind: 'trip' | 'car' | 'near-list' | 'near-filter' | 'near-place' | 'from' | 'to' | 'plan' | 'map' | 'about' | 'replan' } | { kind: 'near-station'; near: Near } | { kind: 'info'; station: MapStation } | PickOverlay | { kind: 'change'; index: number } | { kind: 'others'; index: number } | { kind: 'station'; point: OnRoute }
 
 const FORM_KEY = 'trip'
 const CAR_KEY = 'car'
@@ -102,6 +102,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
   const top = stack.at(-1)
   const [base] = stack
   const tab: Tab = base?.kind === 'trip' || base?.kind === 'car' ? base.kind : 'near'
+  const [chosen, setChosen] = useState<number | null>(null)
   /** กลับมาเมนูวางแผนแล้วเห็นหน้าที่ดูค้างไว้ */
   const [tripStack, setTripStack] = useState<readonly Overlay[]>([{ kind: 'trip' }])
   /** เลือกรถเสร็จแล้วกลับไปเมนูไหน */
@@ -113,6 +114,8 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
     }
     if (tab === 'trip') setTripStack(stack.filter((o) => o.kind === 'trip' || o.kind === 'plan' || o.kind === 'map'))
     if (next === 'car') setBeforeCar(tab)
+    // กลับมาแล้วอยู่การ์ดที่ดูค้างไว้ ไม่ใช่จุดที่แก้ล่าสุด
+    setChosen(null)
     show(next === 'near' ? [] : next === 'car' ? [{ kind: 'car' }] : tripStack)
   }
   const loadIndex = useCallback(async () => (await loadPlaces()).index, [loadPlaces])
@@ -184,7 +187,6 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
   const homeScroll = useRef<number | null>(null)
   const panel = useRef<HTMLDivElement>(null)
   const [card, setCard] = useState(0)
-  const [chosen, setChosen] = useState<number | null>(null)
   useSheen(panel)
 
   // จอกว้างเห็นแผนที่ตลอด จอเล็กเห็นเมื่อเปิดดูหรือกำลังเลือกจุด โหลดเมื่อเห็นครั้งแรก
@@ -242,7 +244,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
     if (place) dispatch({ type: 'place', end: 'to', place })
   }
 
-  const { here, locating, find: findHere, pickAt: pickHere } = useHere(locate, locationGranted)
+  const { here, locating, find: findHere, pick: pickHere } = useHere(locate, locationGranted)
   const [nearFilter, setNearFilter] = useState(NO_NEAR_FILTER)
   const connector = car?.dcConnector ?? null
   const nearStations = useMemo(() => filterStations(stations, nearFilter, connector), [stations, nearFilter, connector])
@@ -266,7 +268,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
   async function pickAt(target: PickOverlay, at: LngLat) {
     close()
     if (target.end === 'near') {
-      pickHere(at)
+      pickHere({ name: 'จุดที่เลือกบนแผนที่', detail: '', at })
       return
     }
     const place = { name: 'จุดที่เลือกบนแผนที่', detail: await areaOf(at), at }
@@ -382,6 +384,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
                     open({ kind: 'pick', end: 'near' })
                   }
             }
+            onType={() => open({ kind: 'near-place' })}
             onChooseCar={() => goTab('car')}
             onList={() => open({ kind: 'near-list' })}
             onMap={mapFailed ? null : close}
@@ -582,6 +585,20 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
       </div>
       {(top?.kind === 'from' || top?.kind === 'to') && (
         <PlaceSearch key={top.kind} title={top.kind === 'from' ? 'ออกจากที่ไหน' : 'จะไปที่ไหน'} loadIndex={loadIndex} searchElsewhere={searchElsewhere} onPick={pick(top.kind)} onPickOnMap={mapFailed ? null : pickOnMap(top.kind)} gps={top.kind === 'from' ? { locate, onLocated: (located) => void startHere(located) } : null} onClose={close} />
+      )}
+      {top?.kind === 'near-place' && (
+        <PlaceSearch
+          title="ตอนนี้คุณอยู่แถวไหน"
+          loadIndex={loadIndex}
+          searchElsewhere={searchElsewhere}
+          onPick={(place) => {
+            pickHere(place)
+            close()
+          }}
+          onPickOnMap={mapFailed ? null : pickOnMap('near')}
+          gps={null}
+          onClose={close}
+        />
       )}
       {top?.kind === 'near-station' && here && car && <NearStation near={top.near} here={here} car={car} startPercent={nowPercent} now={now} findRoutes={nearby.findRoutes} findClimbs={nearby.findClimbs} apps={operatorApps} onClose={close} />}
       {top?.kind === 'info' && <StationSheet station={top.station} connector={car?.dcConnector ?? null} maxDcKw={car?.maxDcKw ?? null} apps={operatorApps} onClose={close} />}

@@ -39,6 +39,8 @@ type Props = {
   onPercent: (percent: number) => void
   onLocate: () => void
   onPickOnMap: (() => void) | null
+  /** พิมพ์ชื่อที่อยู่แทน GPS ใช้ได้ด้วยคีย์บอร์ดและโปรแกรมอ่านจอ */
+  onType: () => void
   onChooseCar: () => void
   onList: () => void
   /** null = ไม่มีแผนที่ให้กลับไป */
@@ -48,7 +50,7 @@ type Props = {
 }
 
 /** หน้าแรก: จุดชาร์จรอบตัวและแบตไปได้ถึงไหน */
-export function NearPage({ mode, here, locating, car, startPercent, now, stations, chips, onlyReachable, reach, findNear, filtered, notice, onPercent, onLocate, onPickOnMap, onChooseCar, onList, onMap, onOpen, onAbout }: Props) {
+export function NearPage({ mode, here, locating, car, startPercent, now, stations, chips, onlyReachable, reach, findNear, filtered, notice, onPercent, onLocate, onPickOnMap, onType, onChooseCar, onList, onMap, onOpen, onAbout }: Props) {
   const count = reach ? (
     <p className="min-w-0 flex-[1_1_10rem] leading-snug">
       <strong className="text-title font-bold">{`${reach.inside.length.toLocaleString('th-TH')} จุด`}</strong> ที่อาจไปถึงได้
@@ -110,6 +112,11 @@ export function NearPage({ mode, here, locating, car, startPercent, now, station
             </button>
             <LocatePrivacy />
           </>
+        )}
+        {!here && locating.status !== 'busy' && (
+          <button type="button" onClick={onType} className="button-soft">
+            พิมพ์ชื่อที่ที่คุณอยู่แทน
+          </button>
         )}
         {mode !== 'map' && (
           <>
