@@ -37,7 +37,7 @@ import { UndoToast } from './undo-toast.tsx'
 import { usePlan } from './use-plan.ts'
 import { useRoutes } from './use-routes.ts'
 
-const TripMap = lazy(() => import('./trip-map.tsx'))
+const loadMap = () => lazy(() => import('./trip-map.tsx'))
 
 export type Places = { index: PlaceIndex; towns: Town[]; areaOf: (at: LngLat) => string }
 
@@ -121,6 +121,8 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
 
   // จอกว้างเห็นแผนที่ตลอด จอเล็กเห็นเมื่อเปิดดูหรือกำลังเลือกจุด โหลดเมื่อเห็นครั้งแรก
   const [mapFailed, setMapFailed] = useState(false)
+  // lazy จำผลที่โหลดพลาดไว้ ลองใหม่ต้องสร้างใหม่
+  const [TripMap, setTripMap] = useState(loadMap)
   const wide = useMedia(WIDE)
   const picking = top?.kind === 'pick' && !mapFailed ? top.end : null
   /** จุดที่แตะไว้ รอกดยืนยัน */
@@ -204,7 +206,23 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
   const names = { from: from?.name ?? '', to: to?.name ?? '', end: (round ? from : to)?.name ?? '' }
   const text = view && answerText(view.answer, names.end, view.trip.reservePercent)
   const notices = legs && <RouteNotices routes={legs} offRoad={offRoad} />
-  const mapNotice = mapFailed && <Caution>เปิดแผนที่ไม่ได้ แผนยังใช้ได้ตามปกติ</Caution>
+  const mapNotice = mapFailed && (
+    <Caution>
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="flex-[1_1_9rem]">เปิดแผนที่ไม่ได้ แผนยังใช้ได้ตามปกติ</p>
+        <button
+          type="button"
+          onClick={() => {
+            setTripMap(loadMap)
+            setMapFailed(false)
+          }}
+          className="button-soft"
+        >
+          ลองใหม่
+        </button>
+      </div>
+    </Caution>
+  )
 
   function openPlan() {
     homeScroll.current = panel.current?.scrollTop ?? 0
