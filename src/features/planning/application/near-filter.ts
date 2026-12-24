@@ -2,7 +2,7 @@ import { brandOf, type BrandId } from '../../stations/domain/brand.ts'
 import type { MapStation } from '../../stations/domain/merge.ts'
 import { hasFood, type PlaceKind } from '../../stations/domain/place.ts'
 import type { Charger, Connector } from '../../stations/domain/schema.ts'
-import { canUse, connectorUnknown, isOpen, matchingChargers } from '../../stations/domain/usable.ts'
+import { canUse, connectorUnknown, hasLimitedHours, isOpen, matchingChargers } from '../../stations/domain/usable.ts'
 
 /** car = หัว DC ตรงกับรถ, unknown = ไม่รู้ชนิดหัว, ac = ชาร์จช้า */
 export type HeadKind = 'car' | 'unknown' | 'ac'
@@ -49,7 +49,7 @@ export function filterStations(stations: readonly MapStation[], filter: NearFilt
       (brands.length === 0 || brands.includes(brandOf(s))) &&
       (places.length === 0 || (s.place !== null && s.sure && places.includes(s.place))) &&
       (!food || hasFood(s)) &&
-      (!allDay || (s.openHours?.includes('24/7') ?? false)) &&
+      (!allDay || (s.openHours !== null && !hasLimitedHours(s))) &&
       (!verified || s.verified),
   )
 }

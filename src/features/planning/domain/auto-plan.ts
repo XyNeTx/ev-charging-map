@@ -1,4 +1,4 @@
-import { canUse, isStale, matchingChargers } from '../../stations/domain/usable.ts'
+import { canUse, hasLimitedHours, isStale, matchingChargers } from '../../stations/domain/usable.ts'
 import type { OnRoute } from './along.ts'
 import { arrive, destination, drive, kmAtPercent, walk, type Stop, type Trip } from './trip.ts'
 
@@ -19,10 +19,10 @@ type Picker = (candidates: readonly OnRoute[], fromKm: number) => OnRoute | unde
 
 const farthest = (points: readonly OnRoute[]) => points.reduce<OnRoute | undefined>((best, p) => (best && best.km >= p.km ? best : p), undefined)
 
-/** 0 ดีที่สุด: ตรวจแล้วครบเงื่อนไข, ตรวจแล้ว, ยังไม่ได้ตรวจแต่เข้าง่าย, ยังไม่ได้ตรวจ หัวชาร์จที่ยังไม่ยืนยันนับเป็นยังไม่ได้ตรวจ */
+/** 0 ดีที่สุด: ตรวจแล้วครบเงื่อนไข, ตรวจแล้ว, ยังไม่ได้ตรวจแต่เข้าง่าย, ยังไม่ได้ตรวจ หัวชาร์จที่ยังไม่ยืนยัน หรือเปิดเป็นเวลา นับเป็นยังไม่ได้ตรวจ เพราะไม่รู้ว่าจะไปถึงกี่โมง */
 function tier({ station, backup }: OnRoute, now: Date): number {
   const easy = station.access === 'public' && !backup
-  if (!station.verified || station.caution !== null) return easy ? 2 : 3
+  if (!station.verified || station.caution !== null || hasLimitedHours(station)) return easy ? 2 : 3
   return easy && !isStale(station.station, now) ? 0 : 1
 }
 

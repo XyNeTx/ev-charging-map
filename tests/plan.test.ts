@@ -77,6 +77,12 @@ describe('จัดจุดแวะ', () => {
     expect(keys(autoPlan(trip(440, [checked('a', { km: 200 })], { osm })).stops)).toEqual(['a'])
     expect(keys(autoPlan(trip(440, [checked('a', { km: 30 })], { osm })).stops)).toEqual(['node/1'])
   })
+  test('จุดที่เปิดเป็นเวลา ใช้เมื่อไม่มีจุดอื่น เพราะไม่รู้ว่าจะไปถึงกี่โมง', () => {
+    const day = checked('day', { km: 320 }, { openHours: '08:30-16:30' })
+    expect(keys(autoPlan(trip(500, [checked('a', { km: 250 }), day])).stops)).toEqual(['a'])
+    expect(keys(autoPlan(trip(500, [day])).stops)).toEqual(['day'])
+    expect(keys(autoPlan(trip(500, [checked('a', { km: 250 }), { ...day, openHours: '24/7' }])).stops)).toEqual(['day'])
+  })
   test('จุดยังไม่ได้ตรวจ: เลือก access public ใกล้เส้นทางก่อน', () => {
     const osm = [unchecked(1, { km: 300 }), unchecked(2, { km: 330 }, { access: null }), unchecked(3, { km: 335, east: 7 })]
     expect(keys(autoPlan(trip(500, [], { osm })).stops)).toEqual(['node/1'])

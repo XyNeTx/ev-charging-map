@@ -104,7 +104,7 @@ export function answerText(answer: Answer, end: string, reserve: number): Answer
 /** จุดที่ผู้ใช้ต้องไปเช็กเองก่อนออก */
 export function UnverifiedNotice({ trip, stops }: { trip: Trip; stops: readonly Stop[] }) {
   const unknown = stops.filter((s) => connectorUnknown(s.point.station, trip.dcConnector))
-  const count = stops.filter((s) => !s.point.station.verified || unknown.includes(s)).length
+  const count = stops.filter((s) => !s.point.station.verified || s.point.station.caution !== null || unknown.includes(s)).length
   if (count === 0) return null
   return <Caution>{`มี ${count} จุดที่ยังไม่ยืนยัน${unknown.length > 0 ? 'หรือไม่รู้ชนิดหัวชาร์จ' : ''} เช็กในแอปผู้ให้บริการก่อนออก`}</Caution>
 }

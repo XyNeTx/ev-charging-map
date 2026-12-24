@@ -5,7 +5,7 @@ import { mergeStations } from '../src/features/stations/domain/merge.ts'
 import { canUse } from '../src/features/stations/domain/usable.ts'
 import type { OpenStation, Station } from '../src/features/stations/domain/schema.ts'
 import { CHAINS, convertPlaces, placesSchema } from '../src/features/stations/infrastructure/all-the-places.ts'
-import { dataDate, describeChargers, pinText, stationWarnings, usableHeads } from '../src/features/stations/ui/labels.ts'
+import { dataDate, describeChargers, hoursText, pinText, stationWarnings, usableHeads } from '../src/features/stations/ui/labels.ts'
 import { boundarySchema } from '../src/shared/geo/boundary.ts'
 import { beside, osmStation, station } from './builders.ts'
 
@@ -82,6 +82,15 @@ describe('รวมชุดข้อมูลสถานที่แบบเ�
     expect(s).toMatchObject({ verified: false, chargers: [], access: null })
     expect(s && dataDate(s)).toBe('จาก Foursquare OS Places แก้ล่าสุด 12 ธ.ค. 2026')
   })
+})
+
+const warn = (openHours: string | null) => stationWarnings(mergeStations([station({ openHours })], [], none)[0]!, 'CCS2')
+
+test('เปิดเป็นเวลาต้องเตือน เปิดตลอดหรือไม่รู้ไม่เตือน', () => {
+  expect(warn('08:30-16:30')).toEqual(['เปิด 08:30-16:30 นอกเวลานี้ชาร์จไม่ได้'])
+  expect(warn('Mo-Su 08:00-16:00; PH off')).toEqual(['เปิด ทุกวัน 08:00-16:00 ปิดวันหยุดราชการ นอกเวลานี้ชาร์จไม่ได้'])
+  expect([warn('24/7'), warn(null)]).toEqual([[], []])
+  expect(hoursText('Mo-Th,Su 11:00-21:00; Fr-Sa 11:00-22:00')).toBe('จ.-พฤ.,อา. 11:00-21:00; ศ.-ส. 11:00-22:00')
 })
 
 test('รู้แค่กำลังตู้ แสดงว่าเป็นของตู้', () => {
