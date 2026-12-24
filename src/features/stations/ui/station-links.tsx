@@ -1,10 +1,13 @@
-import { Navigation } from 'lucide-react'
+import { Images, Navigation } from 'lucide-react'
 import { brandOf } from '../domain/brand.ts'
 import type { MapStation } from '../domain/merge.ts'
 
 export type OperatorApp = { brand: string; name: string; appStore: string; googlePlay: string }
 
 const isApple = () => /iPhone|iPad|Macintosh/.test(window.navigator.userAgent)
+
+/** เปิดดูที่ชาร์จรอบพิกัดนั้น ผู้ใช้ดูของจริงเอง เราคัดลอกมาไม่ได้ */
+const LOOK_FOR = 'EV+charging+station'
 
 type Props = {
   station: MapStation
@@ -34,6 +37,10 @@ export function StationLinks({ station: s, apps, main }: Props) {
           </a>
         )}
       </div>
+      <a href={`https://www.google.com/maps/search/${LOOK_FOR}/@${at},18z`} target="_blank" rel="noreferrer" className="button-soft">
+        <Images aria-hidden size={20} className="shrink-0" />
+        ดูรูปและรีวิวใน Google Maps
+      </a>
     </div>
   )
 }
