@@ -15,8 +15,8 @@ describe('เลือกจุดถามความสูงตามเส�
   test.each([
     [0.5, 2],
     [50, 51],
-    [299, 300],
-    [1000, 300],
+    [149, 150],
+    [1000, 150],
   ])('%d กม. ได้ %i จุด ห่างเท่ากัน', (km, count) => {
     const route = northRoute(Math.max(1, km))
     const samples = sampleRoute(km < 1 ? { ...route, distanceKm: km } : route)

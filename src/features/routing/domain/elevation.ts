@@ -4,8 +4,8 @@ import type { RouteOption } from './route.ts'
 /** ความสูงเป็นเมตรของแต่ละพิกัด เรียงตามที่ส่งไป */
 export type FindElevations = (points: readonly LngLat[]) => Promise<number[]>
 
-/** 3 request ละ 100 พิกัด */
-const MAX_POINTS = 300
+/** Open-Meteo นับโควตาตามพิกัด 600 ต่อนาที ไป-กลับไกลๆ จึงต้องไม่กินหมดในทริปเดียว วัดแล้ว 572 กม. ต่างจาก 300 จุดราว 1% ของแบต */
+const MAX_POINTS = 150
 
 /** พิกัดห่างเท่ากันตลอดเส้นทาง อย่างน้อย 1 กม. ไม่เกิน MAX_POINTS จุด รวมต้นและปลาย */
 export function sampleRoute({ geometry, distanceKm: totalKm }: RouteOption): { km: number; at: LngLat }[] {
