@@ -7,7 +7,7 @@ import { useDrag } from '../../../shared/ui/use-drag.ts'
 import type { LocateState } from '../../../shared/ui/use-locate.ts'
 import type { Place } from '../../places/domain/schema.ts'
 import type { MapStation } from '../../stations/domain/merge.ts'
-import { shortName, staleNote, stationWarnings, usableHeads } from '../../stations/ui/labels.ts'
+import { listHeads, shortName, shortWarning, staleNote, stationWarnings } from '../../stations/ui/labels.ts'
 import { PlaceLine } from '../../stations/ui/place.tsx'
 import type { CarSettings } from '../application/car-settings.ts'
 import { nearestStations, type FindNear, type Near, type Reach } from '../application/near.ts'
@@ -59,10 +59,11 @@ export function NearPage({ mode, here, locating, car, startPercent, now, station
   /** ยังไม่รู้ตำแหน่ง แบตยังไม่มีผลกับอะไรในหน้านี้ */
   const battery = here && car && <StartPercentSlider value={startPercent} reserve={car.reservePercent} onChange={onPercent} />
   const reachNote = reach && reach.km > 0 && <p className="text-note text-muted">{`ยังไม่ดูว่ามีทะเลหรือทางอ้อม ยืนยันแล้วว่าหัวตรงกับรถ ${reach.usable} จุด`}</p>
+  const rangeText = reach && reach.km > 0 ? `แบต ${startPercent}% ไปได้ราว ${reach.km.toFixed(0)} กม.` : null
   const count = reach ? (
     <p className="min-w-0 flex-[1_1_10rem] leading-snug">
       <strong className="text-title font-bold">{`${reach.inside.length.toLocaleString('th-TH')} จุด`}</strong> ที่อาจไปถึงได้
-      <span className="block text-note text-muted">{reach.km > 0 ? `แบต ${startPercent}% ไปได้ราว ${reach.km.toFixed(0)} กม.` : 'แบตเหลือไม่เกินที่อยากเผื่อไว้แล้ว ไปจุดที่ใกล้สุดก่อน'}</span>
+      {(mode === 'map' || rangeText === null) && <span className="block text-note text-muted">{rangeText ?? 'แบตเหลือไม่เกินที่อยากเผื่อไว้แล้ว ไปจุดที่ใกล้สุดก่อน'}</span>}
     </p>
   ) : (
     <p className="min-w-0 flex-[1_1_10rem] leading-snug">
@@ -95,7 +96,7 @@ export function NearPage({ mode, here, locating, car, startPercent, now, station
           onClick={(e) => !afterDrag(e.detail) && setExpanded(!expanded)}
           aria-expanded={expanded}
           aria-label="ตั้งแบตตอนนี้"
-          className="block w-full touch-none py-2.5 -outline-offset-4"
+          className="relative block w-full touch-none py-2.5 -outline-offset-4 after:absolute after:inset-x-0 after:top-0 after:h-11"
         >
           <span className="grip" />
         </button>
@@ -127,7 +128,7 @@ export function NearPage({ mode, here, locating, car, startPercent, now, station
           </>
         )}
         {mode !== 'map' && battery && (
-          <Fold title={`แบตตอนนี้ ${startPercent}%`}>
+          <Fold title={rangeText ?? `แบตตอนนี้ ${startPercent}%`}>
             {battery}
             {reachNote}
           </Fold>
@@ -181,23 +182,18 @@ function NearestList({ onlyReachable, here, car, startPercent, now, stations, fi
           <Caution>หาระยะตามถนนไม่ได้ตอนนี้ จึงบอกแบตไม่ได้ ระยะเป็นค่าประมาณจากเส้นตรง</Caution>
         </div>
       )}
-      {rows && rows.length > 0 && (
-        <Fold title="คิดระยะและแบตยังไง">
-          <p className="text-note text-muted">{`วัดจาก${here.name} ${here.detail} ตามถนนจริง แบตคิดบนทางราบ แตะจุดเพื่อคิดรวมทางขึ้นเขา เวลาไม่รวมรถติด`}</p>
-        </Fold>
-      )}
-      <ul className="divide-y divide-line border-t border-line">
+      <ul className="mt-1.5 divide-y divide-line border-t border-line">
         {rows?.map((n) => (
           <li key={n.station.key}>
             <button type="button" onClick={() => onOpen(n)} className="flex w-full flex-wrap items-center justify-end gap-x-3 py-2.5 text-left">
               <span className="min-w-0 flex-[1_1_11rem]">
                 <span className="block text-lead leading-snug font-semibold">{shortName(n.station)}</span>
                 <span className="block">{driveText(n, n.minutes === null)}</span>
-                <span className="block text-note text-muted">{[n.station.operator, car && usableHeads(n.station, connector)].filter((x) => x !== null).join(' ')}</span>
+                <span className="block text-note text-muted">{[n.station.operator, car && listHeads(n.station, connector)].filter((x) => x !== null).join(' ')}</span>
                 <PlaceLine station={n.station} />
                 {stationWarnings(n.station, connector).map((w) => (
                   <span key={w} className="block text-note text-unsure">
-                    {w}
+                    {shortWarning(n.station, w)}
                   </span>
                 ))}
               </span>
@@ -206,6 +202,11 @@ function NearestList({ onlyReachable, here, car, startPercent, now, stations, fi
           </li>
         ))}
       </ul>
+      {rows && rows.length > 0 && (
+        <Fold title="คิดระยะและแบตยังไง">
+          <p className="text-note text-muted">{`วัดจาก${here.name} ${here.detail} ตามถนนจริง แบตคิดบนทางราบ แตะจุดเพื่อคิดรวมทางขึ้นเขา เวลาไม่รวมรถติด`}</p>
+        </Fold>
+      )}
     </section>
   )
 }

@@ -114,6 +114,12 @@ export const shopHours = (hours: string) => (hours === '24/7' ? 'เปิดต
 /** คำเตือนของจุดที่ likelyUse */
 export const likelyNote = (s: MapStation) => (s.chargers.length > 0 ? 'หัว DC น่าจะเป็น CCS2 แต่ยังไม่ยืนยันรายสาขา เช็กในแอปก่อนไป' : 'น่าจะมี CCS2 แต่ยังไม่ยืนยัน บางสาขาอาจมีแค่ Type 2 เช็กในแอปก่อนไป')
 
+/** ในรายการคำเตือนนี้ขึ้นเกือบทุกแถว จึงใช้แบบสั้น ฉบับเต็มอยู่ในรายละเอียด */
+export const shortWarning = (s: MapStation, warning: string) => (warning === likelyNote(s) ? 'น่าจะมี CCS2 ยังไม่ยืนยัน เช็กก่อนไป' : warning)
+
+/** หัวชาร์จในรายการ null = คำเตือนบอกอยู่แล้ว */
+export const listHeads = (s: MapStation, connector: Connector | null) => (likelyUse(s, connector) ? null : usableHeads(s, connector))
+
 /** เรื่องที่ผู้ใช้ต้องรู้ก่อนเลือกจุดนี้ */
 export function stationWarnings(s: MapStation, connector: Connector | null): string[] {
   const warnings: string[] = []

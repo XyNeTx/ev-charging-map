@@ -5,7 +5,7 @@ import { mergeStations } from '../src/features/stations/domain/merge.ts'
 import { canUse } from '../src/features/stations/domain/usable.ts'
 import type { OpenStation, OsmStation, Station } from '../src/features/stations/domain/schema.ts'
 import { CHAINS, convertPlaces, placesSchema } from '../src/features/stations/infrastructure/all-the-places.ts'
-import { dataDate, describeChargers, forCar, hoursText, pinText, stationWarnings, usableHeads } from '../src/features/stations/ui/labels.ts'
+import { dataDate, describeChargers, forCar, hoursText, listHeads, pinText, shortWarning, stationWarnings, usableHeads } from '../src/features/stations/ui/labels.ts'
 import { boundarySchema } from '../src/shared/geo/boundary.ts'
 import { beside, osmStation, station } from './builders.ts'
 
@@ -85,6 +85,8 @@ describe('รวมชุดข้อมูลสถานที่แบบเ�
     expect(s).toMatchObject({ verified: true, chargers: [], access: null, station: { sources: [{ url: 'https://www.pttstation.com' }] } })
     expect(s && dataDate(s)).toBe('ตรวจล่าสุด 12 ธ.ค. 2026')
     expect(s && usableHeads(s, 'CCS2')).toBe('น่าจะมี CCS2')
+    expect(s && [listHeads(s, 'CCS2'), listHeads(s, 'CHAdeMO')]).toEqual([null, 'ไม่ทราบชนิดหัว'])
+    expect(s && stationWarnings(s, 'CCS2').map((w) => shortWarning(s, w))).toEqual(['ไม่แน่ใจว่าคนทั่วไปใช้ได้', 'น่าจะมี CCS2 ยังไม่ยืนยัน เช็กก่อนไป'])
     expect(s && canUse(s, 'CCS2')).toBe(false)
     // ข้อความของ PluZ แทนข้อความทั่วไป ไม่แสดงซ้อนกัน
     expect(s && stationWarnings(s, 'CCS2')).toEqual(['ไม่แน่ใจว่าคนทั่วไปใช้ได้', 'น่าจะมี CCS2 แต่ยังไม่ยืนยัน บางสาขาอาจมีแค่ Type 2 เช็กในแอปก่อนไป'])
