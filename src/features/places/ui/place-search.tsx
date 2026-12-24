@@ -56,7 +56,7 @@ export function PlaceSearch({ title, loadIndex, searchElsewhere, onPick, onPickO
 
   useEffect(() => {
     let left = false
-    input.current?.focus()
+    input.current?.focus({ preventScroll: true })
     loadIndex().then(
       (loaded) => !left && setIndex(loaded),
       () => !left && setIndexFailed(true),
@@ -102,7 +102,7 @@ export function PlaceSearch({ title, loadIndex, searchElsewhere, onPick, onPickO
 
   const nothing = query !== '' && results.length === 0 && (index !== null || current?.status === 'done')
   return (
-    <Sheet title={title} onClose={onClose}>
+    <Sheet title={title} typing onClose={onClose}>
       <label className="field flex items-center gap-3 focus-within:outline-4 focus-within:outline-caution">
         <Search aria-hidden size={24} className="shrink-0" />
         <span className="sr-only">ชื่อสถานที่ อำเภอ จังหวัด หรือตำบล</span>

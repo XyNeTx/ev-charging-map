@@ -5,19 +5,48 @@ type Props = {
   title: string
   /** เขียว = เรื่องเส้นทาง, น้ำเงิน = ข้อมูลและบริการ */
   tone?: 'sign' | 'info'
+  /** เปิดมาแล้วพิมพ์ได้เลย แผ่นต้องอยู่เหนือแป้นพิมพ์เสมอ */
+  typing?: boolean
   onClose: () => void
   children: ReactNode
 }
 
+/**
+ * แป้นพิมพ์ของมือถือไม่ย่อหน้าเว็บ แค่บังส่วนล่าง และ iPhone เลื่อนหน้าเองด้วย
+ * จึงบอก CSS ว่าตอนนี้มองเห็นตั้งแต่ตรงไหนและสูงเท่าไร
+ */
+function followVisibleArea(dialog: HTMLElement): () => void {
+  const view = window.visualViewport
+  if (!view) return () => undefined
+  const follow = () => {
+    // ผู้ใช้ซูมหน้าอยู่ ไม่ใช่แป้นพิมพ์
+    if (view.scale > 1.01) return
+    dialog.style.setProperty('--visible-top', `${view.offsetTop}px`)
+    dialog.style.setProperty('--visible-height', `${view.height}px`)
+  }
+  follow()
+  view.addEventListener('resize', follow)
+  view.addEventListener('scroll', follow)
+  return () => {
+    view.removeEventListener('resize', follow)
+    view.removeEventListener('scroll', follow)
+  }
+}
+
 /** แผ่นเลื่อนขึ้นจากล่าง ใช้ <dialog> ของ browser ซึ่งกัก focus และคืน focus ให้ปุ่มเดิมเอง */
-export function Sheet({ title, tone = 'sign', onClose, children }: Props) {
+export function Sheet({ title, tone = 'sign', typing = false, onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   useLayoutEffect(() => {
     const dialog = ref.current
-    dialog?.showModal()
-    return () => dialog?.close()
-  }, [])
+    if (!dialog) return undefined
+    dialog.showModal()
+    const unfollow = typing ? followVisibleArea(dialog) : undefined
+    return () => {
+      unfollow?.()
+      dialog.close()
+    }
+  }, [typing])
   return (
     <dialog
       ref={ref}
@@ -26,7 +55,7 @@ export function Sheet({ title, tone = 'sign', onClose, children }: Props) {
         e.preventDefault()
         onClose()
       }}
-      className="sheet fixed inset-x-0 top-auto bottom-0 mx-auto flex h-[92dvh] max-h-none w-full max-w-[37.5rem] flex-col overflow-hidden rounded-t-panel bg-surface text-ink lg:mr-0 lg:ml-26 lg:max-w-[420px]"
+      className={`sheet ${typing ? 'sheet-typing' : 'top-auto bottom-0 h-[92dvh]'} fixed inset-x-0 mx-auto flex max-h-none w-full max-w-[37.5rem] flex-col overflow-hidden rounded-t-panel bg-surface text-ink lg:mr-0 lg:ml-26 lg:max-w-[420px]`}
     >
       <header className={`flex items-center justify-between gap-3 py-3 pr-3 pl-5 text-surface [--focus:var(--color-surface)] ${tone === 'info' ? 'bg-info' : 'bg-sign'}`}>
         <h2 id={titleId} className="text-title font-semibold">
