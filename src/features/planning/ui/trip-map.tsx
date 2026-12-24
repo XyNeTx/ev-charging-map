@@ -15,7 +15,7 @@ import type { RoutePart, StationDot, StopPin } from '../application/map-view.ts'
 const THAILAND: Bounds = [97.3, 5.6, 105.7, 20.5]
 /** MapLibre ใช้ CSS variable ไม่ได้ จึงอ่านค่า token ตอนเปิดแผนที่ */
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(`--color-${name}`).trim()
-const readColors = () => ({ ground: token('ground'), sky: token('sky'), surface: token('surface'), sign: token('sign'), unsure: token('unsure'), caution: token('caution'), control: token('control'), ink: token('ink') })
+const readColors = () => ({ ground: token('ground'), sky: token('sky'), surface: token('surface'), sign: token('sign'), unsure: token('unsure'), caution: token('caution'), control: token('control'), ink: token('ink'), info: token('info') })
 /** ตัว build ย้ายไฟล์ของไลบรารี ค่าเริ่มต้นจึงหา worker ไม่เจอ */
 const WORKER_URL = new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).href
 const DRAW_MS = 800
@@ -33,6 +33,8 @@ export type TripMapProps = {
   stations: readonly MapStation[]
   styleUrl: string
   ends: readonly { name: string; at: LngLat }[]
+  /** ตำแหน่งจาก GPS แสดงวงความคลาดเคลื่อน */
+  me: { at: LngLat; accuracyM?: number } | null
   track: Track | null
   parts: readonly RoutePart[]
   /** ช่วงที่กางอยู่ในแผน */
@@ -56,9 +58,13 @@ export type TripMapProps = {
   onFail: () => void
 }
 
+/** ม. ต่อพิกเซลที่ซูม 0 บนเส้นศูนย์สูตร */
+const METERS_PER_PIXEL = 78_271.5
+const MAX_ZOOM = 24
+
 const lines = (parts: LngLat[][]) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'MultiLineString' as const, coordinates: parts.map((l) => l.map((p) => [...p])) } })
 
-export function TripMap({ stations, styleUrl, ends, track, parts, open, pins, dots, planning, routeKey, visible, picking, pickNear, spot, onPick, onOpenStop, onOpenStation, onFail }: TripMapProps) {
+export function TripMap({ stations, styleUrl, ends, me, track, parts, open, pins, dots, planning, routeKey, visible, picking, pickNear, spot, onPick, onOpenStop, onOpenStation, onFail }: TripMapProps) {
   const map = useRef<MapRef>(null)
   /** style พร้อม เริ่มซูมและวาดเส้นได้ ไม่ต้องรอภาพแผนที่ครบ */
   const [ready, setReady] = useState(false)
@@ -91,6 +97,9 @@ export function TripMap({ stations, styleUrl, ends, track, parts, open, pins, do
   )
   const stationLayer = { minzoom: planning ? PLAN_PINS_ZOOM : 0 }
   const stationLayout = { visibility: picking ? ('none' as const) : ('visible' as const) }
+  const meData = useMemo(() => ({ type: 'FeatureCollection' as const, features: me ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'Point' as const, coordinates: [...me.at] } }] : [] }), [me])
+  /** รัศมีเป็นพิกเซลที่ซูม 0 */
+  const accuracy = me ? (me.accuracyM ?? 0) / (METERS_PER_PIXEL * Math.cos((me.at[1] * Math.PI) / 180)) : 0
   const [pointing, setPointing] = useState(false)
 
   const focus = useMemo(() => {
@@ -155,6 +164,9 @@ export function TripMap({ stations, styleUrl, ends, track, parts, open, pins, do
     >
       <AttributionControl compact={false} position="bottom-left" />
       {/* ทุกชั้นต้องสร้างพร้อมกันแม้ยังว่าง เพราะชั้นที่สร้างทีหลังจะทับชั้นก่อน */}
+      <Source id="me" type="geojson" data={meData}>
+        <Layer id="me" type="circle" paint={{ 'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 0, accuracy, MAX_ZOOM, accuracy * 2 ** MAX_ZOOM], 'circle-color': color.info, 'circle-opacity': 0.15, 'circle-stroke-color': color.info, 'circle-stroke-width': 2 }} />
+      </Source>
       <Source id="stations" type="geojson" data={stationData} cluster clusterRadius={46} clusterMaxZoom={10}>
         <Layer id="station-clusters" type="circle" filter={['has', 'point_count']} {...stationLayer} layout={stationLayout} paint={{ 'circle-color': color.surface, 'circle-stroke-color': color.ink, 'circle-stroke-width': 3, 'circle-radius': ['step', ['get', 'point_count'], 16, 20, 20, 100, 25] }} />
         <Layer id="station-counts" type="symbol" filter={['has', 'point_count']} {...stationLayer} layout={{ ...stationLayout, 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Noto Sans Bold'], 'text-size': 14, 'text-allow-overlap': true }} paint={{ 'text-color': color.ink }} />

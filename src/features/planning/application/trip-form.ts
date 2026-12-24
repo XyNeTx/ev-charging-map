@@ -14,7 +14,7 @@ export const tripFormSchema = z.strictObject({
   routeIndex: z.int().min(0).max(1),
 })
 
-export type TripForm = z.infer<typeof tripFormSchema>
+export type TripForm = Omit<z.infer<typeof tripFormSchema>, 'from' | 'to'> & { from: Place | null; to: Place | null }
 export const emptyTripForm: TripForm = { from: null, to: null, round: false, startPercent: 80, routeIndex: 0 }
 
 export type TripFormAction =
@@ -31,6 +31,11 @@ export function tripFormReducer(form: TripForm, action: TripFormAction): TripFor
   if (action.type === 'startPercent') return { ...form, startPercent: action.startPercent }
   return { ...form, routeIndex: action.routeIndex }
 }
+
+export const isGps = (place: Place | null) => place?.accuracyM !== undefined
+
+/** ฟอร์มที่เก็บลงเครื่องได้ ตำแหน่งจาก GPS ต้องกดหาใหม่ทุกครั้ง */
+export const storableForm = (form: TripForm): TripForm => ({ ...form, from: isGps(form.from) ? null : form.from, to: isGps(form.to) ? null : form.to })
 
 const SAME_PLACE_KM = 0.05
 

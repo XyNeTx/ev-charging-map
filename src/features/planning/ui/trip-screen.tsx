@@ -1,5 +1,6 @@
 import { ArrowRight, ArrowUpDown, ChevronLeft, Info, MapPinned } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
+import type { Locate, Located } from '../../../shared/browser/locate.ts'
 import { readStored, writeStored } from '../../../shared/browser/storage.ts'
 import { createTrack } from '../../../shared/geo/track.ts'
 import type { LngLat } from '../../../shared/geo/distance.ts'
@@ -23,7 +24,7 @@ import { placeStop, removeStop, replanRest, setChargeTo, toRefs } from '../appli
 import { routeParts, stationDots, stopPins } from '../application/map-view.ts'
 import { answerOf, segmentsOf, type Segment } from '../application/plan-view.ts'
 import type { FindClimbs } from '../application/route-climbs.ts'
-import { emptyTripForm, isSamePlace, tripFormReducer, tripFormSchema } from '../application/trip-form.ts'
+import { emptyTripForm, isGps, isSamePlace, storableForm, tripFormReducer, tripFormSchema } from '../application/trip-form.ts'
 import type { OnRoute } from '../domain/along.ts'
 import { autoPlan } from '../domain/auto-plan.ts'
 import { DEFAULT_RESERVE_PERCENT, shownPercent } from '../domain/battery.ts'
@@ -50,6 +51,7 @@ type Props = {
   findRoutes: FindRoutes
   findClimbs: FindClimbs
   searchElsewhere: SearchElsewhere
+  locate: Locate
   loadPlaces: () => Promise<Places>
   stations: readonly MapStation[]
   vehicles: readonly Vehicle[]
@@ -70,7 +72,7 @@ const WIDE = '(min-width: 1024px)'
 const NEXT_LABELS = { from: 'เลือกต้นทาง', to: 'เลือกปลายทาง', car: 'เลือกรถเพื่อดูจุดชาร์จ', plan: 'ดูจุดแวะชาร์จ' }
 const EXAMPLES = ['เพชรบูรณ์', 'เชียงใหม่', 'นครราชสีมา']
 
-export function TripScreen({ findRoutes, findClimbs, searchElsewhere, loadPlaces, stations, vehicles, operatorApps, mapStyleUrl, reportUrl }: Props) {
+export function TripScreen({ findRoutes, findClimbs, searchElsewhere, locate, loadPlaces, stations, vehicles, operatorApps, mapStyleUrl, reportUrl }: Props) {
   const [form, dispatch] = useReducer(tripFormReducer, null, () => readStored(session, FORM_KEY, tripFormSchema) ?? emptyTripForm)
   const [car, setCar] = useState<CarSettings | null>(() => {
     const saved = readStored(local, CAR_KEY, carSettingsSchema)
@@ -83,7 +85,7 @@ export function TripScreen({ findRoutes, findClimbs, searchElsewhere, loadPlaces
   const top = stack.at(-1)
   const loadIndex = useCallback(async () => (await loadPlaces()).index, [loadPlaces])
 
-  useEffect(() => writeStored(session, FORM_KEY, form), [form])
+  useEffect(() => writeStored(session, FORM_KEY, storableForm(form)), [form])
 
   const { from, to, round, startPercent } = form
   const samePlace = from !== null && to !== null && isSamePlace(from, to)
@@ -124,7 +126,7 @@ export function TripScreen({ findRoutes, findClimbs, searchElsewhere, loadPlaces
     () => baseTrip && { ...baseTrip, startPercent, climb: climbs && rate !== null ? { parts: climbs, climbPercentPer100m: rate, descentPercentPer100m: rateBack } : null },
     [baseTrip, startPercent, climbs, rate, rateBack],
   )
-  const { stops, edited, undoable, apply, undo, forgetUndo } = usePlan(trip, JSON.stringify([from?.at, to?.at, round, form.routeIndex, startPercent, car]))
+  const { stops, edited, undoable, apply, undo, forgetUndo } = usePlan(trip, JSON.stringify([from?.at, to?.at, round, form.routeIndex, startPercent, car]), !isGps(from) && !isGps(to))
   const view = useMemo(() => (trip && stops ? { trip, stops, answer: answerOf(trip, stops), evaluation: evaluate(trip, stops), segments: segmentsOf(trip, stops) } : null), [trip, stops])
 
   const moved = useMemo(() => trip?.climb && stops && !edited && JSON.stringify(toRefs(autoPlan({ ...trip, climb: null }).stops)) !== JSON.stringify(toRefs(stops)), [trip, stops, edited])
@@ -194,13 +196,19 @@ export function TripScreen({ findRoutes, findClimbs, searchElsewhere, loadPlaces
   }
 
   /** ชื่อจากอำเภอใกล้สุด โหลดรายชื่อไม่ได้ก็ยังใช้พิกัดได้ */
-  async function pickAt(end: 'from' | 'to', at: LngLat) {
-    close()
-    const detail = await loadPlaces().then(
+  const areaOf = (at: LngLat) =>
+    loadPlaces().then(
       (places) => places.areaOf(at),
       () => '',
     )
-    dispatch({ type: 'place', end, place: { name: 'จุดที่เลือกบนแผนที่', detail, at } })
+  async function pickAt(end: 'from' | 'to', at: LngLat) {
+    close()
+    dispatch({ type: 'place', end, place: { name: 'จุดที่เลือกบนแผนที่', detail: await areaOf(at), at } })
+  }
+  const placeOf = async ({ at, accuracyM }: Located): Promise<Place> => ({ name: 'ตำแหน่งของฉัน', detail: `${await areaOf(at)} คลาดราว ${Math.ceil(accuracyM)} ม.`.trim(), at, accuracyM })
+  async function startHere(located: Located) {
+    close()
+    dispatch({ type: 'place', end: 'from', place: await placeOf(located) })
   }
 
   const track = useMemo(() => legs && createTrack(legs.map((l) => l.geometry)), [legs])
@@ -215,6 +223,7 @@ export function TripScreen({ findRoutes, findClimbs, searchElsewhere, loadPlaces
   const openLeg = planOpen && wide && card > 0 && card <= view.stops.length + 1 ? { fromKm: view.stops[card - 2]?.point.km ?? 0, toKm: view.stops[card - 1]?.point.km ?? view.trip.totalKm } : null
   const pickNear = picking === null ? null : ((picking === 'from' ? from : to)?.at ?? null)
   const ends = useMemo(() => [from, to].filter((p) => p !== null), [from, to])
+  const me = ends.find(isGps) ?? null
 
   const loading = outbound.status === 'loading' || inbound.status === 'loading'
   const broken = [outbound, inbound].find((l) => l.status !== 'ok' && l.status !== 'idle' && l.status !== 'loading')
@@ -431,7 +440,7 @@ export function TripScreen({ findRoutes, findClimbs, searchElsewhere, loadPlaces
         )}
 
         {(top?.kind === 'from' || top?.kind === 'to') && (
-          <PlaceSearch key={top.kind} title={top.kind === 'from' ? 'ออกจากที่ไหน' : 'จะไปที่ไหน'} loadIndex={loadIndex} searchElsewhere={searchElsewhere} onPick={pick(top.kind)} onPickOnMap={mapFailed ? null : pickOnMap(top.kind)} onClose={close} />
+          <PlaceSearch key={top.kind} title={top.kind === 'from' ? 'ออกจากที่ไหน' : 'จะไปที่ไหน'} loadIndex={loadIndex} searchElsewhere={searchElsewhere} onPick={pick(top.kind)} onPickOnMap={mapFailed ? null : pickOnMap(top.kind)} gps={top.kind === 'from' ? { locate, onLocated: (located) => void startHere(located) } : null} onClose={close} />
         )}
         {top?.kind === 'car' && (
           <CarSheet
@@ -496,6 +505,7 @@ export function TripScreen({ findRoutes, findClimbs, searchElsewhere, loadPlaces
                 onOpenStation={openStation}
                 styleUrl={mapStyleUrl}
                 ends={ends}
+                me={me}
                 track={track}
                 parts={mapParts}
                 open={openLeg}

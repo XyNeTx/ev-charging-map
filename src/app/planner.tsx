@@ -16,6 +16,7 @@ import { createElevationFinder } from '../features/routing/infrastructure/open-m
 import { createRouteFinder } from '../features/routing/infrastructure/osrm.ts'
 import { mergeStations, rejectedOsmIds } from '../features/stations/domain/merge.ts'
 import { candidateSchema, openFileSchema, osmFileSchema, stationSchema } from '../features/stations/domain/schema.ts'
+import { createLocator } from '../shared/browser/locate.ts'
 import { operatorApps, services } from '../shared/config.ts'
 
 const stations = mergeStations(
@@ -27,6 +28,7 @@ const stations = mergeStations(
 const vehicles = z.array(vehicleSchema).parse(vehiclesJson)
 const { find } = createRouteFinder({ baseUrl: services.osrmBaseUrl })
 const findClimbs = createClimbFinder(createElevationFinder({ baseUrl: services.elevationUrl }))
+const locate = createLocator()
 const searchElsewhere: SearchElsewhere = (text, signal) => geocode(text, { baseUrl: services.geocoderUrl, signal })
 
 let places: Promise<Places> | null = null
@@ -56,5 +58,5 @@ async function loadPlaces(): Promise<Places> {
 }
 
 export default function Planner() {
-  return <TripScreen findRoutes={find} findClimbs={findClimbs} searchElsewhere={searchElsewhere} loadPlaces={loadPlaces} stations={stations} vehicles={vehicles} operatorApps={operatorApps} mapStyleUrl={services.mapStyleUrl} reportUrl={services.reportUrl} />
+  return <TripScreen findRoutes={find} findClimbs={findClimbs} searchElsewhere={searchElsewhere} locate={locate} loadPlaces={loadPlaces} stations={stations} vehicles={vehicles} operatorApps={operatorApps} mapStyleUrl={services.mapStyleUrl} reportUrl={services.reportUrl} />
 }

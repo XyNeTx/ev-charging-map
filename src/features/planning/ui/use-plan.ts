@@ -9,18 +9,20 @@ const PLAN_KEY = 'plan'
 const session = () => window.sessionStorage
 const savedSchema = z.strictObject({ signature: z.string(), stops: stopRefsSchema })
 
-type Saved = { signature: string; edit: PlanEdit }
+/** keep = เก็บลงเครื่องได้ */
+type Saved = { signature: string; edit: PlanEdit; keep: boolean }
 
 function readSaved(): Saved | null {
   const saved = readStored(session, PLAN_KEY, savedSchema)
-  return saved && { signature: saved.signature, edit: { stops: saved.stops, undo: null } }
+  return saved && { signature: saved.signature, edit: { stops: saved.stops, undo: null }, keep: true }
 }
 
 /**
  * จุดแวะที่ผู้ใช้แก้ไว้ ใช้ได้เฉพาะกับ signature เดิม (สถานที่ เส้นทาง แบต และรถ) เปลี่ยนแล้วจัดใหม่ให้เอง
  * ความสูงไม่อยู่ใน signature เพราะมาช้ากว่าแผน และห้ามเปลี่ยนจุดที่ผู้ใช้เลือกเอง
+ * keep = false เมื่อ signature มีตำแหน่งจาก GPS ซึ่งห้ามเก็บลงเครื่อง
  */
-export function usePlan(trip: Trip | null, signature: string) {
+export function usePlan(trip: Trip | null, signature: string, keep: boolean) {
   const [saved, setSaved] = useState<Saved | null>(readSaved)
   const current = useMemo(() => {
     if (!trip) return null
@@ -32,19 +34,19 @@ export function usePlan(trip: Trip | null, signature: string) {
   }, [trip, signature, saved])
 
   useEffect(() => {
-    if (saved) writeStored(session, PLAN_KEY, { signature: saved.signature, stops: saved.edit.stops })
+    if (saved?.keep) writeStored(session, PLAN_KEY, { signature: saved.signature, stops: saved.edit.stops })
   }, [saved])
 
   const edit = current?.edit
   const apply = useCallback(
     (stops: readonly Stop[], message: string, tag: string) => {
-      if (edit) setSaved({ signature, edit: recordEdit(edit, stops, message, tag) })
+      if (edit) setSaved({ signature, edit: recordEdit(edit, stops, message, tag), keep })
     },
-    [edit, signature],
+    [edit, signature, keep],
   )
   const undo = useCallback(() => {
-    if (edit) setSaved({ signature, edit: undoEdit(edit) })
-  }, [edit, signature])
+    if (edit) setSaved({ signature, edit: undoEdit(edit), keep })
+  }, [edit, signature, keep])
   const forgetUndo = useCallback(() => setSaved((s) => s && { ...s, edit: { ...s.edit, undo: null } }), [])
   return { stops: current?.stops ?? null, edited: current?.edited ?? false, undoable: edit?.undo ?? null, apply, undo, forgetUndo }
 }

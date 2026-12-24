@@ -1,6 +1,9 @@
-import { Building2, BusFront, Landmark, MapPin, Plane, Search, ShoppingBag, Star, TrainFront, TreePalm, type LucideIcon } from 'lucide-react'
+import { Building2, BusFront, Landmark, LocateFixed, MapPin, Plane, Search, ShoppingBag, Star, TrainFront, TreePalm, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import type { Locate, Located } from '../../../shared/browser/locate.ts'
+import { LocateNotice, LocatePrivacy } from '../../../shared/ui/locate-notice.tsx'
 import { Sheet } from '../../../shared/ui/sheet.tsx'
+import { useLocate } from '../../../shared/ui/use-locate.ts'
 import type { Place } from '../domain/schema.ts'
 import { searchPlaces, type PlaceIndex } from '../domain/search.ts'
 
@@ -14,6 +17,8 @@ type Props = {
   onPick: (place: Place) => void
   /** ไม่มีแผนที่ = ไม่แสดงปุ่ม */
   onPickOnMap: (() => void) | null
+  /** null = ช่องนี้ใช้ตำแหน่งของผู้ใช้ไม่ได้ */
+  gps: { locate: Locate; onLocated: (located: Located) => void } | null
   onClose: () => void
 }
 
@@ -40,7 +45,7 @@ function PlaceIcon({ detail }: { detail: string }) {
 
 type Elsewhere = { text: string; status: 'loading' | 'failed' } | { text: string; status: 'done'; places: Place[] }
 
-export function PlaceSearch({ title, loadIndex, searchElsewhere, onPick, onPickOnMap, onClose }: Props) {
+export function PlaceSearch({ title, loadIndex, searchElsewhere, onPick, onPickOnMap, gps, onClose }: Props) {
   const [text, setText] = useState('')
   const [index, setIndex] = useState<PlaceIndex | null>(null)
   const [indexFailed, setIndexFailed] = useState(false)
@@ -116,11 +121,16 @@ export function PlaceSearch({ title, loadIndex, searchElsewhere, onPick, onPickO
           className="w-full min-w-0 bg-transparent py-3 outline-none placeholder:text-muted"
         />
       </label>
-      {onPickOnMap && query === '' && (
-        <button type="button" onClick={onPickOnMap} className="button-soft mt-3 w-full">
-          <MapPin aria-hidden size={22} />
-          แตะเลือกบนแผนที่
-        </button>
+      {query === '' && (
+        <div className="mt-3 grid gap-2">
+          {gps && <MyLocation {...gps} />}
+          {onPickOnMap && (
+            <button type="button" onClick={onPickOnMap} className="button-soft">
+              <MapPin aria-hidden size={22} />
+              แตะเลือกบนแผนที่
+            </button>
+          )}
+        </div>
       )}
       <ul ref={list} aria-label="ผลการค้นหา" className="mt-3 divide-y divide-line">
         {results.map((place) => (
@@ -151,5 +161,19 @@ export function PlaceSearch({ title, loadIndex, searchElsewhere, onPick, onPickO
         </>
       )}
     </Sheet>
+  )
+}
+
+function MyLocation({ locate, onLocated }: { locate: Locate; onLocated: (located: Located) => void }) {
+  const { state, start } = useLocate(locate, onLocated)
+  return (
+    <>
+      <button type="button" onClick={start} disabled={state.status === 'busy'} className="button-soft">
+        <LocateFixed aria-hidden size={22} />
+        ตำแหน่งของฉัน
+      </button>
+      <LocatePrivacy />
+      <LocateNotice state={state} onRetry={start} onPickOnMap={null} />
+    </>
   )
 }
