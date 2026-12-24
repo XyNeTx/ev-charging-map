@@ -8,7 +8,7 @@ import type { RouteOption } from '../src/features/routing/domain/route.ts'
 import { mergeStations } from '../src/features/stations/domain/merge.ts'
 import type { Station } from '../src/features/stations/domain/schema.ts'
 import { fallbackText } from '../src/features/planning/ui/point-text.ts'
-import { shortName, usableHeads } from '../src/features/stations/ui/labels.ts'
+import { shortName, staleNote, stationWarnings, usableHeads } from '../src/features/stations/ui/labels.ts'
 import { beside, northRoute, osmStation, reversed, station } from './builders.ts'
 
 const NOW = new Date('2026-12-23T12:00:00+07:00')
@@ -135,11 +135,19 @@ const named = (over: Partial<Station>) => mergeStations([station(over)], [], new
 
 const next = (arrive: number) => ({ point: pointAt(long, 330), driveKm: 60, arrive })
 
+const checked = (day: string) => named({ sources: [{ ...station().sources[0]!, checkedAt: `${day}T09:00:00+07:00` }] })
+
 describe('ข้อความของจุดชาร์จ', () => {
   test('จุดที่ไปต่อเมื่อชาร์จไม่ได้ ต่ำกว่าแบตสำรองหรือไม่พบจุดถือว่าเสี่ยง', () => {
     expect([15, 14.9, -1].map((a) => fallbackText(next(a), 15).risky)).toEqual([false, true, true])
     expect(fallbackText(next(1.4), 15).text).toContain('แบตจะเหลือ 1%')
     expect(fallbackText(null, 15).risky).toBe(true)
+  })
+  test('ข้อมูลเก่าบอกรวมครั้งเดียวพร้อมวันที่เก่าสุด ไม่นับเป็นคำเตือนของจุด', () => {
+    const old = checked('2024-05-31')
+    expect(staleNote([checked('2026-12-01'), checked('2025-01-02'), old], NOW)).toContain('31 พ.ค. 2024')
+    expect(staleNote([checked('2026-12-01')], NOW)).toBeNull()
+    expect(stationWarnings(old, 'CCS2')).toEqual([])
   })
   test('ตัดชื่อผู้ให้บริการที่นำหน้า', () => {
     expect(shortName(named({ name: 'PEA VOLTA ตาก', operator: 'PEA VOLTA' }))).toBe('ตาก')

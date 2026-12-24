@@ -3,7 +3,7 @@ import { useId } from 'react'
 import { Caution, Diamond } from '../../../shared/ui/caution.tsx'
 import { Sheet } from '../../../shared/ui/sheet.tsx'
 import { canUse } from '../../stations/domain/usable.ts'
-import { shortName } from '../../stations/ui/labels.ts'
+import { dataDate, shortName } from '../../stations/ui/labels.ts'
 import { StationFacts } from '../../stations/ui/station-facts.tsx'
 import { StationLinks, type OperatorApp } from '../../stations/ui/station-links.tsx'
 import type { OnRoute } from '../domain/along.ts'
@@ -39,7 +39,10 @@ export function StopSheet({ trip, point, arrive, chargeTo, maxDcKw, apps, onChar
   return (
     <Sheet title={shortName(station)} tone="info" onClose={onClose}>
       <div className="grid gap-4">
-        <p className="text-muted">{whereText(point, trip)}</p>
+        <p className="text-muted">
+          <span className="block">{whereText(point, trip)}</span>
+          <span className="block">{dataDate(station)}</span>
+        </p>
         {warnings.length > 0 && (
           <Caution>
             <ul>

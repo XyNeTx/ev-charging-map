@@ -5,7 +5,7 @@ import type { nextIfUnavailable } from '../domain/fallback.ts'
 import type { Trip } from '../domain/trip.ts'
 
 export const pointWarnings = (point: OnRoute, trip: Trip) => [
-  ...stationWarnings(point.station, trip.dcConnector, trip.now),
+  ...stationWarnings(point.station, trip.dcConnector),
   ...(point.backup ? [`ห่างจากเส้นทาง ${point.offKm.toFixed(1)} กม.`] : []),
 ]
 

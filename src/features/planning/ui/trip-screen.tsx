@@ -31,7 +31,7 @@ import { CarSheet } from './car-sheet.tsx'
 import { ChangeSheet } from './change-sheet.tsx'
 import { PlanScreen } from './plan-screen.tsx'
 import { StopSheet } from './stop-sheet.tsx'
-import { answerText, Credits, LookupBusy, LookupFailed, RouteNotices, UnverifiedNotice } from './trip-answer.tsx'
+import { answerText, Credits, LookupBusy, LookupFailed, RouteNotices, StaleNotice, UnverifiedNotice } from './trip-answer.tsx'
 import { CarButton, PlaceField, RoundTripSwitch, RouteChoice, StartPercentSlider } from './trip-fields.tsx'
 import { UndoToast } from './undo-toast.tsx'
 import { usePlan } from './use-plan.ts'
@@ -311,6 +311,7 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
               <>
                 {mapNotice}
                 <UnverifiedNotice stops={view.stops} />
+                <StaleNotice stops={view.stops} now={now} />
                 {notices}
               </>
             }

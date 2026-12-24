@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Sheet } from '../../../shared/ui/sheet.tsx'
+import { staleNote } from '../../stations/ui/labels.ts'
 import { changeOptions, NO_FILTER, passes, type ChangeOption, type StationFilter } from '../application/plan-view.ts'
 import type { OnRoute } from '../domain/along.ts'
 import type { Stop, Trip } from '../domain/trip.ts'
@@ -13,6 +14,10 @@ export function ChangeSheet({ trip, stops, index, onPick, onClose }: Props) {
   const shown = options.filter((o) => passes(o.point.station, trip.dcConnector, filter))
   const operators = [...new Set(options.flatMap((o) => (o.point.station.operator === null ? [] : [o.point.station.operator])))].toSorted((a, b) => a.localeCompare(b, 'th'))
   const current = stops[index]?.point
+  const stale = staleNote(
+    options.map((o) => o.point.station),
+    trip.now,
+  )
   const toggles = [
     { key: 'hub', label: '4 หัวขึ้นไป' },
     { key: 'fast', label: '150 kW ขึ้นไป' },
@@ -62,6 +67,7 @@ export function ChangeSheet({ trip, stops, index, onPick, onClose }: Props) {
         )}
       </fieldset>
       <output className="mt-4 block text-note text-muted">{shown.length === 0 ? 'ไม่มีจุดที่ตรงกับตัวกรอง ลองเอาตัวกรองออก' : `${shown.length} จุด`}</output>
+      {stale && <p className="text-note text-muted">{stale}</p>}
       {list(
         'ไปถึงสบายๆ',
         'เรียงจากไกลสุดก่อน',

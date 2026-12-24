@@ -27,11 +27,10 @@ const describeCharger = ({ connector, kw, count }: Charger) => [connectorName(co
 export const describeChargers = (chargers: readonly Charger[]) => (chargers.length === 0 ? 'ไม่ทราบชนิดหัว' : chargers.map(describeCharger).join(', '))
 
 /** เรื่องที่ผู้ใช้ต้องรู้ก่อนเลือกจุดนี้ */
-export function stationWarnings(s: MapStation, connector: Connector | null, now: Date): string[] {
+export function stationWarnings(s: MapStation, connector: Connector | null): string[] {
   const warnings: string[] = []
   if (!s.verified) warnings.push('ยังไม่ยืนยันว่ามีจริง')
   else if (s.station.status === 'unavailable') warnings.push('ใช้ไม่ได้ตอนตรวจล่าสุด')
-  else if (isStale(s.station, now)) warnings.push('ข้อมูลเก่า เช็กในแอปก่อนไป')
   if (s.access === null) warnings.push('ไม่แน่ใจว่าคนทั่วไปใช้ได้')
   if (s.access === 'customer') warnings.push('เฉพาะลูกค้าของสถานที่')
   if (s.access === 'restricted') warnings.push('ไม่เปิดให้คนทั่วไป')
@@ -40,6 +39,12 @@ export function stationWarnings(s: MapStation, connector: Connector | null, now:
 }
 
 const thaiDate = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short', year: 'numeric', calendar: 'gregory', timeZone: 'Asia/Bangkok' })
+
+/** บอกรวมครั้งเดียวต่อหน้า เพราะข้อมูลส่วนใหญ่เก่าพร้อมกัน ใส่ทุกจุดแล้วคำเตือนอื่นจะไม่เด่น */
+export function staleNote(stations: readonly MapStation[], now: Date): string | null {
+  const dates = stations.flatMap((s) => (s.verified && isStale(s.station, now) ? [checkedOn(s.station).getTime()] : []))
+  return dates.length === 0 ? null : `ข้อมูลจุดชาร์จตรวจไว้ตั้งแต่ ${thaiDate.format(Math.min(...dates))} เช็กในแอปผู้ให้บริการก่อนออก`
+}
 
 export function dataDate(s: MapStation): string {
   if (s.verified) return `ตรวจล่าสุด ${thaiDate.format(checkedOn(s.station))}`
