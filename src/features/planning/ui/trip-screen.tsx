@@ -123,6 +123,8 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
   const [mapFailed, setMapFailed] = useState(false)
   const wide = useMedia(WIDE)
   const picking = top?.kind === 'pick' && !mapFailed ? top.end : null
+  /** จุดที่แตะไว้ รอกดยืนยัน */
+  const [spot, setSpot] = useState<LngLat | null>(null)
   const mapOpen = !mapFailed && (picking !== null || (planOpen && stack.some((o) => o.kind === 'map')))
   const mapVisible = wide || mapOpen
   const [mapUsed, setMapUsed] = useState(mapVisible)
@@ -157,7 +159,10 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
   }
   const failMap = useCallback(() => setMapFailed(true), [])
   /** ปิดแผ่นค้นหาแล้วค่อยเข้าโหมดเลือก เพื่อให้ back ครั้งเดียวยกเลิกได้ */
-  const pickOnMap = (end: 'from' | 'to') => () => replace({ kind: 'pick', end })
+  const pickOnMap = (end: 'from' | 'to') => () => {
+    setSpot(null)
+    replace({ kind: 'pick', end })
+  }
   async function pickExample(name: string) {
     const { index } = await loadPlaces()
     const place = exactPlaces(index, `${name} ตัวเมือง${name}`)[0]
@@ -183,6 +188,7 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
   const pins = useMemo(() => (planOpen ? stopPins(view.stops) : []), [planOpen, view])
   const dots = useMemo(() => (planOpen ? stationDots(view.trip, view.stops) : []), [planOpen, view])
   const openLeg = planOpen && expanded !== null && expanded <= view.stops.length ? { fromKm: view.stops[expanded - 1]?.point.km ?? 0, toKm: view.stops[expanded]?.point.km ?? view.trip.totalKm } : null
+  const pickNear = picking === null ? null : ((picking === 'from' ? from : to)?.at ?? null)
   const ends = useMemo(() => [from, to].filter((p) => p !== null), [from, to])
 
   const loading = outbound.status === 'loading' || inbound.status === 'loading'
@@ -216,11 +222,19 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
     <div className={`shell ${mapOnly ? 'shell-show-map' : ''}`}>
       <div ref={panel} className="shell-panel">
         {picking && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b-3 border-ink bg-surface py-2.5 pr-3 pl-5 font-medium">
-            <output className="min-w-0 flex-1">{`แตะแผนที่เพื่อเลือก${picking === 'from' ? 'ต้นทาง' : 'ปลายทาง'}`}</output>
-            <button type="button" onClick={close} className="button-soft">
-              ยกเลิก
-            </button>
+          <div className="grid gap-3 border-b-3 border-ink bg-surface px-4 py-3">
+            <output className="font-medium">
+              {spot ? 'แตะที่อื่นเพื่อเปลี่ยน' : `แตะแผนที่เพื่อเลือก${picking === 'from' ? 'ต้นทาง' : 'ปลายทาง'}`}
+              <span className="block text-note text-muted">ซูมเข้าก่อนแตะ จุดจะแม่นขึ้น</span>
+            </output>
+            <div className="flex flex-wrap gap-2.5">
+              <button type="button" onClick={close} className="button-soft flex-1">
+                ยกเลิก
+              </button>
+              <button type="button" disabled={!spot} onClick={() => spot && void pickAt(picking, spot)} className="button-soft flex-1 bg-caution! disabled:opacity-50">
+                ใช้จุดนี้
+              </button>
+            </div>
           </div>
         )}
         <main hidden={planOpen || mapOnly} className="scenery flex min-h-full flex-col">
@@ -395,7 +409,9 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
                 routeKey={go ? `${from?.at.join()} ${to?.at.join()} ${form.routeIndex} ${legs?.length ?? 0}` : ''}
                 visible={mapVisible}
                 picking={picking !== null}
-                onPick={(at) => picking && void pickAt(picking, at)}
+                pickNear={pickNear}
+                spot={picking === null ? null : spot}
+                onPick={setSpot}
                 onOpenStop={(number) => {
                   const stop = view?.stops[number - 1]
                   if (stop) open({ kind: 'station', point: stop.point })

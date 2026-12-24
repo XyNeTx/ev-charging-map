@@ -1,6 +1,6 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { AttributionControl, Layer, Map as MapView, Marker, Source, type MapRef } from '@vis.gl/react-maplibre'
-import { Car } from 'lucide-react'
+import { Car, MapPin } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { LngLat } from '../../../shared/geo/distance.ts'
 import { boundsOf, pointAtKm, sliceTrack, type Bounds, type Track } from '../../../shared/geo/track.ts'
@@ -36,6 +36,10 @@ export type TripMapProps = {
   /** false = ถูกแผงบังอยู่ */
   visible: boolean
   picking: boolean
+  /** ที่เดิมของช่องที่กำลังเลือก null = เริ่มจากทั้งประเทศ */
+  pickNear: LngLat | null
+  /** จุดที่แตะไว้ ยังไม่ยืนยัน */
+  spot: LngLat | null
   onPick: (at: LngLat) => void
   onOpenStop: (number: number) => void
   onFail: () => void
@@ -43,7 +47,7 @@ export type TripMapProps = {
 
 const lines = (parts: LngLat[][]) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'MultiLineString' as const, coordinates: parts.map((l) => l.map((p) => [...p])) } })
 
-export function TripMap({ styleUrl, ends, track, parts, open, pins, dots, planning, routeKey, visible, picking, onPick, onOpenStop, onFail }: TripMapProps) {
+export function TripMap({ styleUrl, ends, track, parts, open, pins, dots, planning, routeKey, visible, picking, pickNear, spot, onPick, onOpenStop, onFail }: TripMapProps) {
   const map = useRef<MapRef>(null)
   /** style พร้อม เริ่มซูมและวาดเส้นได้ ไม่ต้องรอภาพแผนที่ครบ */
   const [ready, setReady] = useState(false)
@@ -64,9 +68,10 @@ export function TripMap({ styleUrl, ends, track, parts, open, pins, dots, planni
   )
 
   const focus = useMemo(() => {
+    if (picking) return (pickNear && boundsOf([pickNear])) ?? THAILAND
     const shown = opened.length > 0 ? opened.flat() : track ? track.legs.flatMap((l) => l.line) : ends.map((e) => e.at)
     return boundsOf(shown) ?? THAILAND
-  }, [opened, track, ends])
+  }, [opened, track, ends, picking, pickNear])
   const focusKey = `${focus.join()} ${visible}`
   const fitted = useRef('')
   useEffect(() => {
@@ -136,6 +141,11 @@ export function TripMap({ styleUrl, ends, track, parts, open, pins, dots, planni
           </span>
         </Marker>
       ))}
+      {spot && (
+        <Marker longitude={spot[0]} latitude={spot[1]} anchor="bottom" style={{ pointerEvents: 'none' }}>
+          <MapPin aria-hidden size={44} className="fill-caution text-ink" />
+        </Marker>
+      )}
       {pins
         .filter((p) => p.km <= shownKm)
         .map(({ key, at, verified, numbers }) => (
