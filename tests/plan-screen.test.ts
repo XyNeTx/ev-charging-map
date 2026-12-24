@@ -98,6 +98,13 @@ describe('แบตน้อย', () => {
     expect(answerOf(low, [])).toMatchObject({ kind: 'charge-first', first: { point: { station: { key: 'k8' } } } })
     expect(answerText(answerOf(low, []), 'ปลายทาง', 15).note).toMatch(/^ไปชาร์จที่ .* ก่อน อีก \d+\.\d กม\. ถึงแล้วแบตเหลือ 1[23]%$/)
   })
+  test('ไม่มีจุดที่รู้ชนิดหัวในระยะ บอกจุดที่น่าจะใช้ได้พร้อมคำเตือน มีแล้วบอกจุดที่รู้ก่อน', () => {
+    const likely = at(5, { operator: 'EV Station PluZ', chargers: [] })
+    const only = answerOf(tripOf(500, [likely, at(250)], { startPercent: 15 }), [])
+    expect(only).toMatchObject({ kind: 'charge-first', first: { likely: true, point: { station: { key: 'k5' } } } })
+    expect(answerText(only, 'ปลายทาง', 15).note).toMatch(/น่าจะมี CCS2 แต่ยังไม่ยืนยัน เช็กในแอปก่อนไป$/)
+    expect(answerOf(tripOf(500, [likely, at(8), at(250)], { startPercent: 15 }), [])).toMatchObject({ first: { likely: false, point: { station: { key: 'k8' } } } })
+  })
   test('แวะจุดนั้นแล้วแผนใช้ได้ ไม่บอกว่าไปไม่ถึงอีก', () => {
     const stops = placeStop(low, [], null, pointAt(low, 8))
     expect(kms(stops)).toEqual([8, 250])

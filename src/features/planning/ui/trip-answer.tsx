@@ -99,7 +99,7 @@ export function answerText(answer: Answer, end: string, reserve: number): Answer
   const bad = { tone: 'danger', why: null } as const
   if (answer.kind === 'charge-first') {
     const { first } = answer
-    return { ...bad, title: 'แบตน้อยเกินไป', note: first ? `ไปชาร์จที่ ${shortName(first.point.station)} ก่อน อีก ${first.km.toFixed(1)} กม. ถึงแล้วแบตเหลือ ${shownPercent(first.arrive)}%${stationNotes(first.point.station)}` : 'ไปไม่ถึงจุดชาร์จที่เรารู้จัก ชาร์จก่อนออกเดินทาง' }
+    return { ...bad, title: 'แบตน้อยเกินไป', note: first ? `ไปชาร์จที่ ${shortName(first.point.station)} ก่อน อีก ${first.km.toFixed(1)} กม. ถึงแล้วแบตเหลือ ${shownPercent(first.arrive)}%${first.likely ? ' น่าจะมี CCS2 แต่ยังไม่ยืนยัน เช็กในแอปก่อนไป' : ''}${stationNotes(first.point.station)}` : 'ไปไม่ถึงจุดชาร์จที่เรารู้จัก ชาร์จก่อนออกเดินทาง' }
   }
   if (answer.kind === 'charge-more') return { ...bad, title: 'ชาร์จน้อยเกินไป', note: `ชาร์จที่จุดแวะที่ ${answer.number} ให้มากขึ้น จะไปต่อได้` }
   if (answer.kind === 'stuck') return { ...bad, title: `ไปได้ถึง กม. ${answer.km.toFixed(0)}`, note: 'หลังจากนี้เราไม่พบจุดชาร์จ อาจมีจุดที่เรายังไม่รู้' }
