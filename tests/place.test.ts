@@ -3,8 +3,8 @@ import { mergeStations, withPlaces } from '../src/features/stations/domain/merge
 import { createSurroundings, hasFood, kindFromName, type PlaceKind, type Spot } from '../src/features/stations/domain/place.ts'
 import type { Station } from '../src/features/stations/domain/schema.ts'
 import { canAdd } from '../src/features/stations/domain/usable.ts'
-import { chainSpots, osmSpots, osmVenues, shopName, spotKind } from '../src/features/stations/infrastructure/nearby.ts'
-import { accessNote, stationWarnings, waitText } from '../src/features/stations/ui/labels.ts'
+import { chainSpots, osmSpots, osmVenues, shopName, simpleHours, spotKind } from '../src/features/stations/infrastructure/nearby.ts'
+import { accessNote, shopHours, stationWarnings, waitText } from '../src/features/stations/ui/labels.ts'
 import type { LngLat } from '../src/shared/geo/distance.ts'
 import { beside, station } from './builders.ts'
 
@@ -13,7 +13,7 @@ const east = (meters: number): LngLat => {
   const { lng, lat } = beside(0, meters / 1000)
   return [lng, lat]
 }
-const spot = (kind: Spot['kind'], name: string | null, meters: number): Spot => ({ kind, name, at: east(meters) })
+const spot = (kind: Spot['kind'], name: string | null, meters: number, hours: string | null = null): Spot => ({ kind, name, at: east(meters), hours })
 
 describe('ประเภทสถานที่จากชื่อ', () => {
   test.each<[string, PlaceKind | null]>([
@@ -33,6 +33,8 @@ describe('ประเภทสถานที่จากชื่อ', () => {
     expect(kindFromName(name, null)).toBe(kind)
   })
 })
+
+const hoursOf = (...spots: Spot[]) => createSurroundings(spots)(HERE, null).nearby.map((n) => [n.name, n.meters, n.hours])
 
 describe('สิ่งที่อยู่รอบจุดชาร์จ', () => {
   const around = createSurroundings([spot('gas', 'PTT', 60), spot('convenience', '7-Eleven', 40), spot('convenience', '7-Eleven', 90), spot('convenience', 'CJ', 100), spot('convenience', 'FamilyMart', 110), spot('cafe', null, 120), spot('cafe', null, 130), spot('food', 'KFC', 160)])
@@ -57,7 +59,19 @@ describe('สิ่งที่อยู่รอบจุดชาร์จ', (
     expect(around(HERE, null, 'Shell Recharge')).toMatchObject({ place: 'gas', sure: false })
   })
   test('ร้านไม่มีชื่อที่อยู่ตรงเดียวกับร้านที่มีชื่อ ไม่ขึ้นซ้ำ', () => {
-    expect(createSurroundings([spot('cafe', null, 50), spot('cafe', 'Starbucks', 55)])(HERE, null).nearby).toEqual([{ kind: 'cafe', name: 'Starbucks', meters: 55 }])
+    expect(createSurroundings([spot('cafe', null, 50), spot('cafe', 'Starbucks', 55)])(HERE, null).nearby).toEqual([{ kind: 'cafe', name: 'Starbucks', meters: 55, hours: null }])
+  })
+  test('ร้านเดียวกันจากสองแหล่งใน 15 ม. ใช้เวลาจากอันที่รู้', () => {
+    expect(hoursOf(spot('cafe', 'Starbucks', 50), spot('cafe', 'Starbucks', 60, '08:00-22:00'))).toEqual([['Starbucks', 50, '08:00-22:00']])
+    expect(hoursOf(spot('cafe', null, 50, '24/7'), spot('cafe', 'Starbucks', 55))).toEqual([['Starbucks', 55, '24/7']])
+  })
+  test('เวลาขัดกันไม่เดา และไม่ยืมเวลาของร้านอื่น', () => {
+    expect(hoursOf(spot('cafe', 'Starbucks', 50, '08:00-20:00'), spot('cafe', 'Starbucks', 55, '08:00-22:00'))).toEqual([['Starbucks', 50, null]])
+    expect(hoursOf(spot('cafe', 'Starbucks', 50), spot('cafe', 'Starbucks', 90, '08:00-22:00'), spot('food', null, 50, '24/7'), spot('cafe', 'Doi', 52, '09:00-17:00'))).toEqual([
+      ['Starbucks', 50, null],
+      [null, 50, '24/7'],
+      ['Doi', 52, '09:00-17:00'],
+    ])
   })
 })
 
@@ -75,13 +89,33 @@ describe('ร้านจากแหล่งข้อมูล', () => {
   })
   test('อ่านเฉพาะชนิดที่ใช้', () => {
     expect([{ amenity: 'fuel' }, { shop: 'supermarket' }, { amenity: 'fast_food' }, { tourism: 'hotel' }, { amenity: 'pharmacy' }].map(spotKind)).toEqual(['gas', 'mall', 'food', 'hotel', null])
-    expect(chainSpots([{ properties: { shop: 'convenience', brand: '7-Eleven' }, geometry: { coordinates: [100, 14] } }, { properties: { shop: 'convenience' }, geometry: null }])).toEqual([{ kind: 'convenience', name: '7-Eleven', at: [100, 14] }])
-    expect(osmSpots([{ tags: { 'amenity': 'cafe', 'name': 'Doi', 'name:th': 'ดอย' }, center: { lat: 14, lon: 100 } }])).toEqual([{ kind: 'cafe', name: 'ดอย', at: [100, 14] }])
+    expect(chainSpots([{ properties: { shop: 'convenience', brand: '7-Eleven' }, geometry: { coordinates: [100, 14] } }, { properties: { shop: 'convenience' }, geometry: null }])).toEqual([{ kind: 'convenience', name: '7-Eleven', at: [100, 14], hours: null }])
+    expect(osmSpots([{ tags: { 'amenity': 'cafe', 'name': 'Doi', 'name:th': 'ดอย' }, center: { lat: 14, lon: 100 } }])).toEqual([{ kind: 'cafe', name: 'ดอย', at: [100, 14], hours: null }])
+    expect(osmSpots([{ tags: { amenity: 'cafe', opening_hours: 'Mo-Su 07:00-19:00' }, lat: 14, lon: 100 }])[0]?.hours).toBe('07:00-19:00')
+  })
+  test.each<[string | undefined, string | null]>([
+    ['Mo-Su 08:00-22:00', '08:00-22:00'],
+    ['08:00-22:00', '08:00-22:00'],
+    ['17:00-02:00', '17:00-02:00'],
+    ['24/7', '24/7'],
+    ['Mo-Su 00:00-24:00', '24/7'],
+    ['00:00-23:59', '24/7'],
+    ['Mo-Fr 08:00-17:00; Sa 09:00-12:00', null],
+    ['Mo-Su 08:00-22:00; PH off', null],
+    ['Mo-Fr 08:00-17:00', null],
+    ['08:00-12:00,13:00-17:00', null],
+    ['8:00-22:00', null],
+    ['08:00-25:00', null],
+    ['00:00-00:00', null],
+    ['sunrise-sunset', null],
+    [undefined, null],
+  ])('เวลาเปิด %s → %s', (value, hours) => {
+    expect(simpleHours(value)).toBe(hours)
   })
 })
 
 const placed = (place: PlaceKind | null, over: Partial<Station> = {}, sure = true) =>
-  withPlaces(mergeStations([station({ access: null, ...over })], [], new Set()), { license: 'ODbL 1.0, © OpenStreetMap contributors', sources: [], stations: [['test-a', place, sure, [['convenience', '7-Eleven', 40], ['toilet', null, 50]]]] })[0]!
+  withPlaces(mergeStations([station({ access: null, ...over })], [], new Set()), { license: 'ODbL 1.0, © OpenStreetMap contributors', sources: [], stations: [['test-a', place, sure, [['convenience', '7-Eleven', 40, '24/7'], ['toilet', null, 50, null]]]] })[0]!
 
 describe('ใครเข้าได้และมีอะไรทำระหว่างรอ', () => {
   test('ปั๊ม ห้าง และร้านสะดวกซื้อ คนทั่วไปเข้าได้ จึงไม่เตือน', () => {
@@ -109,9 +143,13 @@ describe('ใครเข้าได้และมีอะไรทำระ�
     expect(stationWarnings(tesla, 'CCS2')).toEqual(['เฉพาะรถ Tesla'])
     expect(canAdd(tesla, 'CCS2')).toBe(false)
   })
+  test('เวลาเปิดของร้านจากไฟล์', () => {
+    expect(placed('gas').nearby.map((n) => n.hours)).toEqual(['24/7', null])
+    expect([shopHours('24/7'), shopHours('08:00-22:00')]).toEqual(['เปิดตลอด 24 ชม.', 'เปิด 08:00-22:00'])
+  })
   test('ข้อความสั้นในการ์ดจุดแวะ และจุดที่มีของกิน', () => {
     expect(waitText(placed('gas'))).toBe('ปั๊มน้ำมัน ใกล้ๆ มี 7-Eleven, ห้องน้ำ')
     expect(waitText({ ...placed(null), nearby: [] })).toBeNull()
-    expect([hasFood(placed('office')), hasFood({ place: 'office', sure: true, nearby: [{ kind: 'toilet', name: null, meters: 9 }] }), hasFood({ place: 'office', sure: true, nearby: [{ kind: 'mall', name: 'MUJI', meters: 9 }] }), hasFood({ place: 'mall', sure: true, nearby: [] })]).toEqual([true, false, false, true])
+    expect([hasFood(placed('office')), hasFood({ place: 'office', sure: true, nearby: [{ kind: 'toilet', name: null, meters: 9, hours: null }] }), hasFood({ place: 'office', sure: true, nearby: [{ kind: 'mall', name: 'MUJI', meters: 9, hours: null }] }), hasFood({ place: 'mall', sure: true, nearby: [] })]).toEqual([true, false, false, true])
   })
 })

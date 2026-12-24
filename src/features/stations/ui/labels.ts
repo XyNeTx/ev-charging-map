@@ -108,6 +108,9 @@ const DAYS: readonly (readonly [RegExp, string])[] = [[/Mo-Su/g, 'ทุกว�
 /** เวลาเปิดแบบ OSM เป็นภาษาไทย เช่น "Mo-Su 08:00-16:00; PH off" */
 export const hoursText = (openHours: string) => (openHours.includes('24/7') ? 'ตลอด 24 ชม.' : DAYS.reduce((text, [code, thai]) => text.replace(code, thai), openHours))
 
+/** เวลาเปิดของร้าน รูปแบบมีแค่ที่ simpleHours คืนมา */
+export const shopHours = (hours: string) => (hours === '24/7' ? 'เปิดตลอด 24 ชม.' : `เปิด ${hours}`)
+
 /** เรื่องที่ผู้ใช้ต้องรู้ก่อนเลือกจุดนี้ */
 export function stationWarnings(s: MapStation, connector: Connector | null): string[] {
   const warnings: string[] = []

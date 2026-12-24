@@ -24,9 +24,9 @@ const stations = withPlaces(merged, {
   license: 'ODbL 1.0, © OpenStreetMap contributors',
   sources: [],
   stations: [
-    ['fast', 'gas', true, [['convenience', '7-Eleven', 40]]],
+    ['fast', 'gas', true, [['convenience', '7-Eleven', 40, null]]],
     ['slow', 'mall', true, []],
-    ['cabinet', 'gas', false, [['toilet', null, 20]]],
+    ['cabinet', 'gas', false, [['toilet', null, 20, null]]],
     ['hotel', 'hotel', true, []],
   ],
 })

@@ -51,7 +51,7 @@ const around = createSurroundings(spots, venues)
 const all = mergeStations(stations, osm.stations, rejectedOsmIds(candidates), open.stations)
 const rows = all.map((s) => {
   const { place, sure, nearby } = around([s.lng, s.lat], known(s), s.operator ?? s.name)
-  return [s.key, place, sure, nearby.map(({ kind, name, meters }) => [kind, name, meters])]
+  return [s.key, place, sure, nearby.map(({ kind, name, meters, hours }) => [kind, name, meters, hours])]
 })
 const { stations: checked, ...head } = stationPlacesFileSchema.parse({
   license: 'ODbL 1.0, © OpenStreetMap contributors',

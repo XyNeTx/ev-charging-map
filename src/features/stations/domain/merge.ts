@@ -151,6 +151,6 @@ export function mergeStations(stations: readonly Station[], osm: readonly OsmSta
 
 /** เติมประเภทสถานที่และร้านรอบๆ จุดที่ยังไม่มีในไฟล์คงเป็นไม่รู้ */
 export function withPlaces(stations: readonly MapStation[], file: StationPlacesFile): MapStation[] {
-  const known = new Map(file.stations.map(([key, place, sure, nearby]) => [key, { place, sure, nearby: nearby.map(([kind, name, meters]) => ({ kind, name, meters })) }]))
+  const known = new Map(file.stations.map(([key, place, sure, nearby]) => [key, { place, sure, nearby: nearby.map(([kind, name, meters, hours]) => ({ kind, name, meters, hours })) }]))
   return stations.map((s) => ({ ...s, ...known.get(s.key) }))
 }

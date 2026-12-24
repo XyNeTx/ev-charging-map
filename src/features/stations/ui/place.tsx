@@ -1,7 +1,7 @@
 import { BedDouble, Building, Building2, Car, Coffee, Fuel, GraduationCap, Hospital, Landmark, ShoppingBag, Store, Toilet, Utensils, type LucideIcon } from 'lucide-react'
 import type { MapStation } from '../domain/merge.ts'
 import { inPublicPlace, type PlaceKind, type ShopKind } from '../domain/place.ts'
-import { accessNote, placeName, SHOP_NAMES } from './labels.ts'
+import { accessNote, placeName, SHOP_NAMES, shopHours } from './labels.ts'
 
 const PLACE_ICONS: Record<PlaceKind, LucideIcon> = { gas: Fuel, mall: ShoppingBag, convenience: Store, hotel: BedDouble, food: Utensils, dealer: Car, office: Building2, condo: Building, hospital: Hospital, school: GraduationCap, temple: Landmark }
 const SHOP_ICONS: Record<ShopKind, LucideIcon> = { convenience: Store, mall: ShoppingBag, cafe: Coffee, food: Utensils, toilet: Toilet }
@@ -27,18 +27,21 @@ export function PlaceCard({ station: s }: { station: MapStation }) {
         <section>
           <h3 className="text-lead font-semibold">ระหว่างรอชาร์จ</h3>
           <ul className="divide-y divide-line">
-            {s.nearby.map(({ kind, name, meters }) => {
+            {s.nearby.map(({ kind, name, meters, hours }) => {
               const ShopIcon = SHOP_ICONS[kind]
               return (
                 <li key={`${kind} ${name} ${meters}`} className="flex items-center gap-2.5 py-2">
                   <ShopIcon aria-hidden size={20} className="shrink-0 text-info" />
-                  <span className="min-w-0 flex-1 font-medium">{name ?? SHOP_NAMES[kind]}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">{name ?? SHOP_NAMES[kind]}</span>
+                    {hours !== null && <span className="block text-note text-muted">{shopHours(hours)}</span>}
+                  </span>
                   <span className="text-note text-muted">{`${meters} ม.`}</span>
                 </li>
               )
             })}
           </ul>
-          <p className="text-note text-muted">ระยะเส้นตรง เราไม่รู้เวลาเปิดปิดของร้าน</p>
+          <p className="text-note text-muted">ระยะเส้นตรง ร้านที่ไม่มีเวลาคือเราไม่รู้</p>
         </section>
       )}
     </>
