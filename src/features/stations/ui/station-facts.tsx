@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { MapStation } from '../domain/merge.ts'
 import type { Connector } from '../domain/schema.ts'
 import { matchingChargers } from '../domain/usable.ts'
-import { accessNote, dataDate, describeChargers } from './labels.ts'
+import { accessNote, dataDate, describeChargers, hoursText } from './labels.ts'
 
 const UNKNOWN = 'ไม่ทราบ'
 
@@ -25,7 +25,7 @@ export function StationFacts({ station: s, connector, maxDcKw, road }: Props) {
       <Fact name="หัวชาร์จ">{describeChargers(s.chargers)}</Fact>
       {connector !== null && <Fact name="กำลังที่รถใช้ได้">{chargingPower(s, connector, maxDcKw)}</Fact>}
       <Fact name="การเข้าใช้">{accessNote(s)}</Fact>
-      <Fact name="เวลาเปิด">{s.openHours ?? UNKNOWN}</Fact>
+      <Fact name="เวลาเปิด">{s.openHours === null ? UNKNOWN : hoursText(s.openHours)}</Fact>
       <Fact name="ที่มา">
         {dataDate(s)}
         {own ? (

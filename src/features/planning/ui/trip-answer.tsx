@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { FetchFailure } from '../../../shared/http/fetch-json.ts'
 import { Caution } from '../../../shared/ui/caution.tsx'
 import { connectorUnknown } from '../../stations/domain/usable.ts'
-import { staleNote } from '../../stations/ui/labels.ts'
+import { shortName, staleNote } from '../../stations/ui/labels.ts'
 import type { RouteOption } from '../../routing/domain/route.ts'
 import type { Answer } from '../application/plan-view.ts'
 import { shownPercent } from '../domain/battery.ts'
@@ -96,7 +96,11 @@ export function answerText(answer: Answer, end: string, reserve: number): Answer
     return { title: `${must ? 'ต้อง' : ''}แวะชาร์จ ${answer.stops} ครั้ง`, why: without(answer.alone), note: `แวะแล้ว${note}`, tone: 'charge' }
   }
   const bad = { tone: 'danger', why: null } as const
-  if (answer.kind === 'charge-first') return { ...bad, title: 'แบตน้อยเกินไป', note: 'ไปไม่ถึงจุดชาร์จที่เรารู้จัก ชาร์จก่อนออกเดินทาง' }
+  if (answer.kind === 'charge-first') {
+    const { first } = answer
+    return { ...bad, title: 'แบตน้อยเกินไป', note: first ? `ไปชาร์จที่ ${shortName(first.point.station)} ก่อน อีก ${first.km.toFixed(1)} กม. ถึงแล้วแบตเหลือ ${shownPercent(first.arrive)}%` : 'ไปไม่ถึงจุดชาร์จที่เรารู้จัก ชาร์จก่อนออกเดินทาง' }
+  }
+  if (answer.kind === 'charge-more') return { ...bad, title: 'ชาร์จน้อยเกินไป', note: `ชาร์จที่จุดแวะที่ ${answer.number} ให้มากขึ้น จะไปต่อได้` }
   if (answer.kind === 'stuck') return { ...bad, title: `ไปได้ถึง กม. ${answer.km.toFixed(0)}`, note: 'หลังจากนี้เราไม่พบจุดชาร์จ อาจมีจุดที่เรายังไม่รู้' }
   return { ...bad, title: 'แบตไม่พอ', note: answer.kind === 'empty' ? `แบตจะหมดราว กม. ${answer.km.toFixed(0)}` : `มีช่วงที่แบตเหลือน้อยกว่า ${reserve}%` }
 }
@@ -104,7 +108,7 @@ export function answerText(answer: Answer, end: string, reserve: number): Answer
 /** จุดที่ผู้ใช้ต้องไปเช็กเองก่อนออก */
 export function UnverifiedNotice({ trip, stops }: { trip: Trip; stops: readonly Stop[] }) {
   const unknown = stops.filter((s) => connectorUnknown(s.point.station, trip.dcConnector))
-  const count = stops.filter((s) => !s.point.station.verified || unknown.includes(s)).length
+  const count = stops.filter((s) => !s.point.station.verified || s.point.station.caution !== null || unknown.includes(s)).length
   if (count === 0) return null
   return <Caution>{`มี ${count} จุดที่ยังไม่ยืนยัน${unknown.length > 0 ? 'หรือไม่รู้ชนิดหัวชาร์จ' : ''} เช็กในแอปผู้ให้บริการก่อนออก`}</Caution>
 }
@@ -147,14 +151,14 @@ export function Credits({ battery, climbM }: { battery: boolean; climbM: number 
   return (
     <p className="text-note text-muted">
       {battery && (climbM === null ? 'แบตเป็นค่าประมาณบนทางราบ ' : `แบตเป็นค่าประมาณ รวมทางขึ้นเขา ${Math.round(climbM).toLocaleString('th-TH')} ม. แล้ว `)}เส้นทางและจุดชาร์จบางส่วน{' '}
-      <a href="https://www.openstreetmap.org/copyright" className="underline">
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">
         © OpenStreetMap contributors
       </a>
       {climbM !== null && (
         <>
           {' '}
           ความสูง{' '}
-          <a href="https://open-meteo.com/en/docs/elevation-api" className="underline">
+          <a href="https://open-meteo.com/en/docs/elevation-api" target="_blank" rel="noreferrer" className="underline">
             Open-Meteo
           </a>
         </>

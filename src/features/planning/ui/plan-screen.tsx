@@ -112,6 +112,7 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
 
   const reachesEnd = end.status !== 'unreachable'
   const replan = answer.kind === 'low' || answer.kind === 'empty'
+  const first = answer.kind === 'charge-first' ? answer.first : null
   const kms = [0, ...stops.map((s) => s.point.km), trip.totalKm]
   const leg = (i: number) => {
     const segment = segments[i]
@@ -192,9 +193,9 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
                   ))}
                 </ul>
               )}
-              <button type="button" onClick={replan ? onReplan : () => goTo(1)} className="button-main mt-3 mb-1.5">
-                {replan ? 'จัดจุดแวะให้ใหม่' : 'ออกเดินทาง'}
-                {!replan && <ArrowRight aria-hidden size={24} strokeWidth={3} />}
+              <button type="button" onClick={replan ? onReplan : first ? () => onOpen(first.point) : () => goTo(1)} className="button-main mt-3 mb-1.5">
+                {replan ? 'จัดจุดแวะให้ใหม่' : first ? 'ดูจุดชาร์จที่ใกล้สุด' : 'ออกเดินทาง'}
+                {!replan && !first && <ArrowRight aria-hidden size={24} strokeWidth={3} />}
               </button>
             </div>
             {footnote}

@@ -7,7 +7,7 @@ import { distanceKm, insideRings } from '../src/shared/geo/distance.ts'
 import { candidate, station } from './builders.ts'
 
 const thailand = boundarySchema.parse(boundary).rings
-const run = (stations = [station()], candidates = [candidate()]) => validateData({ stations, candidates, vehicles: [], open: [], thailand })
+const run = (stations = [station()], candidates = [candidate()]) => validateData({ stations, candidates, vehicles: [], open: [], thailand, now: new Date('2026-12-24T00:00:00Z') })
 
 describe('schema', () => {
   test('ค่า null ที่แปลว่าไม่รู้ผ่านได้', () => {
@@ -31,6 +31,12 @@ describe('validateData', () => {
   test('ข้อมูลปกติไม่มีข้อผิดหรือคำเตือน', () => {
     expect(run()).toEqual({ errors: [], warnings: [] })
   })
+  test('วันที่ตรวจในอนาคต และการเข้าใช้ที่ไม่มีแหล่ง', () => {
+    const [source] = station().sources
+    const all = { ...source!, supports: ['coordinates' as const, 'chargers' as const, 'access' as const] }
+    expect(run([station({ sources: [{ ...all, checkedAt: '2027-01-05T00:00:00Z' }] })]).errors).toEqual(['stations: test-a วันที่ตรวจอยู่ในอนาคต'])
+    expect(run([station({ sources: [{ ...all, supports: ['coordinates', 'chargers'] }] })]).errors).toEqual(['stations: test-a ไม่มีแหล่งยืนยันว่าใครใช้ได้'])
+  })
   test('id และ osmId ซ้ำ', () => {
     const { errors } = run([station({ osmId: 'node/1' }), station({ osmId: 'node/1', lat: 15.5 })])
     expect(errors).toEqual(['stations: id ซ้ำ test-a', 'stations: osmId ซ้ำ node/1'])
@@ -43,13 +49,13 @@ describe('validateData', () => {
   })
   test('ชุดข้อมูลสถานที่แบบเปิดต้องอยู่ในไทยและ id ไม่ซ้ำ', () => {
     const spot = { id: 'overture/1', lat: 14.8, lng: 100.65 }
-    const { errors } = validateData({ stations: [], candidates: [], vehicles: [], open: [spot, { ...spot, lat: 11.56, lng: 104.92 }], thailand })
+    const { errors } = validateData({ stations: [], candidates: [], vehicles: [], open: [spot, { ...spot, lat: 11.56, lng: 104.92 }], thailand, now: new Date()  })
     expect(errors).toHaveLength(2)
   })
-  test('ต้องมีแหล่งยืนยันพิกัด, chargers และ status', () => {
+  test('ต้องมีแหล่งยืนยันพิกัด, chargers, การเข้าใช้ และ status', () => {
     const sources = station().sources.map((s) => ({ ...s, supports: ['name' as const] }))
-    expect(run([station({ sources, status: 'closed' })]).errors).toHaveLength(3)
-    expect(run([station({ sources, chargers: [] })]).errors).toHaveLength(1)
+    expect(run([station({ sources, status: 'closed' })]).errors).toHaveLength(4)
+    expect(run([station({ sources, chargers: [], access: null })]).errors).toHaveLength(1)
   })
   test('ใกล้กันไม่ถึง 100 เมตรแค่เตือน', () => {
     const r = run([station(), station({ id: 'test-b', lat: 14.8005 })])

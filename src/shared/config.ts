@@ -10,10 +10,15 @@ export const services = {
   reportUrl: null,
 } as const
 
-/** หน้าแอปทางการ ตรวจชื่อผู้เผยแพร่ใน App Store และ Google Play แล้ว brand ตรงกับ BrandId ไม่มีในนี้ = ซ่อนปุ่ม */
-const app = (brand: string, name: string, appStoreId: number, googlePlayId: string) => ({
+/**
+ * หน้าแอปทางการ ตรวจชื่อผู้เผยแพร่ใน App Store และ Google Play แล้ว brand ตรงกับ BrandId ไม่มีในนี้ = ซ่อนปุ่ม
+ * open = ลิงก์ที่เปิดตัวแอปเลย ใส่เฉพาะที่เจ้าของประกาศเอง (apple-app-site-association) หรือลองบนเครื่องจริงแล้วเท่านั้น
+ * เพราะลิงก์ผิดจะขึ้นข้อความผิดพลาดแทน null = เปิดได้แค่หน้าร้านแอป
+ */
+const app = (brand: string, name: string, appStoreId: number, googlePlayId: string, open: string | null = null) => ({
   brand,
   name,
+  open,
   appStore: `https://apps.apple.com/th/app/id${appStoreId}`,
   googlePlay: `https://play.google.com/store/apps/details?id=${googlePlayId}`,
 })
@@ -31,7 +36,7 @@ export const operatorApps = [
   app('spark', 'SPARK EV', 6478201256, 'hk.com.cstl.evcs.intl.spark'),
   app('onecharge', 'OneCharge', 1626951113, 'com.onecharge.app'),
   app('igreen', 'iGreen+', 6459449843, 'uni.UNIBB6F75A'),
-  app('chargeplus', 'Charge+', 1481750244, 'com.chargeplus.chargeapp'),
+  app('chargeplus', 'Charge+', 1481750244, 'com.chargeplus.chargeapp', 'https://app.chargeplus.com/link/'),
   app('galvanic', 'Galvanic', 1639079783, 'th.co.geoninesoftware.Galvanic'),
   app('nexmoev', 'NEXMOEV', 6737757574, 'th.co.geoninesoftware.NEXMOEV'),
   app('termfai', 'Termfai', 6741893096, 'com.pea.termfai'),

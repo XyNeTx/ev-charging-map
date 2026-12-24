@@ -2,7 +2,7 @@ import { brandOf } from '../domain/brand.ts'
 import type { MapStation } from '../domain/merge.ts'
 import { inPublicPlace, type PlaceKind, type ShopKind, type Surroundings } from '../domain/place.ts'
 import type { Charger, Connector } from '../domain/schema.ts'
-import { checkedOn, connectorUnknown, isStale, matchingChargers } from '../domain/usable.ts'
+import { checkedOn, connectorUnknown, hasLimitedHours, isStale, matchingChargers } from '../domain/usable.ts'
 
 export const connectorName = (connector: Connector | null) => (connector === null ? 'ไม่ทราบชนิดหัว' : connector === 'other' ? 'หัวอื่น' : connector)
 
@@ -34,6 +34,12 @@ export function headCount(s: MapStation): string | null {
   const heads = fastest(s)
   if (heads.length === 0 || heads.some((c) => c.count === null)) return null
   return `${heads.reduce((sum, c) => sum + (c.count ?? 0), 0)} หัว`
+}
+
+/** เหลือเฉพาะหัวที่ใช้กับรถได้ ไม่มีเลยแสดงทั้งหมด */
+export function forCar(s: MapStation, connector: Connector | null): MapStation {
+  const chargers = matchingChargers(s, connector)
+  return chargers.length > 0 ? { ...s, chargers } : s
 }
 
 /** ข้อความใต้หมุด ว่าง = ไม่รู้ทั้งความเร็วและจำนวนหัว */
@@ -96,6 +102,11 @@ export function waitText(s: Surroundings): string | null {
   return parts.length === 0 ? null : parts.join(' ')
 }
 
+const DAYS: readonly (readonly [RegExp, string])[] = [[/Mo-Su/g, 'ทุกวัน'], [/; PH off/g, ' ปิดวันหยุดราชการ'], [/Mo/g, 'จ.'], [/Tu/g, 'อ.'], [/We/g, 'พ.'], [/Th/g, 'พฤ.'], [/Fr/g, 'ศ.'], [/Sa/g, 'ส.'], [/Su/g, 'อา.']]
+
+/** เวลาเปิดแบบ OSM เป็นภาษาไทย เช่น "Mo-Su 08:00-16:00; PH off" */
+export const hoursText = (openHours: string) => (openHours.includes('24/7') ? 'ตลอด 24 ชม.' : DAYS.reduce((text, [code, thai]) => text.replace(code, thai), openHours))
+
 /** เรื่องที่ผู้ใช้ต้องรู้ก่อนเลือกจุดนี้ */
 export function stationWarnings(s: MapStation, connector: Connector | null): string[] {
   const warnings: string[] = []
@@ -105,6 +116,7 @@ export function stationWarnings(s: MapStation, connector: Connector | null): str
   if (s.caution !== null) warnings.push(s.caution)
   // เข้าไปใช้ไม่ได้อยู่แล้ว หัวแบบไหนไม่ช่วยให้ตัดสินใจ
   if (s.access === 'restricted') return warnings
+  if (s.openHours !== null && hasLimitedHours(s)) warnings.push(`เปิด ${hoursText(s.openHours)} นอกเวลานี้ชาร์จไม่ได้`)
   if (connectorUnknown(s, connector)) warnings.push(`ไม่รู้ว่ามีหัว ${connectorName(connector)} ไหม เช็กในแอปก่อนไป`)
   else if (connector !== null && matchingChargers(s, connector).length === 0) warnings.push(`${[...new Set(s.chargers.map((c) => connectorName(c.connector)))].join(', ')} ใช้ชาร์จ DC กับรถคันนี้ไม่ได้`)
   return warnings

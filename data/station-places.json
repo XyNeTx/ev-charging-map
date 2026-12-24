@@ -1,4 +1,4 @@
-{"license":"ODbL 1.0, © OpenStreetMap contributors","sources":[{"name":"OpenStreetMap","license":"ODbL 1.0","url":"https://www.openstreetmap.org/copyright","release":"2026-12-24T06:53:12Z"},{"name":"All the Places","license":"CC0-1.0","url":"https://www.alltheplaces.xyz","release":"2026-12-12-13-32-53"}],"stations":[
+{"license":"ODbL 1.0, © OpenStreetMap contributors","sources":[{"name":"OpenStreetMap","license":"ODbL 1.0","url":"https://www.openstreetmap.org/copyright","release":"2026-12-24T07:01:36Z"},{"name":"All the Places","license":"CC0-1.0","url":"https://www.alltheplaces.xyz","release":"2026-12-12-13-32-53"}],"stations":[
 ["pea-volta-bangchak-chai-badan","gas",true,[["cafe","Inthanin",63],["toilet",null,77]]],
 ["pea-volta-bueng-sam-phan","office",true,[["convenience","7-Eleven",150]]],
 ["pea-volta-nong-phai","office",true,[]],
@@ -632,8 +632,6 @@
 ["elex-map-099",null,false,[["cafe",null,44],["cafe","Café Amazon",61],["food","KFC",68]]],
 ["elex-map-101","food",true,[["convenience","7-Eleven",90],["mall",null,99],["food","โกวเล็ก สุกี้ฮ่องกง ศาลายา",115],["food",null,146]]],
 ["elex-map-102",null,false,[]],
-["elex-map-103","gas",true,[]],
-["elex-map-104","gas",true,[]],
 ["elex-map-106",null,false,[["cafe","Addicted",82]]],
 ["termfai-b2e02746","hotel",true,[["food",null,131]]],
 ["termfai-badcf905",null,false,[["food",null,61],["convenience","7-Eleven",72],["convenience","Big C Mini",76]]],
@@ -892,7 +890,7 @@
 ["termfai-454e4fad","hotel",true,[]],
 ["termfai-3fcdb7e7","hotel",true,[["food","ศูนย์อาหารโอโซน",82],["food","ลาบ 4.0",87],["mall","โอโซนวิลเลจ",97],["cafe","Coffe Der La",102],["cafe","การาจคาเฟ่",146]]],
 ["termfai-6bbc1cd5","hotel",true,[]],
-["termfai-b9300037","hotel",false,[]],
+["termfai-b9300037","hotel",true,[]],
 ["termfai-7c0939ed","hotel",true,[]],
 ["termfai-69a1d78e","hotel",true,[]],
 ["termfai-99f9ff89","hotel",true,[]],

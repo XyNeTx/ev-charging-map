@@ -29,7 +29,7 @@ export function NearChips({ filter, connector, canReach, onChange, onOpen }: Com
         <SlidersHorizontal aria-hidden size={20} />
         {`ตัวกรอง${active > 0 ? ` ${active}` : ''}`}
       </button>
-      {canReach && <FilterToggle label="ไปถึงได้" checked={filter.reachable} onChange={(reachable) => onChange({ ...filter, reachable })} />}
+      {canReach && <FilterToggle label="อาจไปถึงได้" checked={filter.reachable} onChange={(reachable) => onChange({ ...filter, reachable })} />}
       {connector !== null && <FilterToggle label="ใช้กับรถฉัน" checked={filter.heads.includes('car')} onChange={(on) => onChange({ ...filter, heads: toggle(filter.heads, 'car', on) })} />}
       <FilterToggle label="มีของกิน" checked={filter.food} onChange={(food) => onChange({ ...filter, food })} />
       <FilterToggle label={`${FAST_KW} kW+`} checked={filter.minKw === FAST_KW} onChange={(on) => onChange({ ...filter, minKw: on ? FAST_KW : 0 })} />
@@ -61,7 +61,7 @@ export function NearFilterSheet({ filter, connector, canReach, brands, left, onC
       <div className="grid gap-4">
         {canReach && (
           <Group name="แบต">
-            <FilterToggle label="ไปถึงได้ด้วยแบตตอนนี้" checked={filter.reachable} onChange={(reachable) => onChange({ ...filter, reachable })} />
+            <FilterToggle label="อาจไปถึงได้ด้วยแบตตอนนี้" checked={filter.reachable} onChange={(reachable) => onChange({ ...filter, reachable })} />
           </Group>
         )}
         <Group name="หัวชาร์จ" note={connector === null ? 'เลือกรถก่อน จึงกรองหัวที่ใช้กับรถได้' : 'เลือกได้หลายแบบ'}>

@@ -17,6 +17,9 @@ export const connectorUnknown = (station: MapStation, connector: Connector | nul
 /** เปิดอยู่ และคนทั่วไปเข้าได้หรือไม่ทราบ */
 export const isOpen = (station: MapStation) => (!station.verified || station.station.status === 'active') && (station.access === 'public' || station.access === null)
 
+/** รู้ว่าไม่ได้เปิดตลอดวัน เวลาเปิดที่ไม่รู้ไม่นับ เพราะเกือบทุกแหล่งไม่บอก */
+export const hasLimitedHours = ({ openHours }: Pick<MapStation, 'openHours'>) => openHours !== null && !openHours.includes('24/7')
+
 /** จุดที่รถใช้ได้: เปิดอยู่ เข้าได้หรือไม่ทราบ และมีหัว DC ตรงกับรถ */
 export const canUse = (station: MapStation, connector: Connector | null) => isOpen(station) && matchingChargers(station, connector).length > 0
 

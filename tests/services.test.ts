@@ -13,3 +13,7 @@ test('แอปทุกตัวตรงกับผู้ให้บริ�
   expect(brands.filter((b) => !(b in BRAND_STYLES))).toEqual([])
   expect(new Set(brands).size).toBe(brands.length)
 })
+
+test('ลิงก์เปิดแอปไม่ส่งข้อมูลของผู้ใช้ไปด้วย', () => {
+  for (const { open } of operatorApps) if (open !== null) expect(open).toMatch(/^[a-z][\w.+-]*:\/\/[^?#]*$/i)
+})

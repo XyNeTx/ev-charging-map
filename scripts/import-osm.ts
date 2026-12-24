@@ -29,7 +29,7 @@ const [old, candidates, places] = await Promise.all([
 ])
 const { stations, issues, skipped } = convertOverpass(data, rejectedOsmIds(candidates))
 
-const refused = refuseImport(data, old.stations.length, stations.length)
+const refused = refuseImport(data, old.stations, stations)
 if (refused !== null) {
   console.error(`ไม่เขียนทับไฟล์เดิม: ${refused}`)
   process.exit(1)

@@ -9,25 +9,27 @@ const SIGNS = [
   { name: 'ป้ายแดง', color: 'border-surface bg-danger outline-2 outline-danger', meaning: 'แบตไม่พอ หรือไปต่อไม่ได้' },
 ]
 
-const SOURCES = [
-  { name: 'เส้นทาง จุดชาร์จที่ยังไม่ยืนยัน สถานที่ และร้านรอบจุดชาร์จ', by: '© OpenStreetMap contributors', license: 'ODbL 1.0', href: 'https://www.openstreetmap.org/copyright' },
+/** terms = ตัวเต็มของเงื่อนไข ไฟล์ใน /licenses ต้องไปกับเว็บเพราะเงื่อนไขกำหนดให้แนบ */
+const SOURCES: readonly { name: string; by: string; license: string; href: string; terms?: string }[] = [
+  { name: 'เส้นทาง จุดชาร์จที่ยังไม่ยืนยัน สถานที่ และร้านรอบจุดชาร์จ', by: '© OpenStreetMap contributors', license: 'ODbL 1.0', href: 'https://www.openstreetmap.org/copyright', terms: 'https://opendatacommons.org/licenses/odbl/1-0/' },
   { name: 'แผนที่', by: 'OpenFreeMap, © OpenMapTiles', license: 'ข้อมูลจาก OpenStreetMap', href: 'https://openfreemap.org' },
-  { name: 'ความสูงตามเส้นทาง', by: 'Open-Meteo จาก Copernicus DEM', license: 'CC BY 4.0', href: 'https://open-meteo.com/en/docs/elevation-api' },
-  { name: 'ชื่อและพิกัดจังหวัด อำเภอ ตำบล', by: 'thai-province-data', license: 'MIT', href: 'https://github.com/kongvut/thai-province-data' },
-  { name: 'พิกัดตำบลส่วนที่ขาดหรือคลาด (ปัดทศนิยม)', by: 'กรมแผนที่ทหาร และ OCHA', license: 'CC BY-IGO', href: 'https://data.humdata.org/dataset/cod-ab-tha' },
+  { name: 'ความสูงตามเส้นทาง', by: 'Open-Meteo จาก Copernicus DEM', license: 'CC BY 4.0', href: 'https://open-meteo.com/en/docs/elevation-api', terms: 'https://creativecommons.org/licenses/by/4.0/' },
+  { name: 'ชื่อและพิกัดจังหวัด อำเภอ ตำบล', by: 'thai-province-data, © 2025 Kongvut Sangkla', license: 'MIT', href: 'https://github.com/kongvut/thai-province-data', terms: '/licenses/thai-province-data.txt' },
+  { name: 'พิกัดตำบลส่วนที่ขาดหรือคลาด (ปัดทศนิยม)', by: 'กรมแผนที่ทหาร และ OCHA', license: 'CC BY-IGO', href: 'https://data.humdata.org/dataset/cod-ab-tha', terms: 'https://creativecommons.org/licenses/by/3.0/igo/' },
   { name: 'ที่ตั้งตัวเมืองกรุงเทพ', by: 'Natural Earth', license: 'สาธารณสมบัติ', href: 'https://www.naturalearthdata.com' },
   { name: 'จุดชาร์จในสระบุรี สุพรรณบุรี สิงห์บุรี ตราด และนครราชสีมา', by: 'สำนักงานจังหวัด ผ่าน data.go.th', license: 'Open Data Common', href: 'https://data.go.th' },
   { name: 'จุดชาร์จ EleX by EGAT', by: 'กฟผ.', license: '© กฟผ.', href: 'https://elexaev.com/station-maps-th/' },
+  { name: 'จุดชาร์จมหาวิทยาลัยราชภัฏเพชรบูรณ์', by: 'มหาวิทยาลัยราชภัฏเพชรบูรณ์', license: '© มหาวิทยาลัยราชภัฏเพชรบูรณ์', href: 'https://ev.pcru.ac.th' },
   { name: 'Tesla Supercharger', by: 'Tesla', license: '© Tesla', href: 'https://www.tesla.com/th_TH/findus/list/superchargers/Thailand' },
   { name: 'จุดชาร์จเติมไฟ (Termfai)', by: 'การไฟฟ้าส่วนภูมิภาค', license: '© การไฟฟ้าส่วนภูมิภาค', href: 'https://termfai.pea.co.th/th/stations' },
-  { name: 'ปั๊ม PTT และ Shell ที่มีที่ชาร์จ และร้านรอบจุดชาร์จ', by: 'All the Places', license: 'CC0 1.0', href: 'https://www.alltheplaces.xyz' },
-  { name: 'จุดชาร์จที่ยังไม่ยืนยันบางส่วน', by: '© Foursquare Labs, Inc.', license: 'Apache 2.0', href: 'https://opensource.foursquare.com/os-places/' },
-  { name: 'จุดชาร์จที่ยังไม่ยืนยันบางส่วน (สถานที่จาก Meta และ Uberall)', by: 'Overture Maps Foundation', license: 'CDLA Permissive 2.0', href: 'https://overturemaps.org' },
+  { name: 'ปั๊ม PTT และ Shell ที่มีที่ชาร์จ และร้านรอบจุดชาร์จ', by: 'All the Places', license: 'CC0 1.0', href: 'https://www.alltheplaces.xyz', terms: 'https://creativecommons.org/publicdomain/zero/1.0/' },
+  { name: 'จุดชาร์จที่ยังไม่ยืนยันบางส่วน', by: '© Foursquare Labs, Inc.', license: 'Apache 2.0', href: 'https://opensource.foursquare.com/os-places/', terms: '/licenses/apache-2.0.txt' },
+  { name: 'จุดชาร์จที่ยังไม่ยืนยันบางส่วน (สถานที่จาก Meta และ Uberall)', by: 'Overture Maps Foundation', license: 'CDLA Permissive 2.0', href: 'https://overturemaps.org', terms: '/licenses/cdla-permissive-2.0.txt' },
   { name: 'จุดชาร์จ PEA VOLTA', by: 'การไฟฟ้าส่วนภูมิภาค', license: '© PEA', href: 'https://www.pea.co.th/en/knowledge/ev-charging' },
 ]
 
 const SENT_TO = [
-  { who: 'OSRM (router.project-osrm.org)', what: 'พิกัดต้นทางและปลายทาง รวมถึงตำแหน่งของคุณเมื่อกดใช้ เพื่อหาเส้นทาง' },
+  { who: 'OSRM (router.project-osrm.org)', what: 'พิกัดต้นทางและปลายทาง รวมถึงตำแหน่งของคุณเมื่อกดใช้ หรือตอนเปิดเว็บบนจอกว้างถ้าเคยอนุญาตตำแหน่งไว้แล้ว เพื่อหาเส้นทาง' },
   { who: 'Open-Meteo', what: 'พิกัดตามเส้นทาง เพื่อหาความสูง' },
   { who: 'Photon (photon.komoot.io)', what: 'คำที่พิมพ์ เฉพาะเมื่อกด "ค้นหาเพิ่มจากอินเทอร์เน็ต"' },
   { who: 'OpenFreeMap', what: 'บริเวณแผนที่ที่กำลังดู เพื่อโหลดภาพแผนที่' },
@@ -71,10 +73,18 @@ export function AboutSheet({ reportUrl, onClose }: { reportUrl: string | null; o
         </Part>
         <Part title="ที่มาของข้อมูล">
           <ul className="grid gap-2">
-            {SOURCES.map(({ name, by, license, href }) => (
+            {SOURCES.map(({ name, by, license, href, terms }) => (
               <li key={name}>
                 <span className="block font-medium">{name}</span>
-                <a href={href} target="_blank" rel="noreferrer" className="text-muted underline">{`${by} (${license})`}</a>
+                <a href={href} target="_blank" rel="noreferrer" className="text-muted underline">
+                  {terms === undefined ? `${by} (${license})` : by}
+                </a>
+                {terms !== undefined && (
+                  <>
+                    {' '}
+                    <a href={terms} target="_blank" rel="noreferrer" className="text-muted underline">{`(${license})`}</a>
+                  </>
+                )}
               </li>
             ))}
           </ul>

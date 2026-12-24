@@ -114,6 +114,34 @@ describe('ชื่อที่ตรงทั้งคำ', () => {
   })
 })
 
+describe('พิมพ์แบบที่อยู่', () => {
+  test.each([
+    ['อ.ชัยบาดาล จ.ลพบุรี', 'ชัยบาดาล'],
+    ['อำเภอชัยบาดาล จังหวัดลพบุรี', 'ชัยบาดาล'],
+    ['อำเภอเมืองลพบุรี', 'ลพบุรี'],
+    ['อ.เมือง จ.ลพบุรี', 'ลพบุรี'],
+    ['ต.ลำนารายณ์ อ.ชัยบาดาล จ.ลพบุรี', 'ลำนารายณ์'],
+    ['ชัยบา\u200bดาล', 'ชัยบาดาล'],
+    ['เมืองปาน', 'เมืองปาน'],
+  ])('%s → %s', (q, name) => {
+    expect(first(q)?.name).toBe(name)
+  })
+  test('ทุกอำเภอค้นแบบ อ. จ. เจอเป็นอันดับแรก', () => {
+    const missed = file.places.flatMap(([name, , p, level]) => {
+      const province = file.provinces[p]!
+      return level === 'district' && province !== 'กรุงเทพมหานคร' && first(`อ.${name} จ.${province}`)?.name !== name ? [`${name} ${province}`] : []
+    })
+    expect(missed).toEqual([])
+  })
+  test('ที่กลางอำเภอบอกอำเภอนั้น', () => {
+    const wrong = file.places.filter(([name, , p, level, lat, lng]) => {
+      const area = nearestArea(file, [lng, lat])
+      return level === 'district' && (area.district !== name || area.province !== file.provinces[p])
+    })
+    expect(wrong).toEqual([])
+  })
+})
+
 const detailOf = (label: string) => exactPlaces(index, label).map((p) => p.detail)
 
 describe('พิกัดที่เติม', () => {

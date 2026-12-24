@@ -26,6 +26,10 @@ const KINDS: readonly (readonly [tag: string, value: string, kind: Kind])[] = [
   ['amenity', 'university', 'มหาวิทยาลัย'],
   ['shop', 'mall', 'ห้างสรรพสินค้า'],
   ['amenity', 'marketplace', 'ตลาด'],
+  ['amenity', 'ferry_terminal', 'ท่าเรือ'],
+  ['barrier', 'border_control', 'ด่านชายแดน'],
+  ['amenity', 'conference_centre', 'ศูนย์ประชุม'],
+  ['amenity', 'exhibition_centre', 'ศูนย์ประชุม'],
   ['boundary', 'national_park', 'อุทยานแห่งชาติ'],
   ['leisure', 'nature_reserve', 'เขตอนุรักษ์'],
   ['waterway', 'waterfall', 'น้ำตก'],
@@ -60,7 +64,7 @@ export function convertPlaces(elements: readonly Element[], file: PlacesFile): R
   for (const { tags, center, lat, lon } of elements) {
     const kind = kindOf(tags)
     const at = center ?? (lat !== undefined && lon !== undefined ? { lat, lon } : null)
-    const name = (tags['name:th'] ?? tags['name'] ?? '').trim().replace(/\s+/g, ' ').replace(kind === 'แขวง' ? /^แขวง/ : /^$/, '')
+    const name = (tags['name:th'] ?? tags['name'] ?? '').replace(/\p{Cf}/gu, '').trim().replace(/\s+/g, ' ').replace(kind === 'แขวง' ? /^แขวง/ : /^$/, '')
     if (!kind || !at || !/[ก-๙a-z]/i.test(name) || name.length > MAX_NAME || tags['disused'] === 'yes' || tags['abandoned'] === 'yes') continue
     if (kind === 'แขวง' && known.has(name)) continue
     const same = byName.get(name) ?? []

@@ -3,7 +3,7 @@ import { Caution } from '../../../shared/ui/caution.tsx'
 import { Sheet } from '../../../shared/ui/sheet.tsx'
 import type { MapStation } from '../domain/merge.ts'
 import type { Connector } from '../domain/schema.ts'
-import { dataDate, headCount, shortName, stationWarnings, topPower } from './labels.ts'
+import { dataDate, forCar, headCount, shortName, stationWarnings, topPower } from './labels.ts'
 import { PlaceCard } from './place.tsx'
 import { StationFacts } from './station-facts.tsx'
 import { StationLinks, type OperatorApp } from './station-links.tsx'
@@ -21,6 +21,7 @@ type Props = {
 /** รายละเอียดจุดชาร์จที่ไม่เกี่ยวกับทริป children = เรื่องการเดินทางไปที่นั่น */
 export function StationSheet({ station, connector, maxDcKw, apps, onClose, children }: Props) {
   const warnings = stationWarnings(station, connector)
+  const mine = forCar(station, connector)
   return (
     <Sheet title={shortName(station)} tone="info" onClose={onClose}>
       <div className="grid gap-4">
@@ -30,8 +31,8 @@ export function StationSheet({ station, connector, maxDcKw, apps, onClose, child
         </p>
         {children}
         <dl className="flex flex-wrap gap-2.5 text-center">
-          <Figure name="แรงสุด">{topPower(station) ?? 'ไม่ทราบ'}</Figure>
-          <Figure name="หัวชาร์จ">{headCount(station) ?? 'ไม่ทราบ'}</Figure>
+          <Figure name="แรงสุด">{topPower(mine) ?? 'ไม่ทราบ'}</Figure>
+          <Figure name={mine === station ? 'หัวชาร์จ' : 'หัวที่รถคุณใช้ได้'}>{headCount(mine) ?? 'ไม่ทราบ'}</Figure>
         </dl>
         {warnings.length > 0 && (
           <Caution>

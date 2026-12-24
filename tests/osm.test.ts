@@ -7,6 +7,8 @@ import { station } from './builders.ts'
 const node = (tags: Record<string, string>, over = {}) => ({ type: 'node', id: 1, lat: 14.8, lon: 100.65, timestamp: '2026-05-01T00:00:00Z', tags: { amenity: 'charging_station', ...tags }, ...over })
 const convert = (elements: unknown[], rejected: string[] = []) => convertOverpass(overpassSchema.parse({ elements }), new Set(rejected))
 
+const many = (n: number, heads = true) => Array.from({ length: n }, () => ({ chargers: heads ? station().chargers : [] }))
+
 describe('แปลงข้อมูล OSM', () => {
   test('tag ครบ', () => {
     const { stations, issues } = convert([
@@ -58,10 +60,13 @@ describe('แปลงข้อมูล OSM', () => {
 describe('ไม่เขียนทับไฟล์เดิม', () => {
   const ok = overpassSchema.parse({ elements: [] })
   test('ลดเกิน 20%, ว่าง หรือ Overpass ตอบไม่ครบ', () => {
-    expect(refuseImport(ok, 100, 80)).toBeNull()
-    expect(refuseImport(ok, 100, 79)).toContain('20%')
-    expect(refuseImport(ok, 0, 0)).not.toBeNull()
-    expect(refuseImport({ ...ok, remark: 'runtime error' }, 0, 500)).toContain('runtime error')
+    expect(refuseImport(ok, many(100), many(80))).toBeNull()
+    expect(refuseImport(ok, many(100), many(79))).toContain('20%')
+    expect(refuseImport(ok, [], [])).not.toBeNull()
+    expect(refuseImport({ ...ok, remark: 'runtime error' }, [], many(500))).toContain('runtime error')
+  })
+  test('จำนวนจุดเท่าเดิมแต่ชนิดหัวหายไปมาก', () => {
+    expect(refuseImport(ok, many(100), [...many(60), ...many(40, false)])).toContain('จุดที่รู้ชนิดหัว')
   })
 })
 

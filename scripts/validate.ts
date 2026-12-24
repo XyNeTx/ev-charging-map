@@ -21,7 +21,7 @@ const [stations, candidates, vehicles, boundary, places, osm, open, landmarks, s
   readJson('data/admin-centers.json', adminCentersSchema),
 ])
 
-const { errors, warnings } = validateData({ stations, candidates, vehicles, open: open.stations, thailand: boundary.rings })
+const { errors, warnings } = validateData({ stations, candidates, vehicles, open: open.stations, thailand: boundary.rings, now: new Date() })
 for (const w of warnings) console.warn(`เตือน  ${w}`)
 for (const e of errors) console.error(`ผิด  ${e}`)
 const placed = new Set(surroundings.stations.map(([key]) => key))

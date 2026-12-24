@@ -7,7 +7,7 @@ import { mergeStations } from '../src/features/stations/domain/merge.ts'
 import type { Station } from '../src/features/stations/domain/schema.ts'
 import { circleAround, distanceKm, type LngLat } from '../src/shared/geo/distance.ts'
 import { createThrottle } from '../src/shared/http/throttle.ts'
-import { beside, northRoute, station } from './builders.ts'
+import { beside, northRoute, osmStation, station } from './builders.ts'
 
 const HERE: LngLat = [100, 14]
 const at = (km: number, over: Partial<Station> = {}) => station({ id: `k${km}`, ...beside(km), ...over })
@@ -31,6 +31,10 @@ describe('แบตไปได้ถึงไหน', () => {
     expect(reach).toMatchObject({ at: HERE, km: 80, usable: 2 })
     expect(keys(reach.inside)).toEqual(['k10', 'k60', 'k61'])
     expect(reach.radiusKm).toBeCloseTo(61.5, 1)
+  })
+  test('จุดที่ยังไม่ยืนยันไม่นับว่าใช้กับรถได้', () => {
+    const unsure = mergeStations([], [osmStation({ ...beside(10), chargers: [{ type: 'DC', connector: 'CCS2', kw: null, count: 1 }] })], new Set())
+    expect(reachFrom(HERE, unsure, 'CCS2', battery)).toMatchObject({ usable: 0, inside: [{ key: 'node/1' }] })
   })
   test('แบตเหลือไม่เกินที่อยากเผื่อไว้ ไปไหนไม่ได้โดยไม่ต่ำกว่านั้น', () => {
     expect(reachFrom(HERE, list, 'CCS2', { ...battery, startPercent: 12 })).toMatchObject({ km: 0, radiusKm: 0, inside: [] })

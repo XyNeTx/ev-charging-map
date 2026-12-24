@@ -5,12 +5,11 @@ import { writeFile } from 'node:fs/promises'
 import { boundarySchema } from '../src/shared/geo/boundary.ts'
 import { openFileSchema } from '../src/features/stations/domain/schema.ts'
 import { CHAINS, convertPlaces } from '../src/features/stations/infrastructure/all-the-places.ts'
+import { lostMany } from '../src/features/stations/infrastructure/overpass.ts'
 import { latestRun } from './all-the-places.ts'
 import { readJson } from './read-json.ts'
 
 const SPIDERS = ['ptt_th', 'shell'] as const satisfies (keyof typeof CHAINS)[]
-/** น้อยกว่านี้เทียบกับไฟล์เดิม ถือว่าต้นทางมีปัญหา */
-const MIN_SHARE = 0.8
 
 const [old, boundary, run] = await Promise.all([
   readJson('data/open-stations.json', openFileSchema),
@@ -21,8 +20,11 @@ const found = (
   await Promise.all(SPIDERS.map(async (spider) => convertPlaces(await run.places(spider), spider, run.time, boundary.rings)))
 ).flat()
 const before = old.stations.filter((s) => s.source === 'alltheplaces').length
-if (found.length < before * MIN_SHARE) {
-  console.error(`ไม่เขียนทับไฟล์เดิม: จำนวนลดลงเกิน 20% (${before} เหลือ ${found.length})`)
+// ดูแยกทีละเจ้า เพราะเจ้าเล็กหายทั้งเจ้าแล้วยอดรวมแทบไม่ลด
+const ofChain = (list: readonly { id: string }[], spider: string) => list.filter((s) => s.id.startsWith(`alltheplaces/${spider}/`)).length
+const lost = SPIDERS.flatMap((spider) => lostMany(spider, ofChain(old.stations, spider), ofChain(found, spider)) ?? [])
+if (lost.length > 0) {
+  console.error(`ไม่เขียนทับไฟล์เดิม: ${lost.join(', ')}`)
   process.exit(1)
 }
 

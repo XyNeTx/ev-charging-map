@@ -12,13 +12,14 @@ export function areaName(district: string, province: string): string {
 /** อำเภอเป็นค่าประมาณ จึงใช้คำว่า "แถว" */
 export const roughArea = (district: string, province: string) => `${district && `แถว${district} `}${areaName('', province)}`
 
-/** อำเภอและจังหวัดของตำบลที่ใกล้ที่สุด เป็นค่าประมาณเมื่ออยู่ใกล้รอยต่อ */
+/** อำเภอและจังหวัดของตำบลหรือตัวอำเภอที่ใกล้ที่สุด เป็นค่าประมาณเมื่ออยู่ใกล้รอยต่อ */
 export function nearestArea(file: PlacesFile, at: LngLat): { district: string; province: string } {
   let best = { km: Infinity, district: '', province: '' }
-  for (const [, , p, , lat, lng, d] of file.places) {
-    if (d === null) continue
+  for (const [name, , p, level, lat, lng, d] of file.places) {
+    // ตัวเมืองของจังหวัดไม่มีชื่ออำเภอในแถวเดียวกัน ใช้ตำบลรอบๆ แทน
+    if (level === 'province') continue
     const km = distanceKm(at, [lng, lat])
-    if (km < best.km) best = { km, district: file.districts[d] ?? '', province: file.provinces[p] ?? '' }
+    if (km < best.km) best = { km, district: level === 'district' ? name : ((d === null ? undefined : file.districts[d]) ?? ''), province: file.provinces[p] ?? '' }
   }
   return { district: best.district, province: best.province }
 }

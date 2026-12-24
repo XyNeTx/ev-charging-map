@@ -44,6 +44,7 @@ export function CarPage({ car, vehicles, onSave }: Props) {
     const input = read(e.currentTarget)
     const result = parseCarInput(vehicle?.id ?? null, input)
     if (result.ok) {
+      setChanged(false)
       onSave(result.car)
       return
     }

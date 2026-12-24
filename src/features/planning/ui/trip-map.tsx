@@ -9,7 +9,8 @@ import { useProgress } from '../../../shared/ui/use-progress.ts'
 import { useReducedMotion } from '../../../shared/ui/use-media.ts'
 import { brandOf } from '../../stations/domain/brand.ts'
 import type { MapStation } from '../../stations/domain/merge.ts'
-import { pinText } from '../../stations/ui/labels.ts'
+import type { Connector } from '../../stations/domain/schema.ts'
+import { forCar, pinText } from '../../stations/ui/labels.ts'
 import { PIN_PIXEL_RATIO, pinImageId, pinImages } from '../../stations/ui/pin-image.ts'
 import type { RoutePart, StationDot, StopPin } from '../application/map-view.ts'
 import type { RouteView } from '../application/route-compare.ts'
@@ -31,6 +32,8 @@ const TAP_LAYERS = ['station-pins', 'station-clusters', ROUTE_HIT_LAYER]
 
 export type TripMapProps = {
   stations: readonly MapStation[]
+  /** หัว DC ของรถ null = ยังไม่ได้เลือกรถ */
+  connector: Connector | null
   styleUrl: string
   ends: readonly { name: string; at: LngLat }[]
   /** ตำแหน่งจาก GPS แสดงวงความคลาดเคลื่อน */
@@ -72,7 +75,7 @@ const MAX_ZOOM = 24
 
 const lines = (parts: LngLat[][]) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'MultiLineString' as const, coordinates: parts.map((l) => l.map((p) => [...p])) } })
 
-export function TripMap({ stations, styleUrl, ends, me, nearby, reach, track, choices, chosen, onChoose, parts, open, pins, dots, planning, routeKey, visible, picking, pickNear, spot, onPick, onOpenStop, onOpenStation, onFail }: TripMapProps) {
+export function TripMap({ stations, connector, styleUrl, ends, me, nearby, reach, track, choices, chosen, onChoose, parts, open, pins, dots, planning, routeKey, visible, picking, pickNear, spot, onPick, onOpenStop, onOpenStation, onFail }: TripMapProps) {
   const map = useRef<MapRef>(null)
   /** style พร้อม เริ่มซูมและวาดเส้นได้ ไม่ต้องรอภาพแผนที่ครบ */
   const [ready, setReady] = useState(false)
@@ -97,11 +100,11 @@ export function TripMap({ stations, styleUrl, ends, me, nearby, reach, track, ch
       type: 'FeatureCollection' as const,
       features: stations.map((s) => ({
         type: 'Feature' as const,
-        properties: { key: s.key, pin: pinImageId(brandOf(s), s.verified), text: pinText(s) },
+        properties: { key: s.key, pin: pinImageId(brandOf(s), s.verified), text: pinText(forCar(s, connector)) },
         geometry: { type: 'Point' as const, coordinates: [s.lng, s.lat] },
       })),
     }),
-    [stations],
+    [stations, connector],
   )
   const ring = useMemo(() => (reach && reach.radiusKm > 0 ? circleAround(reach.at, reach.radiusKm) : []), [reach])
   const ringShape = useMemo(() => ({ type: 'Polygon' as const, coordinates: ring.length > 0 ? [ring.map((p) => [...p])] : [] }), [ring])
@@ -141,7 +144,7 @@ export function TripMap({ stations, styleUrl, ends, me, nearby, reach, track, ch
   const car = planning && track && progress < 1 ? pointAtKm(track, shownKm) : null
   const legend = [
     { name: 'แบตพอ', color: 'bg-sign' },
-    ...(parts.some((p) => p.kind === 'low') ? [{ name: 'แบตเหลือน้อย', color: 'bg-unsure' }] : []),
+    ...(parts.some((p) => p.kind === 'low') ? [{ name: 'แบตเหลือน้อย', color: 'bg-[repeating-linear-gradient(90deg,var(--color-unsure)_0_7px,transparent_7px_10px)]' }] : []),
     ...(parts.some((p) => p.kind === 'after') ? [{ name: 'ไม่พบจุดชาร์จต่อ', color: 'bg-control' }] : []),
   ]
   return (
@@ -222,7 +225,7 @@ export function TripMap({ stations, styleUrl, ends, me, nearby, reach, track, ch
         <Layer id="route" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': color.sign, 'line-width': 5 }} />
       </Source>
       <Source id="low" type="geojson" data={drawn.low}>
-        <Layer id="low" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': color.unsure, 'line-width': 6 }} />
+        <Layer id="low" type="line" paint={{ 'line-color': color.unsure, 'line-width': 6, 'line-dasharray': [2, 0.8] }} />
       </Source>
       <Source id="open" type="geojson" data={lines(opened)}>
         <Layer id="open" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': color.caution, 'line-width': 3 }} />

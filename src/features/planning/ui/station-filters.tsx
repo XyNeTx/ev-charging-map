@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react'
 import type { StationFilter } from '../application/plan-view.ts'
 
 const TOGGLES = [
@@ -8,11 +9,15 @@ const TOGGLES = [
 
 type ToggleProps = { label: string; checked: boolean; onChange: (checked: boolean) => void }
 
-const CHIP = 'button-soft max-w-full shrink-0 cursor-pointer has-checked:bg-caution has-focus-visible:outline-4 has-focus-visible:outline-offset-3'
+/** เครื่องหมายถูกบอกว่าเลือกอยู่ ไม่ใช้สีอย่างเดียว */
+const Mark = () => <Check aria-hidden size={18} strokeWidth={3} className="hidden shrink-0 group-has-checked:block" />
+
+const CHIP = 'group button-soft max-w-full shrink-0 cursor-pointer has-checked:bg-caution has-focus-visible:outline-4 has-focus-visible:outline-offset-3'
 
 export const FilterToggle = ({ label, checked, onChange }: ToggleProps) => (
   <label className={CHIP}>
     <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="sr-only" />
+    <Mark />
     {label}
   </label>
 )
@@ -21,6 +26,7 @@ export const FilterToggle = ({ label, checked, onChange }: ToggleProps) => (
 export const FilterChoice = ({ group, label, checked, onChoose }: { group: string; label: string; checked: boolean; onChoose: () => void }) => (
   <label className={CHIP}>
     <input type="radio" name={group} checked={checked} onChange={onChoose} className="sr-only" />
+    <Mark />
     {label}
   </label>
 )

@@ -47,6 +47,11 @@ describe('ค่ารถ', () => {
     const result = parseCarInput(null, { ...full, name: ' ', dcConnector: '', fullRangeKm: '49', batteryKwh: '3', maxDcKw: '501', maxAcKw: 'abc', climbPercentPer100m: '6' })
     expect(!result.ok && Object.keys(result.errors)).toEqual(['name', 'dcConnector', 'fullRangeKm', 'batteryKwh', 'maxDcKw', 'maxAcKw', 'climbPercentPer100m'])
   })
+  test('ลงเขาได้แบตคืนมากกว่าที่ใช้ขึ้นไม่ได้', () => {
+    const result = parseCarInput(null, { ...full, climbPercentPer100m: '1', descentPercentPer100m: '1.5' })
+    expect(!result.ok && Object.keys(result.errors)).toEqual(['descentPercentPer100m'])
+    expect(parseCarInput(null, { ...full, climbPercentPer100m: '1', descentPercentPer100m: '1' }).ok).toBe(true)
+  })
   test('ค่าที่เก็บไว้ก่อนมีช่องขึ้นเขายังใช้ได้ และรถที่รู้จักได้ค่าของรุ่นนั้น', () => {
     const old = { id: 'test-ev', name: 'รถทดสอบ', dcConnector: 'CCS2', acConnector: null, kmPerPercent: 4, reservePercent: 20, batteryKwh: null, maxDcKw: null, maxAcKw: null }
     const car = readStored(fake(JSON.stringify(old)), 'k', carSettingsSchema)

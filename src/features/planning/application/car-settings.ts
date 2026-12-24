@@ -5,16 +5,19 @@ import { vehicleSchema, type Vehicle } from '../domain/vehicle.ts'
 const slope = vehicleSchema.shape.climbPercentPer100m.nullable().default(null)
 
 /** ค่ารถของผู้ใช้ เก็บใน localStorage */
-export const carSettingsSchema = z.strictObject({
-  ...vehicleSchema.shape,
-  /** null = ไม่ทราบ คิดแบบทางราบ ค่าที่เก็บไว้ก่อนมีช่องนี้ก็เป็น null */
-  climbPercentPer100m: slope,
-  descentPercentPer100m: slope,
-  /** null = รถที่กรอกเอง */
-  id: vehicleSchema.shape.id.nullable(),
-  dcConnector: vehicleSchema.shape.dcConnector.unwrap(),
-  reservePercent: z.number().min(5).max(50),
-})
+export const carSettingsSchema = z
+  .strictObject({
+    ...vehicleSchema.shape,
+    /** null = ไม่ทราบ คิดแบบทางราบ ค่าที่เก็บไว้ก่อนมีช่องนี้ก็เป็น null */
+    climbPercentPer100m: slope,
+    descentPercentPer100m: slope,
+    /** null = รถที่กรอกเอง */
+    id: vehicleSchema.shape.id.nullable(),
+    dcConnector: vehicleSchema.shape.dcConnector.unwrap(),
+    reservePercent: z.number().min(5).max(50),
+  })
+  // ลงเขาได้คืนมากกว่าที่ใช้ขึ้นไม่ได้ ไม่งั้นแบตจะเพิ่มเองบนทางขึ้นลง
+  .refine((c) => c.climbPercentPer100m === null || (c.descentPercentPer100m ?? 0) <= c.climbPercentPer100m, { path: ['descentPercentPer100m'] })
 
 export type CarSettings = z.infer<typeof carSettingsSchema>
 
@@ -59,7 +62,7 @@ const ERRORS: Record<CarField, string> = {
   maxDcKw: 'ใส่ตัวเลข 1 ถึง 500 หรือเว้นว่าง',
   maxAcKw: 'ใส่ตัวเลข 1 ถึง 500 หรือเว้นว่าง',
   climbPercentPer100m: 'ใส่ตัวเลข 0 ถึง 5 หรือเว้นว่าง',
-  descentPercentPer100m: 'ใส่ตัวเลข 0 ถึง 5 หรือเว้นว่าง',
+  descentPercentPer100m: 'ใส่ตัวเลข 0 ถึง 5 ไม่เกินค่าขึ้นเขา หรือเว้นว่าง',
 }
 
 const word = (value: string) => value.trim() || null

@@ -1,4 +1,4 @@
-import { Building2, BusFront, Landmark, LocateFixed, MapPin, Plane, Search, ShoppingBag, Star, TrainFront, TreePalm, type LucideIcon } from 'lucide-react'
+import { Building2, BusFront, DoorOpen, Landmark, LocateFixed, MapPin, Plane, Search, Ship, ShoppingBag, Star, TrainFront, TreePalm, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { Locate, Located } from '../../../shared/browser/locate.ts'
 import { LocateNotice, LocatePrivacy } from '../../../shared/ui/locate-notice.tsx'
@@ -30,8 +30,10 @@ const ICONS: readonly (readonly [RegExp, LucideIcon])[] = [
   [/^สนามบิน/, Plane],
   [/^(วัด|ศาสนสถาน|โบราณสถาน|อนุสาวรีย์)/, Landmark],
   [/^(ห้างสรรพสินค้า|ตลาด)/, ShoppingBag],
+  [/^ท่าเรือ/, Ship],
+  [/^ด่านชายแดน/, DoorOpen],
   [/^(อุทยานแห่งชาติ|เขตอนุรักษ์|น้ำตก|หาด|น้ำพุร้อน|จุดชมวิว)/, TreePalm],
-  [/^(มหาวิทยาลัย|พิพิธภัณฑ์|สวนสัตว์|สวนสนุก|สถานที่ท่องเที่ยว)/, Star],
+  [/^(มหาวิทยาลัย|ศูนย์ประชุม|พิพิธภัณฑ์|สวนสัตว์|สวนสนุก|สถานที่ท่องเที่ยว)/, Star],
 ]
 
 function PlaceIcon({ detail }: { detail: string }) {
@@ -103,7 +105,7 @@ export function PlaceSearch({ title, loadIndex, searchElsewhere, onPick, onPickO
   const nothing = query !== '' && results.length === 0 && (index !== null || current?.status === 'done')
   return (
     <Sheet title={title} typing onClose={onClose}>
-      <label className="field flex items-center gap-3 focus-within:outline-4 focus-within:outline-caution">
+      <label className="field flex items-center gap-3 focus-within:outline-4 focus-within:outline-ink">
         <Search aria-hidden size={24} className="shrink-0" />
         <span className="sr-only">ชื่อสถานที่ อำเภอ จังหวัด หรือตำบล</span>
         <input
