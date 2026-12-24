@@ -1,16 +1,14 @@
-// บอกประเภทสถานที่และร้านในระยะ 150 ม. ของทุกจุดชาร์จ ลง data/station-places.json รันเอง ไม่อยู่ใน check หรือ CI
+// บอกประเภทสถานที่และร้านในระยะ 150 ม. ของทุกจุดชาร์จ ลง DB รันเอง ไม่อยู่ใน check หรือ CI
 //   npm run import:nearby
 // รันใหม่หลังเพิ่มจุดชาร์จ ร้านมาจากเว็บของแต่ละเจ้าผ่าน All the Places (CC0) และจาก OpenStreetMap
-import { writeFile } from 'node:fs/promises'
-import { z } from 'zod'
 import { createSurroundings, kindFromName, stationPlacesFileSchema, type PlaceKind } from '../src/features/stations/domain/place.ts'
-import { mergeStations, rejectedOsmIds, type MapStation } from '../src/features/stations/domain/merge.ts'
-import { candidateSchema, openFileSchema, osmFileSchema, stationSchema } from '../src/features/stations/domain/schema.ts'
+import type { MapStation } from '../src/features/stations/domain/merge.ts'
+import { mapStations, toPublic } from '../src/features/stations/domain/sets.ts'
 import { chainSpots, osmSpots, osmVenues, outlinesSchema } from '../src/features/stations/infrastructure/nearby.ts'
 import { overpassSchema } from '../src/features/stations/infrastructure/overpass.ts'
 import { latestRun } from './all-the-places.ts'
 import { fetchOverpass } from './overpass.ts'
-import { readJson } from './read-json.ts'
+import { openStations } from './station-store.ts'
 
 const CHAINS = ['seven_eleven_th', 'cafe_amazon', 'big_c_th', 'tops_daily_th', 'central_food_retail_th', 'kfc_th', 'mcdonalds_th', 'starbucks_th', 'ptt_th']
 const OSM = 'nwr["amenity"~"^(fuel|restaurant|cafe|fast_food|food_court|toilets)$"](area.th);nwr["shop"~"^(convenience|supermarket|mall|department_store)$"](area.th);nwr["tourism"~"^(hotel|motel|resort|guest_house)$"](area.th);'
@@ -19,11 +17,8 @@ const OUTLINES = '(way["amenity"="fuel"](area.th);wr["shop"~"^(mall|supermarket|
 const MIN_SPOTS = 50_000
 const MIN_VENUES = 3000
 
-const [stations, candidates, osm, open, run, raw, outlines] = await Promise.all([
-  readJson('data/stations.json', z.array(stationSchema)),
-  readJson('data/candidates.json', z.array(candidateSchema)),
-  readJson('data/osm-stations.json', osmFileSchema),
-  readJson('data/open-stations.json', openFileSchema),
+const [db, run, raw, outlines] = await Promise.all([
+  openStations(),
   latestRun(),
   fetchOverpass(OSM, 'center'),
   fetchOverpass(OUTLINES, 'tags geom'),
@@ -35,8 +30,8 @@ const spots = [...chains, ...osmSpots(data.elements)]
 const shapes = outlinesSchema.parse(outlines)
 if (shapes.remark !== undefined) throw new Error(`Overpass ตอบไม่ครบ: ${shapes.remark}`)
 const venues = osmVenues(shapes)
-if (venues.length < MIN_VENUES) throw new Error(`ได้แปลงปั๊มและห้างแค่ ${venues.length} แห่ง ไม่เขียนทับไฟล์เดิม`)
-if (spots.length < MIN_SPOTS) throw new Error(`ได้สถานที่แค่ ${spots.length} แห่ง ไม่เขียนทับไฟล์เดิม`)
+if (venues.length < MIN_VENUES) throw new Error(`ได้แปลงปั๊มและห้างแค่ ${venues.length} แห่ง ไม่เขียนทับข้อมูลเดิม`)
+if (spots.length < MIN_SPOTS) throw new Error(`ได้สถานที่แค่ ${spots.length} แห่ง ไม่เขียนทับข้อมูลเดิม`)
 
 /** แหล่งข้อมูลบอกไว้เอง หรือดูจากชื่อ */
 function known(s: MapStation): PlaceKind | null {
@@ -48,12 +43,11 @@ function known(s: MapStation): PlaceKind | null {
 }
 
 const around = createSurroundings(spots, venues)
-const all = mergeStations(stations, osm.stations, rejectedOsmIds(candidates), open.stations)
-const rows = all.map((s) => {
+const rows = mapStations(toPublic(db.sets)).map((s) => {
   const { place, sure, nearby } = around([s.lng, s.lat], known(s), s.operator ?? s.name)
   return [s.key, place, sure, nearby.map(({ kind, name, meters, hours }) => [kind, name, meters, hours])]
 })
-const { stations: checked, ...head } = stationPlacesFileSchema.parse({
+const places = stationPlacesFileSchema.parse({
   license: 'ODbL 1.0, © OpenStreetMap contributors',
   sources: [
     { name: 'OpenStreetMap', license: 'ODbL 1.0', url: 'https://www.openstreetmap.org/copyright', release: data.osm3s?.timestamp_osm_base ?? new Date().toISOString() },
@@ -61,7 +55,8 @@ const { stations: checked, ...head } = stationPlacesFileSchema.parse({
   ],
   stations: rows,
 })
-await writeFile(new URL('../data/station-places.json', import.meta.url), `${JSON.stringify(head).slice(0, -1)},"stations":[\n${checked.map((r) => JSON.stringify(r)).join(',\n')}\n]}\n`)
+await db.save({ places })
+const checked = places.stations
 
 const kinds = new Map<string, number>()
 for (const [, place, sure] of checked) {

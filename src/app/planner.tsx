@@ -1,9 +1,5 @@
+import { useCallback, useEffect, useState } from 'react'
 import { z } from 'zod'
-import candidatesJson from '../../data/candidates.json'
-import openJson from '../../data/open-stations.json'
-import osmJson from '../../data/osm-stations.json'
-import stationPlacesJson from '../../data/station-places.json'
-import stationsJson from '../../data/stations.json'
 import vehiclesJson from '../../data/vehicles.json'
 import { nearestArea, roughArea } from '../features/places/domain/area.ts'
 import { osmPlacesFileSchema, placesFileSchema } from '../features/places/domain/schema.ts'
@@ -16,17 +12,14 @@ import { vehicleSchema } from '../features/planning/domain/vehicle.ts'
 import { TripScreen, type Places } from '../features/planning/ui/trip-screen.tsx'
 import { createElevationFinder } from '../features/routing/infrastructure/open-meteo.ts'
 import { createDistanceFinder, createRouteFinder } from '../features/routing/infrastructure/osrm.ts'
-import { mergeStations, rejectedOsmIds, withPlaces } from '../features/stations/domain/merge.ts'
-import { stationPlacesFileSchema } from '../features/stations/domain/place.ts'
-import { candidateSchema, openFileSchema, osmFileSchema, stationSchema } from '../features/stations/domain/schema.ts'
+import type { MapStation } from '../features/stations/domain/merge.ts'
+import { mapStations } from '../features/stations/domain/sets.ts'
+import { loadStations } from '../features/stations/infrastructure/stations-api.ts'
 import { createLocator, locationGranted } from '../shared/browser/locate.ts'
 import { operatorApps, services } from '../shared/config.ts'
 import { createThrottle } from '../shared/http/throttle.ts'
+import { Opening } from './opening.tsx'
 
-const stations = withPlaces(
-  mergeStations(z.array(stationSchema).parse(stationsJson), osmFileSchema.parse(osmJson).stations, rejectedOsmIds(z.array(candidateSchema).parse(candidatesJson)), openFileSchema.parse(openJson).stations),
-  stationPlacesFileSchema.parse(stationPlacesJson),
-)
 const vehicles = z.array(vehicleSchema).parse(vehiclesJson)
 /** OSRM ให้ไม่เกิน 1 ครั้งต่อวินาทีรวมทุกงาน */
 const osrm = { baseUrl: services.osrmBaseUrl, wait: createThrottle(1000) }
@@ -65,5 +58,30 @@ async function loadPlaces(): Promise<Places> {
 }
 
 export default function Planner() {
-  return <TripScreen findRoutes={find} findClimbs={findClimbs} nearby={nearby} searchElsewhere={searchElsewhere} locate={locate} locationGranted={locationGranted} loadPlaces={loadPlaces} stations={stations} vehicles={vehicles} operatorApps={operatorApps} mapStyleUrl={services.mapStyleUrl} reportUrl={services.reportUrl} />
+  const [stations, setStations] = useState<readonly MapStation[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  const load = useCallback((signal: AbortSignal) => {
+    loadStations(new URL('/api/stations', window.location.origin), signal).then(
+      ({ sets, kept }) => {
+        if (signal.aborted) return
+        setStations(mapStations(sets))
+        setFailed(kept)
+      },
+      () => {
+        if (!signal.aborted) setFailed(true)
+      },
+    )
+  }, [])
+  useEffect(() => {
+    const stop = new AbortController()
+    load(stop.signal)
+    return () => stop.abort()
+  }, [load])
+  const retry = () => {
+    setFailed(false)
+    load(new AbortController().signal)
+  }
+  // ไม่เปิดหน้าโดยไม่มีจุดชาร์จ เพราะจะดูเหมือนว่าเส้นทางนั้นไม่มีที่ชาร์จ
+  if (stations === null) return <Opening onRetry={failed ? retry : null} />
+  return <TripScreen findRoutes={find} findClimbs={findClimbs} nearby={nearby} searchElsewhere={searchElsewhere} locate={locate} locationGranted={locationGranted} loadPlaces={loadPlaces} stations={stations} onRetryStations={failed ? retry : null} vehicles={vehicles} operatorApps={operatorApps} mapStyleUrl={services.mapStyleUrl} reportUrl={services.reportUrl} />
 }

@@ -15,13 +15,13 @@ import { routesVia } from '../src/features/routing/domain/label.ts'
 import type { RouteOption } from '../src/features/routing/domain/route.ts'
 import { createElevationFinder } from '../src/features/routing/infrastructure/open-meteo.ts'
 import { createRouteFinder } from '../src/features/routing/infrastructure/osrm.ts'
-import { mergeStations, rejectedOsmIds } from '../src/features/stations/domain/merge.ts'
-import { candidateSchema, openFileSchema, osmFileSchema, stationSchema } from '../src/features/stations/domain/schema.ts'
+import { mapStations, toPublic } from '../src/features/stations/domain/sets.ts'
 import { isStale, needsCheck } from '../src/features/stations/domain/usable.ts'
 import { stationWarnings } from '../src/features/stations/ui/labels.ts'
 import { services } from '../src/shared/config.ts'
 import { ServiceError } from '../src/shared/http/fetch-json.ts'
 import { readJson } from './read-json.ts'
+import { openStations } from './station-store.ts'
 
 const FAR_FROM_ROAD_KM = 1
 
@@ -66,15 +66,7 @@ async function readRequest(): Promise<Request> {
   }
 }
 
-async function readStations() {
-  const [stations, candidates, osm, open] = await Promise.all([
-    readJson('data/stations.json', z.array(stationSchema)),
-    readJson('data/candidates.json', z.array(candidateSchema)),
-    readJson('data/osm-stations.json', osmFileSchema),
-    readJson('data/open-stations.json', openFileSchema),
-  ])
-  return mergeStations(stations, osm.stations, rejectedOsmIds(candidates), open.stations)
-}
+const readStations = async () => mapStations(toPublic((await openStations()).sets))
 
 const endsOf = ({ from, to }: Journey, leg: number) => (leg === 0 ? ([from, to] as const) : ([to, from] as const))
 

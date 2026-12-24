@@ -1,4 +1,5 @@
 import type { Candidate, OsmStation, Station } from '../src/features/stations/domain/schema.ts'
+import type { StationSets } from '../src/features/stations/domain/sets.ts'
 import type { RouteOption } from '../src/features/routing/domain/route.ts'
 
 const LAT = 14
@@ -48,4 +49,17 @@ export function beside(km: number, eastKm = 0): { lat: number; lng: number } {
 
 export function osmStation(over: Partial<OsmStation> = {}): OsmStation {
   return { osmId: 'node/1', name: null, operator: null, lat: 14.8, lng: 100.65, access: 'public', chargers: [{ type: 'DC', connector: 'CCS2', kw: null, count: 1 }], openHours: null, osmEditedAt: null, ...over }
+}
+
+export function stationSets(over: Partial<StationSets> = {}): StationSets {
+  const source = { license: 'ทดสอบ', url: 'https://example.com', release: '1' }
+  return {
+    checked: [],
+    candidates: [],
+    osm: { license: 'ODbL 1.0, © OpenStreetMap contributors', importedAt: null, osmTimestamp: null, stations: [] },
+    open: { sources: { alltheplaces: source, foursquare: source, overture: source }, stations: [] },
+    places: { license: 'ODbL 1.0, © OpenStreetMap contributors', sources: [{ name: 'ทดสอบ', ...source }], stations: [] },
+    external: [],
+    ...over,
+  }
 }

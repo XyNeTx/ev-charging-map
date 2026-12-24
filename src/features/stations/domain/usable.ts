@@ -24,11 +24,16 @@ export const hasLimitedHours = ({ openHours }: Pick<MapStation, 'openHours'>) =>
 /** จุดที่รถใช้ได้: เปิดอยู่ เข้าได้หรือไม่ทราบ และมีหัว DC ตรงกับรถ */
 export const canUse = (station: MapStation, connector: Connector | null) => isOpen(station) && matchingChargers(station, connector).length > 0
 
+const isExternal = (station: MapStation) => !station.verified && station.from === 'external'
+
+/** จุดที่แผนเลือกให้เองได้ จุดภายนอกยังไม่มีใครตรวจ ผู้ใช้ต้องเพิ่มเองแม้แหล่งบอกชนิดหัว */
+export const canChoose = (station: MapStation, connector: Connector | null) => canUse(station, connector) && !isExternal(station)
+
 /** PluZ ที่ไม่รู้ชนิดหัว สถิติของผู้ให้บริการบอกว่าหัว DC เกือบทั้งหมดเป็น CCS2 แต่ไม่บอกรายสาขา จึงไม่นับเป็นยืนยันแล้ว */
-export const likelyUse = (station: MapStation, connector: Connector | null) => connector === 'CCS2' && brandOf(station) === 'pluz' && isOpen(station) && connectorUnknown(station, connector)
+export const likelyUse = (station: MapStation, connector: Connector | null) => connector === 'CCS2' && brandOf(station) === 'pluz' && !isExternal(station) && isOpen(station) && connectorUnknown(station, connector)
 
 /** จุดที่แผนอัตโนมัติเลือกได้เมื่อจุดที่ยืนยันแล้วพาไปไม่ถึง */
-export const canPlan = (station: MapStation, connector: Connector | null) => canUse(station, connector) || likelyUse(station, connector)
+export const canPlan = (station: MapStation, connector: Connector | null) => canChoose(station, connector) || likelyUse(station, connector)
 
 /** จุดที่ต้องให้ผู้ใช้เช็กเองก่อนออก */
 export const needsCheck = (station: MapStation, connector: Connector | null) => !station.verified || station.caution !== null || connectorUnknown(station, connector)

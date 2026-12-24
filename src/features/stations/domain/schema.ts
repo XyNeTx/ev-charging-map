@@ -74,7 +74,7 @@ export const osmStationSchema = z.strictObject({
   osmEditedAt: dateTime.nullable(),
 })
 
-/** สร้างด้วย npm run import:osm ห้ามแก้มือ importedAt เป็น null = ยังไม่เคย import */
+/** สร้างด้วย npm run import:ev-station-external -- osm ห้ามแก้มือ importedAt เป็น null = ยังไม่เคย import */
 export const osmFileSchema = z.strictObject({
   license: z.literal('ODbL 1.0, © OpenStreetMap contributors'),
   importedAt: dateTime.nullable(),
@@ -96,11 +96,26 @@ export const openStationSchema = z.strictObject({
   updatedAt: dateTime,
 })
 
-/** จุดจาก alltheplaces สร้างด้วย npm run import:open ห้ามแก้มือ */
+/** จุดจาก alltheplaces สร้างด้วย npm run import:ev-station-external -- open ห้ามแก้มือ */
 export const openFileSchema = z.strictObject({
   sources: z.record(openSourceSchema, z.strictObject({ license: text, url: z.url(), release: text })),
   stations: z.array(openStationSchema),
 })
+
+/** จุดจากภายนอก (npm run import:ev-station-external หรือ API) ยังไม่ได้ตรวจ แผนไม่เลือกให้เอง null = ไม่รู้ */
+export const externalStationSchema = z.strictObject({
+  id: z.string().regex(/^(feed|ext)\/\S+$/),
+  name: text,
+  operator: text.nullable(),
+  lat,
+  lng,
+  chargers: z.array(chargerSchema),
+  openHours: text.nullable(),
+  /** หลักฐานไว้ตรวจย้อนหลัง ไม่ส่งออกทาง API สาธารณะ */
+  source: z.url({ protocol: /^https?$/ }),
+  updatedAt: dateTime,
+})
+export type ExternalStation = z.infer<typeof externalStationSchema>
 
 export type OpenStation = z.infer<typeof openStationSchema>
 export type OpenFile = z.infer<typeof openFileSchema>
