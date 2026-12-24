@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest'
-import { applyPeaMap, parsePeaMap, type PeaRow } from '../src/features/stations/infrastructure/pea-map.ts'
+import { applyPeaMap, parsePeaMap, withoutHeld, type PeaRow } from '../src/features/stations/infrastructure/pea-map.ts'
 import { checkedOn } from '../src/features/stations/domain/usable.ts'
 import { stationSchema } from '../src/features/stations/domain/schema.ts'
-import { beside, station } from './builders.ts'
+import { beside, candidate, station } from './builders.ts'
 
 const CHECKED = '2026-02-11T00:00:00+07:00'
 
@@ -102,4 +102,11 @@ describe('applyPeaMap', () => {
     const list = [pea()]
     expect(applyPeaMap(list, [row({ name: 'ใกล้ๆ', ...beside(0.2) })], CHECKED)).toEqual({ stations: list, added: [], missing: ['pea-volta-test'], unsure: ['ใกล้ๆ'], conflicts: [] })
   })
+})
+
+test('จุดที่ย้ายไป candidates แล้วไม่เพิ่มกลับมา และไม่รายงานว่าเวลาขัดกัน', () => {
+  const result = { stations: [station({ id: 'a' }), station({ id: 'b' })], conflicts: ['a: 24/7, 06:00-20:00', 'b: 24/7, 06:00-20:00'] }
+  const out = withoutHeld(result, [candidate({ id: 'b' })])
+  expect(out.stations.map((s) => s.id)).toEqual(['a'])
+  expect(out.conflicts).toEqual(['a: 24/7, 06:00-20:00'])
 })

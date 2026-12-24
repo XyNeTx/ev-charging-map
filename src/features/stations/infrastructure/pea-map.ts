@@ -83,6 +83,12 @@ function newStation({ name, layer, address, lat, lng }: PeaRow, openHours: strin
   }
 }
 
+/** จุดที่ย้ายไป candidates แล้วไม่เพิ่มกลับมา และไม่ต้องรายงานเวลาขัดกัน */
+export function withoutHeld({ stations, conflicts }: { stations: readonly Station[]; conflicts: readonly string[] }, candidates: readonly { id: string }[]): { stations: Station[]; conflicts: string[] } {
+  const held = new Set(candidates.map((c) => c.id))
+  return { stations: stations.filter((s) => !held.has(s.id)), conflicts: conflicts.filter((c) => !held.has(c.split(':')[0] ?? '')) }
+}
+
 /** จุดที่ไม่เปลี่ยนคืนตัวเดิม สคริปต์จึงรู้ว่าบรรทัดไหนต้องเขียนใหม่ */
 export function applyPeaMap(stations: readonly Station[], rows: readonly PeaRow[], checkedAt: string): { stations: Station[]; added: string[]; missing: string[]; unsure: string[]; conflicts: string[] } {
   const missing: string[] = []

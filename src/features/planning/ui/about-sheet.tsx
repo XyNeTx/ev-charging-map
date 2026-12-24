@@ -27,6 +27,7 @@ const SOURCES: readonly { name: string; by: string; license: string; href: strin
   { name: 'จุดชาร์จที่ยังไม่ยืนยันบางส่วน', by: '© Foursquare Labs, Inc.', license: 'Apache 2.0', href: 'https://opensource.foursquare.com/os-places/', terms: '/licenses/apache-2.0.txt' },
   { name: 'จุดชาร์จที่ยังไม่ยืนยันบางส่วน (สถานที่จาก Meta และ Uberall)', by: 'Overture Maps Foundation', license: 'CDLA Permissive 2.0', href: 'https://overturemaps.org', terms: '/licenses/cdla-permissive-2.0.txt' },
   { name: 'จุดชาร์จ PEA VOLTA', by: 'การไฟฟ้าส่วนภูมิภาค', license: '© PEA', href: 'https://www.pea.co.th/en/knowledge/ev-charging' },
+  { name: 'เวลาเปิดและจุดเพิ่มเติมของ PEA VOLTA จากแผนที่สถานี', by: 'การไฟฟ้าส่วนภูมิภาค', license: 'ไม่พบเงื่อนไขการนำไปใช้ซ้ำ', href: 'https://peavoltaev.pea.co.th/pea-volta-charging-stations/' },
 ]
 
 const SENT_TO = [
