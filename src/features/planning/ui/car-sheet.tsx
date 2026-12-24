@@ -11,10 +11,10 @@ const connectorName = (c: string) => (c === 'other' ? 'หัวอื่น' : 
 
 const OTHER = 'other'
 
-type Props = { car: CarSettings | null; vehicles: readonly Vehicle[]; onSave: (car: CarSettings) => void; onAbout: () => void; onClose: () => void }
+type Props = { car: CarSettings | null; vehicles: readonly Vehicle[]; onSave: (car: CarSettings) => void; onClose: () => void }
 
 /** ค่ามีผลเมื่อกด "ใช้รถคันนี้" ปิดแผ่น = ไม่บันทึก */
-export function CarSheet({ car, vehicles, onSave, onAbout, onClose }: Props) {
+export function CarSheet({ car, vehicles, onSave, onClose }: Props) {
   const firstChoice = car ? (car.id ?? OTHER) : (vehicles[0]?.id ?? OTHER)
   const [choice, setChoice] = useState(firstChoice)
   const formRef = useRef<HTMLFormElement>(null)
@@ -151,9 +151,6 @@ export function CarSheet({ car, vehicles, onSave, onAbout, onClose }: Props) {
           ใช้รถคันนี้
         </button>
         <p className="text-center text-note text-muted">ค่ารถเก็บในเครื่องนี้เท่านั้น</p>
-        <button type="button" onClick={onAbout} className="button-soft">
-          เว็บนี้ทำงานยังไง และข้อมูลมาจากไหน
-        </button>
       </form>
     </Sheet>
   )

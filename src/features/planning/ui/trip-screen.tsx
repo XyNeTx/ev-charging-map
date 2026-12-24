@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpDown } from 'lucide-react'
+import { ArrowRight, ArrowUpDown, Info } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { readStored, writeStored } from '../../../shared/browser/storage.ts'
 import { createTrack } from '../../../shared/geo/track.ts'
@@ -300,6 +300,10 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
                   <Credits battery={view !== null} />
                 </>
               )}
+              <button type="button" onClick={() => open({ kind: 'about' })} className="flex min-h-11 items-center gap-2 self-start text-left text-info underline">
+                <Info aria-hidden size={20} className="shrink-0" />
+                เว็บนี้ทำงานยังไง และข้อมูลมาจากไหน
+              </button>
               {nextStep && (
                 <div className="sticky bottom-0 -mx-4 mt-auto bg-linear-to-t from-surface from-80% px-4 pt-4 pb-5">
                   <button ref={planButton} type="button" onClick={() => (nextStep === 'plan' ? openPlan() : open({ kind: nextStep }))} className="button-main">
@@ -356,12 +360,11 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
         {(top?.kind === 'from' || top?.kind === 'to') && (
           <PlaceSearch key={top.kind} title={top.kind === 'from' ? 'ออกจากที่ไหน' : 'จะไปที่ไหน'} loadIndex={loadIndex} searchElsewhere={searchElsewhere} onPick={pick(top.kind)} onPickOnMap={mapFailed ? null : pickOnMap(top.kind)} onClose={close} />
         )}
-        {stack.some((o) => o.kind === 'car') && (
+        {top?.kind === 'car' && (
           <CarSheet
             car={car}
             vehicles={vehicles}
             onClose={close}
-            onAbout={() => open({ kind: 'about' })}
             onSave={(saved) => {
               setCar(saved)
               writeStored(local, CAR_KEY, saved)
