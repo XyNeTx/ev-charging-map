@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { mergeStations, withPlaces } from '../src/features/stations/domain/merge.ts'
 import { createSurroundings, hasFood, kindFromName, type PlaceKind, type Spot } from '../src/features/stations/domain/place.ts'
 import type { Station } from '../src/features/stations/domain/schema.ts'
+import { canAdd } from '../src/features/stations/domain/usable.ts'
 import { chainSpots, osmSpots, shopName, spotKind } from '../src/features/stations/infrastructure/nearby.ts'
 import { accessNote, stationWarnings, waitText } from '../src/features/stations/ui/labels.ts'
 import type { LngLat } from '../src/shared/geo/distance.ts'
@@ -75,6 +76,11 @@ describe('ใครเข้าได้และมีอะไรทำระ�
   test('แหล่งข้อมูลบอกว่าใครใช้ได้ มาก่อนการดูจากประเภท', () => {
     expect(stationWarnings(placed('gas', { access: 'restricted' }), 'CCS2')).toEqual(['ไม่เปิดให้คนทั่วไป'])
     expect(accessNote(placed('hotel', { access: 'public' }))).toBe('เปิดให้คนทั่วไป')
+  })
+  test('Supercharger ที่ไม่เปิดให้ยี่ห้ออื่น บอกว่าเฉพาะรถ Tesla และไม่ใช้จัดแผน', () => {
+    const tesla = placed('mall', { operator: 'Tesla', access: 'restricted', chargers: [{ type: 'DC', connector: null, kw: 250, count: 4 }] })
+    expect(stationWarnings(tesla, 'CCS2')).toEqual(['เฉพาะรถ Tesla'])
+    expect(canAdd(tesla, 'CCS2')).toBe(false)
   })
   test('ข้อความสั้นในการ์ดจุดแวะ และจุดที่มีของกิน', () => {
     expect(waitText(placed('gas'))).toBe('ปั๊มน้ำมัน ใกล้ๆ มี 7-Eleven, ห้องน้ำ')

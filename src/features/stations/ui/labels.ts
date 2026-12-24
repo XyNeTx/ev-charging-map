@@ -1,3 +1,4 @@
+import { brandOf } from '../domain/brand.ts'
 import type { MapStation } from '../domain/merge.ts'
 import { isPublicPlace, type PlaceKind, type ShopKind } from '../domain/place.ts'
 import type { Charger, Connector } from '../domain/schema.ts'
@@ -75,7 +76,10 @@ const ACCESS = { public: 'เปิดให้คนทั่วไป', custom
 const ASK_FIRST: Partial<Record<PlaceKind, string>> = { hotel: 'อาจต้องเป็นลูกค้าที่พัก โทรถามก่อน', condo: 'อาจใช้ได้เฉพาะผู้พักอาศัย ถามก่อน', food: 'อาจต้องเป็นลูกค้าของร้าน' }
 
 /** ใครเข้าไปใช้จุดนี้ได้ */
-export function accessNote({ access, place }: MapStation): string {
+export function accessNote(s: MapStation): string {
+  const { access, place } = s
+  // shortcut: คนขับ Tesla จะใช้จุดเหล่านี้ในแผนไม่ได้, เพิ่มยี่ห้อรถในค่ารถเมื่อมีคนใช้ Tesla
+  if (access === 'restricted' && brandOf(s) === 'tesla') return 'เฉพาะรถ Tesla'
   if (access !== null) return ACCESS[access]
   if (isPublicPlace(place)) return 'คนทั่วไปเข้าได้'
   return (place && ASK_FIRST[place]) ?? 'ไม่แน่ใจว่าคนทั่วไปใช้ได้'
@@ -94,6 +98,8 @@ export function stationWarnings(s: MapStation, connector: Connector | null): str
   if (!s.verified) warnings.push('ยังไม่ยืนยันว่ามีจริง')
   else if (s.station.status === 'unavailable') warnings.push('ใช้ไม่ได้ตอนตรวจล่าสุด')
   if (s.access !== 'public' && !(s.access === null && isPublicPlace(s.place))) warnings.push(accessNote(s))
+  // เข้าไปใช้ไม่ได้อยู่แล้ว หัวแบบไหนไม่ช่วยให้ตัดสินใจ
+  if (s.access === 'restricted') return warnings
   if (connectorUnknown(s, connector)) warnings.push(`ไม่รู้ว่ามีหัว ${connectorName(connector)} ไหม เช็กในแอปก่อนไป`)
   else if (connector !== null && matchingChargers(s, connector).length === 0) warnings.push(`${[...new Set(s.chargers.map((c) => connectorName(c.connector)))].join(', ')} ใช้ชาร์จ DC กับรถคันนี้ไม่ได้`)
   return warnings

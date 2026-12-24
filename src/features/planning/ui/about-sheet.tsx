@@ -18,6 +18,7 @@ const SOURCES = [
   { name: 'ที่ตั้งตัวเมืองกรุงเทพ', by: 'Natural Earth', license: 'สาธารณสมบัติ', href: 'https://www.naturalearthdata.com' },
   { name: 'จุดชาร์จในสระบุรี สุพรรณบุรี สิงห์บุรี ตราด และนครราชสีมา', by: 'สำนักงานจังหวัด ผ่าน data.go.th', license: 'Open Data Common', href: 'https://data.go.th' },
   { name: 'จุดชาร์จ EleX by EGAT', by: 'กฟผ.', license: '© กฟผ.', href: 'https://elexaev.com/station-maps-th/' },
+  { name: 'Tesla Supercharger', by: 'Tesla', license: '© Tesla', href: 'https://www.tesla.com/th_TH/findus/list/superchargers/Thailand' },
   { name: 'จุดชาร์จเติมไฟ (Termfai)', by: 'การไฟฟ้าส่วนภูมิภาค', license: '© การไฟฟ้าส่วนภูมิภาค', href: 'https://termfai.pea.co.th/th/stations' },
   { name: 'ปั๊ม PTT และ Shell ที่มีที่ชาร์จ และร้านรอบจุดชาร์จ', by: 'All the Places', license: 'CC0 1.0', href: 'https://www.alltheplaces.xyz' },
   { name: 'จุดชาร์จที่ยังไม่ยืนยันบางส่วน', by: '© Foursquare Labs, Inc.', license: 'Apache 2.0', href: 'https://opensource.foursquare.com/os-places/' },
