@@ -352,11 +352,13 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
     </Caution>
   )
 
+  const urgent = view?.answer.kind === 'charge-first' ? view.answer.first : null
   function openPlan() {
     homeScroll.current = panel.current?.scrollTop ?? 0
     setCard(0)
     setChosen(null)
-    open({ kind: 'plan' })
+    if (urgent) show([...stack, { kind: 'plan' }, { kind: 'station', point: urgent.point }])
+    else open({ kind: 'plan' })
   }
   function openMap() {
     listScroll.current = panel.current?.scrollTop ?? 0
@@ -499,7 +501,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
               {nextStep && (
                 <div className="sticky bottom-0 -mx-4 mt-auto bg-linear-to-t from-surface from-80% px-4 pt-3 pb-4">
                   <button ref={planButton} type="button" onClick={() => (nextStep === 'plan' ? openPlan() : nextStep === 'car' ? goTab('car') : open({ kind: nextStep }))} className="button-main">
-                    {nextStep === 'plan' && view?.stops.length === 0 ? 'ดูแผนการเดินทาง' : NEXT_LABELS[nextStep]}
+                    {nextStep !== 'plan' || (view && view.stops.length > 0 && !urgent) ? NEXT_LABELS[nextStep] : urgent ? 'ดูจุดชาร์จที่ใกล้สุด' : 'ดูแผนการเดินทาง'}
                     {nextStep === 'plan' && <ArrowRight aria-hidden size={20} strokeWidth={3} />}
                   </button>
                 </div>
@@ -513,7 +515,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
             trip={view.trip}
             answer={view.answer}
             text={text}
-            title={`${names.from} ไป ${names.to}${round ? ' แล้วกลับ' : ''} ${totalKm(legs)} กม.`}
+            title={`${names.from} ไป ${names.to}${round ? ' แล้วกลับ' : ''} ${totalKm(legs)}\u00a0กม.`}
             names={names}
             evaluation={view.evaluation}
             segments={view.segments}
