@@ -20,7 +20,7 @@ export function PointSummary({ trip, point, children }: { trip: Trip; point: OnR
   )
 }
 
-export function ArriveNumber({ trip, arrive }: { trip: Trip; arrive: number | null }) {
+export function ArriveNumber({ trip, arrive }: { trip: Pick<Trip, 'reservePercent'>; arrive: number | null }) {
   const low = arrive === null || arrive < trip.reservePercent
   return (
     <span className="shrink-0 text-right text-note leading-tight">

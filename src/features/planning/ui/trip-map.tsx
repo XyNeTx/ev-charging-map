@@ -35,6 +35,8 @@ export type TripMapProps = {
   ends: readonly { name: string; at: LngLat }[]
   /** ตำแหน่งจาก GPS แสดงวงความคลาดเคลื่อน */
   me: { at: LngLat; accuracyM?: number } | null
+  /** ซูมมาที่นี่ก่อนเส้นทาง null = ดูทั้งเส้นทาง */
+  lookAt: LngLat | null
   track: Track | null
   parts: readonly RoutePart[]
   /** ช่วงที่กางอยู่ในแผน */
@@ -64,7 +66,7 @@ const MAX_ZOOM = 24
 
 const lines = (parts: LngLat[][]) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'MultiLineString' as const, coordinates: parts.map((l) => l.map((p) => [...p])) } })
 
-export function TripMap({ stations, styleUrl, ends, me, track, parts, open, pins, dots, planning, routeKey, visible, picking, pickNear, spot, onPick, onOpenStop, onOpenStation, onFail }: TripMapProps) {
+export function TripMap({ stations, styleUrl, ends, me, lookAt, track, parts, open, pins, dots, planning, routeKey, visible, picking, pickNear, spot, onPick, onOpenStop, onOpenStation, onFail }: TripMapProps) {
   const map = useRef<MapRef>(null)
   /** style พร้อม เริ่มซูมและวาดเส้นได้ ไม่ต้องรอภาพแผนที่ครบ */
   const [ready, setReady] = useState(false)
@@ -104,9 +106,10 @@ export function TripMap({ stations, styleUrl, ends, me, track, parts, open, pins
 
   const focus = useMemo(() => {
     if (picking) return (pickNear && boundsOf([pickNear])) ?? THAILAND
+    if (lookAt) return boundsOf([lookAt]) ?? THAILAND
     const shown = opened.length > 0 ? opened.flat() : track ? track.legs.flatMap((l) => l.line) : ends.map((e) => e.at)
     return boundsOf(shown) ?? THAILAND
-  }, [opened, track, ends, picking, pickNear])
+  }, [opened, track, ends, picking, pickNear, lookAt])
   const focusKey = `${focus.join()} ${visible}`
   const fitted = useRef('')
   useEffect(() => {

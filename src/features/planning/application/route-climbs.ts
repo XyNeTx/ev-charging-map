@@ -6,11 +6,11 @@ import { climbsOf, type Climb } from '../domain/climb.ts'
 export type FindClimbs = (legs: readonly RouteOption[]) => Promise<Climb[]>
 
 /** เก็บความสูงของเส้นทางที่เคยถามไว้ สลับเส้นทางหรือไป-กลับไปมาจึงไม่เรียกซ้ำ */
-export function createClimbFinder(findElevations: FindElevations): FindClimbs {
+export function createClimbFinder(findElevations: FindElevations, maxPoints?: number): FindClimbs {
   const known = new WeakMap<RouteOption, Promise<{ km: number; m: number }[]>>()
 
   async function ask(leg: RouteOption) {
-    const samples = sampleRoute(leg)
+    const samples = sampleRoute(leg, maxPoints)
     const heights = await findElevations(samples.map((s) => s.at))
     return samples.map(({ km }, i) => ({ km, m: heights[i] ?? 0 }))
   }
