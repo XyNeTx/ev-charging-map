@@ -28,7 +28,9 @@ export const canAdd = (station: MapStation, connector: Connector | null) => canU
 
 /** วันที่ตรวจล่าสุด จากแหล่งข้อมูลหรือเจ้าของไปมาเอง */
 export function checkedOn(station: Station): Date {
-  const dates = [...station.sources.map((s) => s.checkedAt), ...(station.ownerVerifiedAt === null ? [] : [station.ownerVerifiedAt])]
+  // แหล่งที่ยืนยันแค่เวลาเปิดต้องไม่ทำให้ข้อมูลหัวชาร์จเก่าดูใหม่
+  const main = station.sources.filter((s) => s.supports.some((x) => x !== 'openHours'))
+  const dates = [...(main.length > 0 ? main : station.sources).map((s) => s.checkedAt), ...(station.ownerVerifiedAt === null ? [] : [station.ownerVerifiedAt])]
   return new Date(Math.max(...dates.map((d) => Date.parse(d))))
 }
 
