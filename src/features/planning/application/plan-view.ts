@@ -5,7 +5,7 @@ import type { OnRoute } from '../domain/along.ts'
 import { batteryStatus, detourKm, drivenKm } from '../domain/battery.ts'
 import { autoPlan } from '../domain/auto-plan.ts'
 import { longGaps, type Gap } from '../domain/gaps.ts'
-import { arrive, evaluate, walk, type Stop, type Trip } from '../domain/trip.ts'
+import { arrive, drive, evaluate, walk, type Stop, type Trip } from '../domain/trip.ts'
 import { replanRest } from './plan-edit.ts'
 
 export type Answer =
@@ -90,8 +90,10 @@ export function changeOptions(trip: Trip, stops: readonly Stop[], index: number)
   const previous = stops[index - 1]?.point
   return trip.points
     .filter((p) => p.km > from.km && p.station.key !== previous?.station.key && canUse(p.station, trip.dcConnector))
-    .map((point) => ({ point, arrive: arrive(trip, from, point) }))
-    .filter((o) => batteryStatus(o.arrive, trip.reservePercent) !== 'unreachable')
-    .map((o) => ({ ...o, low: o.arrive < trip.reservePercent }))
+    .flatMap((point) => {
+      const { percent, lowest } = drive(trip, from, point)
+      const status = batteryStatus(lowest, trip.reservePercent)
+      return status === 'unreachable' ? [] : [{ point, arrive: percent, low: status === 'low' }]
+    })
     .toSorted((a, b) => Number(a.low) - Number(b.low) || b.point.km - a.point.km)
 }

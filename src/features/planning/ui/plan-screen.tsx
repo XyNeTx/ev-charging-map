@@ -255,7 +255,7 @@ type StopCardProps = { trip: Trip; number: number; stop: Evaluation['stops'][num
 
 function StopCard({ trip, number, stop: { point, arrive, chargeTo, status }, km, onOpen, onChange, children }: StopCardProps) {
   const { station } = point
-  const warnings = [...(status === 'low' ? [`มาถึงแบตเหลือน้อยกว่า ${trip.reservePercent}%`] : []), ...pointWarnings(point, trip)]
+  const warnings = [...(status === 'low' ? [`${arrive !== null && arrive >= trip.reservePercent ? 'ระหว่างทางบนเขา' : 'มาถึง'}แบตเหลือน้อยกว่า ${trip.reservePercent}%`] : []), ...pointWarnings(point, trip)]
   return (
     <div className={`sign px-3.5 py-3 ${status === 'unreachable' ? '[--board:var(--color-danger)]' : station.verified ? '' : '[--board:var(--color-unsure)]'}`}>
       <div className="flex flex-wrap items-center gap-3">
