@@ -66,6 +66,8 @@ type Props = {
   locationGranted: () => Promise<boolean>
   loadPlaces: () => Promise<Places>
   stations: readonly MapStation[]
+  /** null = โหลดจุดเพิ่มจาก API ได้ หรือกำลังโหลด */
+  onRetryStations: (() => void) | null
   vehicles: readonly Vehicle[]
   operatorApps: readonly OperatorApp[]
   mapStyleUrl: string
@@ -89,7 +91,7 @@ const NEXT_LABELS = { from: 'เลือกต้นทาง', to: 'เลื�
 const PICK_NAMES = { from: 'ต้นทาง', to: 'ปลายทาง', near: 'จุดที่คุณอยู่', replan: 'จุดที่คุณอยู่' }
 const EXAMPLES = ['เพชรบูรณ์', 'เชียงใหม่', 'นครราชสีมา']
 
-export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, locate, locationGranted, loadPlaces, stations, vehicles, operatorApps, mapStyleUrl, reportUrl }: Props) {
+export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, locate, locationGranted, loadPlaces, stations, onRetryStations, vehicles, operatorApps, mapStyleUrl, reportUrl }: Props) {
   const [form, dispatch] = useReducer(tripFormReducer, null, () => readStored(session, FORM_KEY, tripFormSchema) ?? emptyTripForm)
   const [car, setCar] = useState<CarSettings | null>(() => {
     const saved = readStored(local, CAR_KEY, carSettingsSchema)
@@ -333,6 +335,17 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
     </Caution>
   )
 
+  const stationsNotice = onRetryStations && (
+    <Caution>
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="flex-[1_1_9rem]">โหลดจุดชาร์จจาก ClubCharge ไม่ได้ จุดอื่นยังใช้ได้ตามปกติ</p>
+        <button type="button" onClick={onRetryStations} className="button-soft">
+          ลองใหม่
+        </button>
+      </div>
+    </Caution>
+  )
+
   function openPlan() {
     homeScroll.current = panel.current?.scrollTop ?? 0
     setCard(0)
@@ -373,7 +386,12 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
             filtered={activeFilters(nearFilter) > 0}
             reach={reach}
             findNear={nearby.findNear}
-            notice={mapNotice}
+            notice={
+              <>
+                {mapNotice}
+                {stationsNotice}
+              </>
+            }
             onPercent={setNow}
             onLocate={findHere}
             onPickOnMap={
@@ -440,6 +458,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
                 <CarButton name={car?.name ?? null} onOpen={() => goTab('car')} />
               </div>
               {mapNotice}
+              {stationsNotice}
               {samePlace && <Caution>ต้นทางกับปลายทางเป็นที่เดียวกัน</Caution>}
               {loading && <LookupBusy />}
               {broken?.status === 'failed' && <LookupFailed failure={broken.failure} onRetry={() => setAttempt(attempt + 1)} />}

@@ -4,7 +4,7 @@ import { Sheet } from '../../../shared/ui/sheet.tsx'
 
 const SIGNS = [
   { name: 'ป้ายเขียว', color: 'border-surface bg-sign outline-2 outline-sign', meaning: 'จุดชาร์จที่ผู้ให้บริการหรือหน่วยงานรัฐเผยแพร่เอง อาจเป็นข้อมูลเก่า ดูวันที่ในรายละเอียด' },
-  { name: 'ป้ายส้ม', color: 'border-dashed border-surface bg-unsure outline-2 outline-unsure', meaning: 'มาจาก OpenStreetMap หรือชุดข้อมูลสถานที่แบบเปิด เรายังไม่ได้ยืนยัน อาจปิดไปแล้วหรือไม่มีจริง' },
+  { name: 'ป้ายส้ม', color: 'border-dashed border-surface bg-unsure outline-2 outline-unsure', meaning: 'มาจาก OpenStreetMap, ClubCharge หรือชุดข้อมูลสถานที่แบบเปิด เรายังไม่ได้ยืนยัน อาจปิดไปแล้วหรือไม่มีจริง' },
   { name: 'ป้ายเหลือง', color: 'border-ink bg-caution', meaning: 'เรื่องที่ควรระวัง' },
   { name: 'ป้ายแดง', color: 'border-surface bg-danger outline-2 outline-danger', meaning: 'แบตไม่พอ หรือไปต่อไม่ได้' },
 ]
@@ -26,6 +26,7 @@ const SOURCES: readonly { name: string; by: string; license: string; href: strin
   { name: 'ปั๊ม PTT และ Shell ที่มีที่ชาร์จ และร้านรอบจุดชาร์จ', by: 'All the Places', license: 'CC0 1.0', href: 'https://www.alltheplaces.xyz', terms: 'https://creativecommons.org/publicdomain/zero/1.0/' },
   { name: 'จุดชาร์จที่ยังไม่ยืนยันบางส่วน', by: '© Foursquare Labs, Inc.', license: 'Apache 2.0', href: 'https://opensource.foursquare.com/os-places/', terms: '/licenses/apache-2.0.txt' },
   { name: 'จุดชาร์จที่ยังไม่ยืนยันบางส่วน (สถานที่จาก Meta และ Uberall)', by: 'Overture Maps Foundation', license: 'CDLA Permissive 2.0', href: 'https://overturemaps.org', terms: '/licenses/cdla-permissive-2.0.txt' },
+  { name: 'จุดชาร์จที่ยังไม่ยืนยันบางส่วน', by: 'ClubCharge', license: 'ใช้โดยได้รับอนุญาต', href: 'https://clubcharge.net' },
   { name: 'จุดชาร์จ PEA VOLTA', by: 'การไฟฟ้าส่วนภูมิภาค', license: '© PEA', href: 'https://www.pea.co.th/en/knowledge/ev-charging' },
   { name: 'เวลาเปิดและจุดเพิ่มเติมของ PEA VOLTA จากแผนที่สถานี', by: 'การไฟฟ้าส่วนภูมิภาค', license: 'ไม่พบเงื่อนไขการนำไปใช้ซ้ำ', href: 'https://peavoltaev.pea.co.th/pea-volta-charging-stations/' },
 ]
@@ -60,10 +61,10 @@ export function AboutSheet({ reportUrl, onClose }: { reportUrl: string | null; o
           <p>คิดจากค่ารถที่ตั้งไว้กับทางขึ้นลงเขาตามเส้นทาง ยังไม่รวมความเร็ว แอร์ ฝน และน้ำหนัก ความสูงเป็นของพื้นดิน สะพานและอุโมงค์จึงคลาดได้ ระยะเข้าจุดชาร์จเป็นค่าประมาณบนทางราบ ทริปแรกควรเผื่อแบตมากกว่าปกติ</p>
         </Part>
         <Part title="เราอาจไม่รู้จักทุกจุด">
-          <p>ไทยมีสถานีราว 4,600 แห่ง เรารู้จักไม่ถึงครึ่ง เพราะบางเจ้าไม่อนุญาตให้นำรายชื่อไปเผยแพร่ หลายจุดบอกแค่ว่ามีที่ชาร์จแต่ไม่บอกชนิดหัว ระบบจึงไม่จัดให้แวะเอง ยกเว้น PluZ ที่น่าจะมี CCS2 เมื่อจุดที่ยืนยันแล้วพาไปไม่ถึง ซึ่งจะมีคำเตือนกำกับ ช่วงที่ขึ้นว่า &quot;เราไม่พบจุดชาร์จ&quot; หรือ &quot;ไม่พบจุดที่รู้ว่าใช้กับรถนี้ได้&quot; อาจมีจุดที่เรายังไม่รู้ ถ้าข้อมูลตรวจไว้เกิน 90 วัน หน้าแผนจะบอกวันที่ตรวจ</p>
+          <p>ไทยมีสถานีราว 4,600 แห่ง เรายังไม่รู้จักอีกมาก เพราะบางเจ้าไม่อนุญาตให้นำรายชื่อไปเผยแพร่ หลายจุดบอกแค่ว่ามีที่ชาร์จแต่ไม่บอกชนิดหัว ระบบจึงไม่จัดให้แวะเอง ยกเว้น PluZ ที่น่าจะมี CCS2 เมื่อจุดที่ยืนยันแล้วพาไปไม่ถึง ซึ่งจะมีคำเตือนกำกับ ช่วงที่ขึ้นว่า &quot;เราไม่พบจุดชาร์จ&quot; หรือ &quot;ไม่พบจุดที่รู้ว่าใช้กับรถนี้ได้&quot; อาจมีจุดที่เรายังไม่รู้ ถ้าข้อมูลตรวจไว้เกิน 90 วัน หน้าแผนจะบอกวันที่ตรวจ</p>
         </Part>
         <Part title="ข้อมูลของคุณ">
-          <p>ต้นทาง ปลายทาง และค่ารถเก็บใน browser เครื่องนี้ ยกเว้นตำแหน่งจาก GPS ที่ไม่เก็บเลย เราไม่มีเซิร์ฟเวอร์เก็บข้อมูล แต่ต้องส่งบางอย่างให้บริการเหล่านี้ ซึ่งอาจเก็บ log ของตัวเอง</p>
+          <p>ต้นทาง ปลายทาง และค่ารถเก็บใน browser เครื่องนี้ ยกเว้นตำแหน่งจาก GPS ที่ไม่เก็บเลย เซิร์ฟเวอร์ของเราส่งแค่รายชื่อจุดชาร์จ ไม่รับและไม่เก็บข้อมูลเหล่านี้ แต่ต้องส่งบางอย่างให้บริการเหล่านี้ ซึ่งอาจเก็บ log ของตัวเอง</p>
           <ul className="mt-2 grid gap-2">
             {SENT_TO.map(({ who, what }) => (
               <li key={who}>

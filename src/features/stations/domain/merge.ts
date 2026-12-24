@@ -1,7 +1,7 @@
 import { distanceKm } from '../../../shared/geo/distance.ts'
 import { brandOf } from './brand.ts'
 import type { StationPlacesFile, Surroundings } from './place.ts'
-import type { Candidate, OpenStation, OsmStation, Station } from './schema.ts'
+import type { Candidate, Charger, ClubFile, OpenStation, OsmStation, Station } from './schema.ts'
 
 type Shared = Pick<Station, 'operator' | 'placeName' | 'lat' | 'lng' | 'access' | 'chargers' | 'openHours'>
 
@@ -13,7 +13,7 @@ export type MapStation = Shared &
   } & (
    
     | { verified: true; key: string; name: string; station: Station }
-    | { verified: false; key: string; name: string | null; from: 'osm' | Exclude<OpenStation['source'], 'alltheplaces'>; editedAt: string | null }
+    | { verified: false; key: string; name: string | null; from: 'osm' | 'clubcharge' | Exclude<OpenStation['source'], 'alltheplaces'>; editedAt: string | null }
   )
 
 const UNKNOWN_PLACE: Surroundings = { place: null, sure: false, nearby: [] }
@@ -129,8 +129,9 @@ export const rejectedOsmIds = (candidates: readonly Candidate[]): ReadonlySet<st
  * 2. รายชื่อจากเว็บของเจ้าของปั๊ม แต่ละชื่อเป็นคนละปั๊มแม้อยู่ใกล้กัน เช่น ขาเข้ากับขาออก
  * 3. OSM
  * 4. ชุดข้อมูลสถานที่อื่น ใส่เฉพาะที่ที่แหล่งก่อนหน้าไม่มี
+ * 5. ClubCharge ใส่เฉพาะที่ที่แหล่งก่อนหน้าไม่มี แต่ละชื่อเป็นคนละแห่ง
  */
-export function mergeStations(stations: readonly Station[], osm: readonly OsmStation[], rejected: ReadonlySet<string>, open: readonly OpenStation[] = []): MapStation[] {
+export function mergeStations(stations: readonly Station[], osm: readonly OsmStation[], rejected: ReadonlySet<string>, open: readonly OpenStation[] = [], club: ClubFile = { importedAt: null, stations: [] }): MapStation[] {
   const own = open.flatMap((o) => fromOwnSite(o) ?? []).filter((o) => !stations.some((s) => sameVenue(s, o)))
   const points = osm.filter((o) => !rejected.has(o.osmId) && !stations.some((s) => samePlace(s, o)))
   // จุดที่ OSM บอกว่าจำกัดคนใช้ เป็นคนละจุดกับที่ปั๊มเปิดให้ลูกค้า
@@ -143,6 +144,7 @@ export function mergeStations(stations: readonly Station[], osm: readonly OsmSta
     known.push(o)
     return true
   })
+  const fromClub = club.stations.filter((c) => !known.some((k) => sameVenue(k, c)))
   return [
     ...stations.filter((s) => s.status !== 'closed').map((s): MapStation => ({ ...shared(s), ...UNKNOWN_PLACE, caution: CHECKED_CAUTION.get(s.id) ?? null, verified: true, key: s.id, name: s.name, station: s })),
     ...own.map((o): MapStation => {
@@ -156,6 +158,10 @@ export function mergeStations(stations: readonly Station[], osm: readonly OsmSta
     ...added.flatMap((o): MapStation[] => {
       if (o.source === 'alltheplaces') return []
       return [{ ...shared({ ...o, access: null, chargers: [], openHours: null }), ...UNKNOWN_PLACE, caution: teslaDoubt(o, stations), verified: false, key: o.id, name: o.name, from: o.source, editedAt: o.updatedAt }]
+    }),
+    ...fromClub.map((c): MapStation => {
+      const chargers: Charger[] = c.kw === null ? [] : [{ type: 'DC', connector: null, kw: null, cabinetKw: c.kw, count: c.count }]
+      return { ...shared({ ...c, placeName: null, access: null, chargers, openHours: null }), ...UNKNOWN_PLACE, caution: teslaDoubt(c, stations), verified: false, key: c.id, name: c.name, from: 'clubcharge', editedAt: club.importedAt }
     }),
   ]
 }

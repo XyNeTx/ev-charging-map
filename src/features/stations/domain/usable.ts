@@ -24,8 +24,8 @@ export const hasLimitedHours = ({ openHours }: Pick<MapStation, 'openHours'>) =>
 /** จุดที่รถใช้ได้: เปิดอยู่ เข้าได้หรือไม่ทราบ และมีหัว DC ตรงกับรถ */
 export const canUse = (station: MapStation, connector: Connector | null) => isOpen(station) && matchingChargers(station, connector).length > 0
 
-/** PluZ ที่ไม่รู้ชนิดหัว สถิติของผู้ให้บริการบอกว่าหัว DC เกือบทั้งหมดเป็น CCS2 แต่ไม่บอกรายสาขา จึงไม่นับเป็นยืนยันแล้ว */
-export const likelyUse = (station: MapStation, connector: Connector | null) => connector === 'CCS2' && brandOf(station) === 'pluz' && isOpen(station) && connectorUnknown(station, connector)
+/** PluZ ที่ไม่รู้ชนิดหัว สถิติของผู้ให้บริการบอกว่าหัว DC เกือบทั้งหมดเป็น CCS2 แต่ไม่บอกรายสาขา จึงไม่นับเป็นยืนยันแล้ว จุดจาก ClubCharge ไม่ใช้ข้อนี้ ผู้ใช้ต้องเพิ่มเอง */
+export const likelyUse = (station: MapStation, connector: Connector | null) => connector === 'CCS2' && brandOf(station) === 'pluz' && (station.verified || station.from !== 'clubcharge') && isOpen(station) && connectorUnknown(station, connector)
 
 /** จุดที่แผนอัตโนมัติเลือกได้เมื่อจุดที่ยืนยันแล้วพาไปไม่ถึง */
 export const canPlan = (station: MapStation, connector: Connector | null) => canUse(station, connector) || likelyUse(station, connector)

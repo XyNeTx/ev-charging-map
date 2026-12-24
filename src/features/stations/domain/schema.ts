@@ -102,6 +102,22 @@ export const openFileSchema = z.strictObject({
   stations: z.array(openStationSchema),
 })
 
+/** ClubCharge บอกกำลังตู้กับจำนวนหัว ไม่บอกชนิดหัว null = ไม่ได้บอก */
+export const clubStationSchema = z.strictObject({
+  id: z.string().regex(/^clubcharge\/\S+$/),
+  name: text,
+  operator: text.nullable(),
+  lat,
+  lng,
+  kw: chargerSchema.shape.kw,
+  count: chargerSchema.shape.count,
+})
+
+/** สิ่งที่ /api/stations ตอบ importedAt เป็น null = ยังไม่มีข้อมูลใน DB */
+export const clubFileSchema = z.strictObject({ importedAt: dateTime.nullable(), stations: z.array(clubStationSchema) })
+
+export type ClubStation = z.infer<typeof clubStationSchema>
+export type ClubFile = z.infer<typeof clubFileSchema>
 export type OpenStation = z.infer<typeof openStationSchema>
 export type OpenFile = z.infer<typeof openFileSchema>
 export type OsmStation = z.infer<typeof osmStationSchema>

@@ -135,9 +135,10 @@ export function staleNote(stations: readonly MapStation[], now: Date): string | 
   return dates.length === 0 ? null : `ข้อมูลจุดชาร์จตรวจไว้ตั้งแต่ ${thaiDate.format(Math.min(...dates))} เช็กในแอปผู้ให้บริการก่อนออก`
 }
 
-export const SOURCE_NAMES = { osm: 'OpenStreetMap', foursquare: 'Foursquare OS Places', overture: 'Overture Maps' }
+export const SOURCE_NAMES = { osm: 'OpenStreetMap', foursquare: 'Foursquare OS Places', overture: 'Overture Maps', clubcharge: 'ClubCharge' }
 
 export function dataDate(s: MapStation): string {
   if (s.verified) return `ตรวจล่าสุด ${thaiDate.format(checkedOn(s.station))}`
-  return `จาก ${SOURCE_NAMES[s.from]} แก้ล่าสุด ${s.editedAt === null ? 'ไม่ทราบ' : thaiDate.format(new Date(s.editedAt))}`
+  // ClubCharge ไม่บอกวันที่แก้ รู้แค่วันที่เราดึงมา
+  return `จาก ${SOURCE_NAMES[s.from]} ${s.from === 'clubcharge' ? 'ดึงมา' : 'แก้ล่าสุด'} ${s.editedAt === null ? 'ไม่ทราบ' : thaiDate.format(new Date(s.editedAt))}`
 }

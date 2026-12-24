@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useState } from 'react'
 import { z } from 'zod'
 import candidatesJson from '../../data/candidates.json'
 import openJson from '../../data/open-stations.json'
@@ -18,15 +19,20 @@ import { createElevationFinder } from '../features/routing/infrastructure/open-m
 import { createDistanceFinder, createRouteFinder } from '../features/routing/infrastructure/osrm.ts'
 import { mergeStations, rejectedOsmIds, withPlaces } from '../features/stations/domain/merge.ts'
 import { stationPlacesFileSchema } from '../features/stations/domain/place.ts'
-import { candidateSchema, openFileSchema, osmFileSchema, stationSchema } from '../features/stations/domain/schema.ts'
+import { candidateSchema, openFileSchema, osmFileSchema, stationSchema, type ClubFile } from '../features/stations/domain/schema.ts'
+import { fetchClubStations } from '../features/stations/infrastructure/club-api.ts'
 import { createLocator, locationGranted } from '../shared/browser/locate.ts'
 import { operatorApps, services } from '../shared/config.ts'
 import { createThrottle } from '../shared/http/throttle.ts'
 
-const stations = withPlaces(
-  mergeStations(z.array(stationSchema).parse(stationsJson), osmFileSchema.parse(osmJson).stations, rejectedOsmIds(z.array(candidateSchema).parse(candidatesJson)), openFileSchema.parse(openJson).stations),
-  stationPlacesFileSchema.parse(stationPlacesJson),
-)
+const checked = z.array(stationSchema).parse(stationsJson)
+const osm = osmFileSchema.parse(osmJson).stations
+const rejected = rejectedOsmIds(z.array(candidateSchema).parse(candidatesJson))
+const open = openFileSchema.parse(openJson).stations
+const stationPlaces = stationPlacesFileSchema.parse(stationPlacesJson)
+const allStations = (club?: ClubFile) => withPlaces(mergeStations(checked, osm, rejected, open, club), stationPlaces)
+/** จุดที่มากับเว็บ ใช้ได้ทันทีและใช้ต่อได้เมื่อ API ล่ม */
+const ownStations = allStations()
 const vehicles = z.array(vehicleSchema).parse(vehiclesJson)
 /** OSRM ให้ไม่เกิน 1 ครั้งต่อวินาทีรวมทุกงาน */
 const osrm = { baseUrl: services.osrmBaseUrl, wait: createThrottle(1000) }
@@ -65,5 +71,26 @@ async function loadPlaces(): Promise<Places> {
 }
 
 export default function Planner() {
-  return <TripScreen findRoutes={find} findClimbs={findClimbs} nearby={nearby} searchElsewhere={searchElsewhere} locate={locate} locationGranted={locationGranted} loadPlaces={loadPlaces} stations={stations} vehicles={vehicles} operatorApps={operatorApps} mapStyleUrl={services.mapStyleUrl} reportUrl={services.reportUrl} />
+  const [stations, setStations] = useState(ownStations)
+  const [failed, setFailed] = useState(false)
+  const load = useCallback((signal: AbortSignal) => {
+    fetchClubStations(new URL('/api/stations', window.location.origin), signal).then(
+      (club) => {
+        if (!signal.aborted) setStations(allStations(club))
+      },
+      () => {
+        if (!signal.aborted) setFailed(true)
+      },
+    )
+  }, [])
+  useEffect(() => {
+    const stop = new AbortController()
+    load(stop.signal)
+    return () => stop.abort()
+  }, [load])
+  const retry = () => {
+    setFailed(false)
+    load(new AbortController().signal)
+  }
+  return <TripScreen findRoutes={find} findClimbs={findClimbs} nearby={nearby} searchElsewhere={searchElsewhere} locate={locate} locationGranted={locationGranted} loadPlaces={loadPlaces} stations={stations} onRetryStations={failed ? retry : null} vehicles={vehicles} operatorApps={operatorApps} mapStyleUrl={services.mapStyleUrl} reportUrl={services.reportUrl} />
 }

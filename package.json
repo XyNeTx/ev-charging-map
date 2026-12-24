@@ -14,6 +14,7 @@
     "build:places": "node scripts/build-places.ts",
     "import:osm": "node scripts/import-osm.ts",
     "import:open": "node scripts/import-open.ts",
+    "import:clubcharge": "node --env-file-if-exists=.env.local scripts/import-clubcharge.ts",
     "import:nearby": "node scripts/import-nearby.ts",
     "import:pea": "node scripts/import-pea.ts",
     "import:places": "node scripts/import-places.ts",
@@ -22,6 +23,7 @@
     "check": "npm run check:quick && npm run validate && npm test && npm run build"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "@turf/length": "^7.5.1",
     "@turf/nearest-point-on-line": "^7.5.1",
     "@vis.gl/react-maplibre": "^8.1.3",
