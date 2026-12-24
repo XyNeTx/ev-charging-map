@@ -101,6 +101,11 @@ test('จำนวนหัวนับเฉพาะหัวที่ใช�
   expect([pinText(s), pinText(forCar(s, 'CCS2')), pinText(forCar(s, 'GBT')), pinText(forCar(s, null))]).toEqual(['80 kW · 4 หัว', '50 kW · 2 หัว', '80 kW · 4 หัว', '80 kW · 4 หัว'])
 })
 
+test('จุดแถวเขาค้อใช้จัดแผนได้ แต่ต้องเตือนว่าชนิดหัวหรือที่ชาร์จยังไม่ยืนยัน', () => {
+  const list = mergeStations(['pea-volta-no-386', 'ptt-khaem-son'].map((id, i) => station({ id, ...beside(i * 20) })), [], none)
+  expect(list.map((s) => [canUse(s, 'CCS2'), stationWarnings(s, 'CCS2').length])).toEqual([[true, 1], [true, 1]])
+})
+
 const warn = (openHours: string | null) => stationWarnings(mergeStations([station({ openHours })], [], none)[0]!, 'CCS2')
 
 test('เปิดเป็นเวลาต้องเตือน เปิดตลอดหรือไม่รู้ไม่เตือน', () => {
