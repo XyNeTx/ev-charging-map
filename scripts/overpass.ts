@@ -13,7 +13,7 @@ export async function fetchOverpass(selectors: string, out: string, retries = 1)
     if (!res.ok) throw new Error(`Overpass ตอบ HTTP ${res.status}`)
     return await res.json()
   } catch (error) {
-    if (retries === 0) throw new Error(`เรียก Overpass ไม่ได้ ลอง export จาก overpass-turbo.eu แล้วใช้ --file แทน\n\n${query}\n`, { cause: error })
+    if (retries === 0) throw new Error(`เรียก Overpass ไม่ได้ ลอง export จาก overpass-turbo.eu แล้วใช้ --osm-raw แทน\n\n${query}\n`, { cause: error })
     await new Promise((done) => setTimeout(done, 10_000))
     return fetchOverpass(selectors, out, retries - 1)
   }

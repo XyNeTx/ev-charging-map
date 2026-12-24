@@ -6,6 +6,7 @@
 ## คำสั่ง
 - npm run check:quick: type + lint
 - npm run check: ทั้งหมด ต้องผ่านก่อนบอกว่างานเสร็จ
+- npm run validate:live: ตรวจจุดชาร์จใน DB ผ่าน API ของเว็บจริง
 
 ## โครงสร้าง
 แบ่งตามฟีเจอร์ใน src/features/ (stations, places, routing, planning) แล้วแบ่งชั้นในแต่ละฟีเจอร์
@@ -23,7 +24,10 @@
 - ห้ามเพิ่ม dependency โดยไม่ถาม
 - ห้ามแก้ tests/expected-battery.json หรือวิธีเทียบผล ไม่ว่าด้วยเครื่องมือใด
   ถ้า test ไม่ผ่านให้แก้โค้ด
-- ห้ามแก้ data/osm-stations.json ด้วยมือ ให้รัน npm run import:osm
+- จุดชาร์จอยู่ใน Neon Postgres ไม่ใช่ใน repo เขียนผ่านสคริปต์ที่ตรวจข้อมูลก่อนเท่านั้น ห้ามรัน SQL แก้เอง
+  จุดที่ตรวจแล้วและจุดรอตรวจ: npm run stations:pull แล้วแก้ .stations/stations.json แล้ว npm run stations:push
+  ชุดอื่น: npm run import:ev-station-external แล้ว npm run import:nearby
+  AI ที่หาจุดใหม่มาใส่ ทำตาม docs/ev-station-external.md ทุกจุดต้องมีลิงก์ที่มา ไม่รู้ให้เว้น
 - ห้ามแก้ data/osm-places.json และ data/places.json ด้วยมือ ให้รัน npm run import:places
   และ npm run build:places
 - ห้ามแต่งข้อมูลจุดชาร์จ ข้อมูลทดสอบให้อยู่ใน tests/ เท่านั้น

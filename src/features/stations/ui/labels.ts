@@ -139,5 +139,6 @@ export const SOURCE_NAMES = { osm: 'OpenStreetMap', foursquare: 'Foursquare OS P
 
 export function dataDate(s: MapStation): string {
   if (s.verified) return `ตรวจล่าสุด ${thaiDate.format(checkedOn(s.station))}`
-  return `จาก ${SOURCE_NAMES[s.from]} แก้ล่าสุด ${s.editedAt === null ? 'ไม่ทราบ' : thaiDate.format(new Date(s.editedAt))}`
+  const date = s.editedAt === null ? 'ไม่ทราบ' : thaiDate.format(new Date(s.editedAt))
+  return s.from === 'external' ? `ยังไม่ยืนยัน อัปเดต ${date}` : `จาก ${SOURCE_NAMES[s.from]} แก้ล่าสุด ${date}`
 }

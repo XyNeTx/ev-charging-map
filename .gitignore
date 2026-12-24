@@ -4,6 +4,7 @@ out/
 next-env.d.ts
 *.tsbuildinfo
 .env*
+.stations/
 .vercel/
 .DS_Store
 .claude/settings.local.json

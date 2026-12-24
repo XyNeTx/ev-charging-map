@@ -1,0 +1,99 @@
+import { describe, expect, test } from 'vitest'
+import { mergeStations } from '../src/features/stations/domain/merge.ts'
+import type { ExternalStation } from '../src/features/stations/domain/schema.ts'
+import { addExternal, replaceSource } from '../src/features/stations/domain/external.ts'
+import { parseExternal } from '../src/features/stations/infrastructure/external-file.ts'
+import { canAdd, canPlan, canUse } from '../src/features/stations/domain/usable.ts'
+import { feedSchema, convertFeed } from '../src/features/stations/infrastructure/station-feed.ts'
+import { dataDate, pinText } from '../src/features/stations/ui/labels.ts'
+import { beside, candidate, osmStation, station, stationSets } from './builders.ts'
+
+const now = new Date('2026-12-24T05:00:00.000Z')
+const from = { openHours: null, source: 'https://feed.example', updatedAt: now.toISOString() }
+const convert = (...rows: Record<string, string>[]) => convertFeed(feedSchema.parse({ stations: rows.map((r) => ({ name: 'ทดสอบ', lat: '14.1', lng: '100.1', ...r })) }), from.source, now)
+
+describe('แปลงข้อมูลจากแหล่งภายนอก', () => {
+  test('ข้อความเป็นตัวเลข ค่าว่างเป็นไม่รู้', () => {
+    expect(convert({ name: ' HUB PTT  ทดสอบ ', kW: '180', availableslot: '8' }, { lat: '14.2', kW: '' })).toEqual([
+      { id: 'feed/14.1,100.1', name: 'HUB PTT ทดสอบ', operator: 'EV Station PluZ', lat: 14.1, lng: 100.1, chargers: [{ type: 'DC', connector: null, kw: null, cabinetKw: 180, count: 8 }], ...from },
+      { id: 'feed/14.2,100.1', name: 'ทดสอบ', operator: null, lat: 14.2, lng: 100.1, chargers: [], ...from },
+    ])
+  })
+  test('ตัดจุดที่ยังไม่เปิด ไม่มีพิกัด และพิกัดซ้ำ', () => {
+    expect(convert({ name: 'Coming soon Elexa - ทดสอบ' }, { lat: '' }, {}, {})).toHaveLength(1)
+  })
+  test('ผู้ให้บริการดูจากคำขึ้นต้น ไม่ใช่ชื่อปั๊ม', () => {
+    expect(convert({ name: 'iGreen+ ปตท. ทดสอบ' })[0]?.operator).toBe('iGreen+')
+  })
+  test('ค่าที่อ่านไม่ได้ต้องหยุด ไม่ใช่ข้าม', () => {
+    expect(() => convert({ kW: '120 kW' })).toThrow()
+    expect(() => convert({ lat: '100.1', lng: '14.1' })).toThrow()
+    expect(() => feedSchema.parse({ stations: [] })).toThrow()
+  })
+})
+
+const cabinet: ExternalStation['chargers'] = [{ type: 'DC', connector: null, kw: null, cabinetKw: 180, count: 6 }]
+const ext = (over: Partial<ExternalStation> = {}): ExternalStation => ({ id: 'feed/a', name: 'HUB PTT ทดสอบ', operator: 'EV Station PluZ', ...beside(10), chargers: cabinet, ...from, ...over })
+const merge = (stations: ExternalStation[], own = [station({ operator: 'PTT', ...beside(50) })], osm = [osmStation(beside(60))]) => mergeStations(own, osm, new Set(), [], stations)
+
+describe('รวมจุดภายนอก', () => {
+  test('ที่เดียวกันใช้ข้อมูลเดิม ไม่ว่าจากจุดที่ตรวจแล้วหรือ OSM', () => {
+    expect(merge([ext(beside(50.2)), ext({ id: 'feed/b', operator: null, name: 'ทดสอบ', ...beside(60.1) })]).map((s) => s.key)).toEqual(['test-a', 'node/1'])
+  })
+  test('ผู้ใช้เพิ่มเองได้แต่แผนไม่เลือกให้ แม้เป็น PluZ หรือบอกว่ามี CCS2', () => {
+    const [unknown, ccs2] = [ext(), ext({ chargers: [{ type: 'DC', connector: 'CCS2', kw: 120, count: 2 }] })].map((s) => merge([s]).find((x) => x.key === 'feed/a')!)
+    expect(unknown).toMatchObject({ verified: false, access: null })
+    expect(pinText(unknown!)).toBe('ตู้ 180 kW · 6 หัว')
+    expect(dataDate(unknown!)).toBe('ยังไม่ยืนยัน อัปเดต 24 ธ.ค. 2026')
+    expect([canPlan(unknown!, 'CCS2'), canAdd(unknown!, 'CCS2')]).toEqual([false, true])
+    expect([canPlan(ccs2!, 'CCS2'), canUse(ccs2!, 'CCS2')]).toEqual([false, true])
+  })
+})
+
+const read = (...rows: Record<string, unknown>[]) => parseExternal(JSON.stringify(rows.map((r) => ({ name: 'จุดใหม่', operator: 'เจ้าทดสอบ', source: 'https://example.com/a', ...beside(80), ...r }))), 'json')
+
+describe('อ่านไฟล์นำเข้า', () => {
+  test('CSV หลายแถวของจุดเดียวกันรวมหัวชาร์จ และได้ผลเหมือน JSON', () => {
+    const csv = '\uFEFFname,lat,lng,source,type,connector,kw,count\r\n"ปั๊ม ""ก"", ขาเข้า",14.1,100.1,https://example.com,DC,CCS2,120,2\r\n"ปั๊ม ""ก"", ขาเข้า",14.1,100.1,https://example.com,AC,Type2,,\r\n'
+    const json = JSON.stringify([{ name: 'ปั๊ม "ก", ขาเข้า', lat: 14.1, lng: 100.1, source: 'https://example.com', chargers: [{ type: 'DC', connector: 'CCS2', kw: 120, count: 2 }, { type: 'AC', connector: 'Type2' }] }])
+    expect(parseExternal(csv, 'csv')).toEqual(parseExternal(json, 'json'))
+  })
+  test.each([
+    ['ไม่มีที่มา', 'name,lat,lng\nก,14.1,100.1'],
+    ['คอลัมน์แปลก', 'name,lat,lng,source,ราคา\nก,14.1,100.1,https://example.com,5'],
+    ['ตัวเลขอ่านไม่ได้', 'name,lat,lng,source,type,kw\nก,14.1,100.1,https://example.com,DC,120 kW'],
+    ['ช่องไม่ครบ', 'name,lat,lng,source\nก,14.1,100.1'],
+    ['Google Maps', 'name,lat,lng,source\nก,14.1,100.1,https://www.google.co.th/maps/x'],
+    ['ลิงก์ย่อ Google Maps', 'name,lat,lng,source\nก,14.1,100.1,https://maps.app.goo.gl/x'],
+  ])('ไม่รับ: %s', (_name, csv) => {
+    expect(() => parseExternal(csv, 'csv')).toThrow()
+  })
+})
+
+describe('เพิ่มจุดภายนอก', () => {
+  const sets = stationSets({ checked: [station(beside(50))], candidates: [candidate({ name: 'ตัดทิ้ง', operator: 'เจ้าทดสอบ', status: 'rejected', ...beside(70) })], external: [ext()] })
+  test('ส่งซ้ำได้ผลเดิม และจุดที่ไม่ได้ส่งยังอยู่', () => {
+    const first = addExternal(sets, read({}), now)
+    expect([first.result.added.length, first.external.length]).toEqual([1, 2])
+    const again = addExternal({ ...sets, external: first.external }, read({}), new Date())
+    expect(again.result).toMatchObject({ added: [], updated: [], unchanged: first.result.added })
+    expect(again.external).toEqual(first.external)
+  })
+  test('จุดที่มีแล้ว จุดที่ตัดทิ้ง และจุดซ้ำในชุดเดียวกัน ไม่ถูกเพิ่ม', () => {
+    const { result } = addExternal(sets, read({ operator: 'ผู้ให้บริการทดสอบ', ...beside(50.1) }, beside(70.1), {}, beside(80.1), {}), now)
+    expect(result.added).toHaveLength(1)
+    expect(result.duplicates.map((d) => d.existing)).toEqual(['test-a', 'test-c', ...Array<string>(2).fill(result.added[0]!)])
+  })
+  test('แก้ด้วย id และบอกเมื่อไม่พบ id', () => {
+    const { external, result } = addExternal(sets, read({ id: 'feed/a', ...beside(10) }, { id: 'ext/ไม่มี' }), now)
+    expect(result).toMatchObject({ updated: ['feed/a'], unknown: ['ext/ไม่มี'] })
+    expect(external).toHaveLength(1)
+  })
+  test('ดึงแหล่งเดิมใหม่ จุดที่มีคนแก้หรือเพิ่มเองยังอยู่ และไม่ซ้ำ', () => {
+    const edited = ext({ source: 'https://example.com/a' })
+    const own = ext({ id: 'ext/1', source: 'https://example.com/b', ...beside(20) })
+    const next = replaceSource([edited, own, ext({ id: 'feed/old', ...beside(30) })], from.source, [ext(), ext({ id: 'feed/c', ...beside(20.1) }), ext({ id: 'feed/new', ...beside(40) })])
+    expect(next.map((s) => s.id)).toEqual(['feed/a', 'ext/1', 'feed/new'])
+    expect(next[0]?.source).toBe('https://example.com/a')
+  })
+})

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { MapStation } from '../domain/merge.ts'
 import type { Connector } from '../domain/schema.ts'
 import { matchingChargers } from '../domain/usable.ts'
-import { accessNote, dataDate, describeChargers, hoursText } from './labels.ts'
+import { accessNote, dataDate, describeChargers, hoursText, SOURCE_NAMES } from './labels.ts'
 
 const UNKNOWN = 'ไม่ทราบ'
 
@@ -38,7 +38,7 @@ export function StationFacts({ station: s, connector, maxDcKw, road }: Props) {
           !s.verified &&
           s.from === 'osm' && (
             <a href={`https://www.openstreetmap.org/${s.key}`} target="_blank" rel="noreferrer" className="block underline">
-              ดูใน OpenStreetMap
+              {`ดูใน ${SOURCE_NAMES[s.from]}`}
             </a>
           )
         )}

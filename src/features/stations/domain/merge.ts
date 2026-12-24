@@ -1,7 +1,7 @@
 import { distanceKm } from '../../../shared/geo/distance.ts'
 import { brandOf } from './brand.ts'
 import type { StationPlacesFile, Surroundings } from './place.ts'
-import type { Candidate, OpenStation, OsmStation, Station } from './schema.ts'
+import type { Candidate, ExternalStation, OpenStation, OsmStation, Station } from './schema.ts'
 
 type Shared = Pick<Station, 'operator' | 'placeName' | 'lat' | 'lng' | 'access' | 'chargers' | 'openHours'>
 
@@ -13,7 +13,7 @@ export type MapStation = Shared &
   } & (
    
     | { verified: true; key: string; name: string; station: Station }
-    | { verified: false; key: string; name: string | null; from: 'osm' | Exclude<OpenStation['source'], 'alltheplaces'>; editedAt: string | null }
+    | { verified: false; key: string; name: string | null; from: 'osm' | 'external' | Exclude<OpenStation['source'], 'alltheplaces'>; editedAt: string | null }
   )
 
 const UNKNOWN_PLACE: Surroundings = { place: null, sure: false, nearby: [] }
@@ -73,7 +73,7 @@ function fromOwnSite({ id, name, operator, placeName, lat, lng, updatedAt }: Ope
   }
 }
 
-type Spot = { operator: string | null; name: string | null; lat: number; lng: number }
+export type Spot = { operator: string | null; name: string | null; lat: number; lng: number }
 
 const shared = ({ operator, placeName, lat, lng, access, chargers, openHours }: Shared): Shared => ({ operator, placeName, lat, lng, access, chargers, openHours })
 
@@ -95,7 +95,7 @@ const samePlace = (s: Station, o: OsmStation) => s.osmId === o.osmId || (within(
 
 const unknownOperator = (s: Spot) => brandOf(s) === 'other' && (s.operator === null || NO_OPERATOR.test(s.operator))
 
-function sameVenue(a: Spot, b: Spot): boolean {
+export function sameVenue(a: Spot, b: Spot): boolean {
   if (!within(a, b, SAME_VENUE_KM)) return false
   return sameOperator(a, b) || ((unknownOperator(a) || unknownOperator(b)) && within(a, b, UNKNOWN_BRAND_KM))
 }
@@ -129,8 +129,9 @@ export const rejectedOsmIds = (candidates: readonly Candidate[]): ReadonlySet<st
  * 2. รายชื่อจากเว็บของเจ้าของปั๊ม แต่ละชื่อเป็นคนละปั๊มแม้อยู่ใกล้กัน เช่น ขาเข้ากับขาออก
  * 3. OSM
  * 4. ชุดข้อมูลสถานที่อื่น ใส่เฉพาะที่ที่แหล่งก่อนหน้าไม่มี
+ * 5. จุดภายนอก ใส่เฉพาะที่ที่แหล่งก่อนหน้าไม่มี แต่ละชื่อเป็นคนละแห่ง
  */
-export function mergeStations(stations: readonly Station[], osm: readonly OsmStation[], rejected: ReadonlySet<string>, open: readonly OpenStation[] = []): MapStation[] {
+export function mergeStations(stations: readonly Station[], osm: readonly OsmStation[], rejected: ReadonlySet<string>, open: readonly OpenStation[] = [], external: readonly Omit<ExternalStation, 'source'>[] = []): MapStation[] {
   const own = open.flatMap((o) => fromOwnSite(o) ?? []).filter((o) => !stations.some((s) => sameVenue(s, o)))
   const points = osm.filter((o) => !rejected.has(o.osmId) && !stations.some((s) => samePlace(s, o)))
   // จุดที่ OSM บอกว่าจำกัดคนใช้ เป็นคนละจุดกับที่ปั๊มเปิดให้ลูกค้า
@@ -143,6 +144,7 @@ export function mergeStations(stations: readonly Station[], osm: readonly OsmSta
     known.push(o)
     return true
   })
+  const outside = external.filter((c) => !known.some((k) => sameVenue(k, c)))
   return [
     ...stations.filter((s) => s.status !== 'closed').map((s): MapStation => ({ ...shared(s), ...UNKNOWN_PLACE, caution: CHECKED_CAUTION.get(s.id) ?? null, verified: true, key: s.id, name: s.name, station: s })),
     ...own.map((o): MapStation => {
@@ -157,6 +159,7 @@ export function mergeStations(stations: readonly Station[], osm: readonly OsmSta
       if (o.source === 'alltheplaces') return []
       return [{ ...shared({ ...o, access: null, chargers: [], openHours: null }), ...UNKNOWN_PLACE, caution: teslaDoubt(o, stations), verified: false, key: o.id, name: o.name, from: o.source, editedAt: o.updatedAt }]
     }),
+    ...outside.map((c): MapStation => ({ ...shared({ ...c, placeName: null, access: null }), ...UNKNOWN_PLACE, caution: teslaDoubt(c, stations), verified: false, key: c.id, name: c.name, from: 'external', editedAt: c.updatedAt })),
   ]
 }
 
