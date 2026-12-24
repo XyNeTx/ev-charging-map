@@ -2,12 +2,13 @@ import { Check, Plug, TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { FetchFailure } from '../../../shared/http/fetch-json.ts'
 import { Caution } from '../../../shared/ui/caution.tsx'
-import { connectorUnknown } from '../../stations/domain/usable.ts'
+import { connectorUnknown, needsCheck } from '../../stations/domain/usable.ts'
 import { shortName, staleNote } from '../../stations/ui/labels.ts'
 import type { RouteOption } from '../../routing/domain/route.ts'
 import type { Answer } from '../application/plan-view.ts'
 import { shownPercent } from '../domain/battery.ts'
 import type { Stop, Trip } from '../domain/trip.ts'
+import { stationNotes } from './point-text.ts'
 
 const FAR_FROM_ROAD_KM = 1
 
@@ -98,7 +99,7 @@ export function answerText(answer: Answer, end: string, reserve: number): Answer
   const bad = { tone: 'danger', why: null } as const
   if (answer.kind === 'charge-first') {
     const { first } = answer
-    return { ...bad, title: 'แบตน้อยเกินไป', note: first ? `ไปชาร์จที่ ${shortName(first.point.station)} ก่อน อีก ${first.km.toFixed(1)} กม. ถึงแล้วแบตเหลือ ${shownPercent(first.arrive)}%` : 'ไปไม่ถึงจุดชาร์จที่เรารู้จัก ชาร์จก่อนออกเดินทาง' }
+    return { ...bad, title: 'แบตน้อยเกินไป', note: first ? `ไปชาร์จที่ ${shortName(first.point.station)} ก่อน อีก ${first.km.toFixed(1)} กม. ถึงแล้วแบตเหลือ ${shownPercent(first.arrive)}%${stationNotes(first.point.station)}` : 'ไปไม่ถึงจุดชาร์จที่เรารู้จัก ชาร์จก่อนออกเดินทาง' }
   }
   if (answer.kind === 'charge-more') return { ...bad, title: 'ชาร์จน้อยเกินไป', note: `ชาร์จที่จุดแวะที่ ${answer.number} ให้มากขึ้น จะไปต่อได้` }
   if (answer.kind === 'stuck') return { ...bad, title: `ไปได้ถึง กม. ${answer.km.toFixed(0)}`, note: 'หลังจากนี้เราไม่พบจุดชาร์จ อาจมีจุดที่เรายังไม่รู้' }
@@ -108,7 +109,7 @@ export function answerText(answer: Answer, end: string, reserve: number): Answer
 /** จุดที่ผู้ใช้ต้องไปเช็กเองก่อนออก */
 export function UnverifiedNotice({ trip, stops }: { trip: Trip; stops: readonly Stop[] }) {
   const unknown = stops.filter((s) => connectorUnknown(s.point.station, trip.dcConnector))
-  const count = stops.filter((s) => !s.point.station.verified || s.point.station.caution !== null || unknown.includes(s)).length
+  const count = stops.filter((s) => needsCheck(s.point.station, trip.dcConnector)).length
   if (count === 0) return null
   return <Caution>{`มี ${count} จุดที่ยังไม่ยืนยัน${unknown.length > 0 ? 'หรือไม่รู้ชนิดหัวชาร์จ' : ''} เช็กในแอปผู้ให้บริการก่อนออก`}</Caution>
 }

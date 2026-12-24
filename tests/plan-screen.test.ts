@@ -8,8 +8,9 @@ import { createTrip, type Stop, type Trip } from '../src/features/planning/domai
 import type { RouteOption } from '../src/features/routing/domain/route.ts'
 import { mergeStations } from '../src/features/stations/domain/merge.ts'
 import type { Station } from '../src/features/stations/domain/schema.ts'
+import { canUse } from '../src/features/stations/domain/usable.ts'
 import { answerText } from '../src/features/planning/ui/trip-answer.tsx'
-import { fallbackText } from '../src/features/planning/ui/point-text.ts'
+import { fallbackText, gapText } from '../src/features/planning/ui/point-text.ts'
 import { shortName, staleNote, stationWarnings, usableHeads } from '../src/features/stations/ui/labels.ts'
 import { beside, northRoute, osmStation, reversed, station } from './builders.ts'
 
@@ -226,4 +227,44 @@ describe('ข้อความของจุดชาร์จ', () => {
     expect(usableHeads(verified([]), 'CCS2')).toBe('ไม่ทราบชนิดหัว')
     expect(usableHeads(verified([unknownDc]), 'CCS2')).toBe('ไม่ทราบชนิดหัว')
   })
+})
+
+describe('จุดตรวจแล้วที่ยังมีเรื่องไม่แน่', () => {
+  const PEA = 'PEA ลงตำแหน่งไว้สองที่ไม่ตรงกัน เช็กในแอป PEA VOLTA ก่อนไป'
+  const TRAT = 'ชนิดหัวมาจากสถิติของผู้ให้บริการ ไม่ใช่รายสาขา เช็กในแอปก่อนไป'
+
+  test.each([
+    ...['186', '187', '262'].map((n) => [`pea-volta-no-${n}`, PEA] as const),
+    ...['03', '07', '08', '10', '11', '15', '24'].map((n) => [`trat-${n}`, TRAT] as const),
+  ])('%s มีคำเตือนและยังใช้จัดแผนได้', (id, caution) => {
+    const s = named({ id })
+    expect(s.caution).toBe(caution)
+    expect(stationWarnings(s, 'CCS2')).toContain(caution)
+    expect(canUse(s, 'CCS2')).toBe(true)
+  })
+
+  test('แผนอัตโนมัติเลือกจุดตรวจแล้วที่ไม่มีคำเตือนก่อน แม้อยู่ใกล้กว่า', () => {
+    expect(kms(autoPlan(tripOf(500, [at(250), at(300)])).stops)).toEqual([300])
+    const t = tripOf(500, [at(250), at(300, { id: 'trat-03' })])
+    expect(autoPlan(t).stops.map((s) => s.point.station.key)).toEqual(['k250'])
+  })
+
+  const doubtful = { id: 'trat-03', openHours: 'Mo-Su 05:00-18:00', ...beside(8) }
+
+  test('จุดสำรองบอกเวลาเปิดและคำเตือนของจุดนั้น', () => {
+    const t = tripOf(500, [station(doubtful)])
+    const point = t.points[0]!
+    expect(fallbackText({ point, driveKm: 8, arrive: 40 }, 15).text).toBe(`ไปต่อที่ ${shortName(point.station)} อีก 8 กม. แบตจะเหลือ 40% เปิด ทุกวัน 05:00-18:00 ${TRAT}`)
+    const allDay = tripOf(500, [at(8, { openHours: '24/7' })]).points[0]!
+    expect(fallbackText({ point: allDay, driveKm: 8, arrive: 40 }, 15).text).toMatch(/40% เปิดตลอด 24 ชม\.$/)
+  })
+
+  test('บอกให้ชาร์จก่อน บอกเวลาเปิดและคำเตือนของจุดที่แนะนำด้วย', () => {
+    const t = tripOf(500, [station(doubtful), at(250)], { startPercent: 15 })
+    expect(answerText(answerOf(t, []), 'ปลายทาง', 15).note).toContain(`% เปิด ทุกวัน 05:00-18:00 ${TRAT}`)
+  })
+})
+
+test('ช่วงยาวบอกว่าไม่พบจุดที่รู้ว่าใช้กับรถนี้ได้ เพราะอาจมี PluZ ที่น่าจะใช้ได้อยู่ในช่วง', () => {
+  expect(gapText({ fromKm: 0, toKm: 93, driveKm: 93 })).toBe('ช่วง 93 กม. ก่อนถึงที่นี่เราไม่พบจุดที่รู้ว่าใช้กับรถนี้ได้')
 })

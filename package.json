@@ -15,6 +15,7 @@
     "import:osm": "node scripts/import-osm.ts",
     "import:open": "node scripts/import-open.ts",
     "import:nearby": "node scripts/import-nearby.ts",
+    "import:pea": "node scripts/import-pea.ts",
     "import:places": "node scripts/import-places.ts",
     "trip": "node scripts/trip.ts",
     "test": "vitest run",

@@ -11,7 +11,7 @@ export type PlaceKind = z.infer<typeof placeKindSchema>
 export const shopKindSchema = z.enum(['convenience', 'mall', 'cafe', 'food', 'toilet'])
 export type ShopKind = z.infer<typeof shopKindSchema>
 
-export type Nearby = { kind: ShopKind; /** null = ไม่รู้ชื่อ */ name: string | null; meters: number }
+export type Nearby = { kind: ShopKind; /** null = ไม่รู้ชื่อ */ name: string | null; meters: number; /** '24/7' หรือ 'HH:MM-HH:MM' ทุกวัน null = ไม่รู้ */ hours: string | null }
 export type Surroundings = {
   place: PlaceKind | null
   /** มีหลักฐานว่าตั้งอยู่ในที่นั้นจริง false = เดาเพราะอยู่ใกล้ ห้ามใช้บอกว่าคนทั่วไปเข้าได้ */
@@ -19,11 +19,11 @@ export type Surroundings = {
   nearby: readonly Nearby[]
 }
 
-/** สร้างด้วย npm run import:nearby ห้ามแก้มือ แต่ละแถว: [key ของจุดชาร์จ, ประเภท, มีหลักฐาน, [[ชนิดร้าน, ชื่อ, เมตร]]] */
+/** สร้างด้วย npm run import:nearby ห้ามแก้มือ แต่ละแถว: [key ของจุดชาร์จ, ประเภท, มีหลักฐาน, [[ชนิดร้าน, ชื่อ, เมตร, เวลา]]] */
 export const stationPlacesFileSchema = z.strictObject({
   license: z.literal('ODbL 1.0, © OpenStreetMap contributors'),
   sources: z.array(z.strictObject({ name: text, license: text, url: z.url(), release: text })).min(1),
-  stations: z.array(z.tuple([text, placeKindSchema.nullable(), z.boolean(), z.array(z.tuple([shopKindSchema, text.nullable(), z.int().nonnegative()]))])),
+  stations: z.array(z.tuple([text, placeKindSchema.nullable(), z.boolean(), z.array(z.tuple([shopKindSchema, text.nullable(), z.int().nonnegative(), text.nullable()]))])),
 })
 export type StationPlacesFile = z.infer<typeof stationPlacesFileSchema>
 
@@ -52,7 +52,7 @@ export function kindFromName(...names: readonly (string | null)[]): PlaceKind | 
 }
 
 /** สถานที่รอบจุดชาร์จ ปั๊มและโรงแรมใช้บอกประเภทเท่านั้น ไม่ขึ้นเป็นร้าน */
-export type Spot = { kind: ShopKind | 'gas' | 'hotel'; name: string | null; at: LngLat }
+export type Spot = { kind: ShopKind | 'gas' | 'hotel'; name: string | null; at: LngLat; hours: string | null }
 
 /** แปลงที่ดินหรืออาคาร จุดชาร์จที่อยู่ข้างในตั้งอยู่ในที่นั้นจริง */
 export type Venue = { kind: 'gas' | 'mall' | 'convenience'; rings: readonly (readonly LngLat[])[] }
@@ -71,6 +71,8 @@ const SAME_SHOP_M = 15
 const PER_KIND = 2
 const CELL = 100
 const cell = (x: number, y: number) => `${x} ${y}`
+/** วัดระหว่างตัวร้าน ระยะจากจุดชาร์จเท่ากันอาจอยู่คนละฝั่ง */
+const sameSpot = (a: { at: LngLat }, b: { at: LngLat }) => distanceKm(a.at, b.at) * 1000 <= SAME_SHOP_M
 
 /** ค้นจากช่องตารางรอบๆ เพราะร้านทั้งประเทศมีหลายหมื่นแห่ง */
 export function createSurroundings(spots: readonly Spot[], venues: readonly Venue[] = []) {
@@ -93,7 +95,7 @@ export function createSurroundings(spots: readonly Spot[], venues: readonly Venu
     const [x, y] = [Math.floor(at[0] * CELL), Math.floor(at[1] * CELL)]
     const close = [-1, 0, 1]
       .flatMap((dx) => [-1, 0, 1].flatMap((dy) => cells.get(cell(x + dx, y + dy)) ?? []))
-      .map(({ kind, name, at: there }) => ({ kind, name, meters: Math.round(distanceKm(at, there) * 1000) }))
+      .map(({ kind, name, hours, at: there }) => ({ kind, name, hours, at: there, meters: Math.round(distanceKm(at, there) * 1000) }))
       .filter((s) => s.meters <= NEARBY_M)
       .toSorted((a, b) => a.meters - b.meters)
     const [[, gasM]] = INSIDE
@@ -101,11 +103,19 @@ export function createSurroundings(spots: readonly Spot[], venues: readonly Venu
     const proven = known ?? venueAt(at) ?? (ownPump ? 'gas' : null)
     const place = proven ?? INSIDE.find(([kind, meters]) => close.some((s) => s.kind === kind && s.meters <= meters))?.[0] ?? null
     const nearby: Nearby[] = []
-    for (const { kind, name, meters } of close) {
+    for (const shop of close) {
+      const { kind, name, meters } = shop
       if (kind === 'gas' || kind === 'hotel') continue
       if (name === null && close.some((s) => s.kind === kind && s.name !== null && Math.abs(s.meters - meters) <= SAME_SHOP_M)) continue
       const same = nearby.filter((n) => n.kind === kind)
-      if (same.length < (kind === 'toilet' ? 1 : PER_KIND) && !same.some((n) => n.name === name)) nearby.push({ kind, name, meters })
+      if (same.length >= (kind === 'toilet' ? 1 : PER_KIND) || same.some((n) => n.name === name)) continue
+      // ร้านเดียวกันจากอีกแหล่งอาจเป็นอันเดียวที่รู้เวลา ถ้าบอกไม่ตรงกันก็ไม่เดา
+      // อันไม่มีชื่อที่อยู่ติดหลายร้าน บอกไม่ได้ว่าเป็นของร้านไหน
+      const lends = (s: (typeof close)[number]) =>
+        s === shop || (name !== null && s.kind === kind && sameSpot(s, shop) && (s.name === name || (s.name === null && !close.some((n) => n.kind === kind && n.name !== null && sameSpot(n, s) && (n.name !== name || !sameSpot(n, shop))))))
+      const hoursSeen = new Set(close.flatMap((s) => (s.hours !== null && lends(s) ? [s.hours] : [])))
+      const [hours = null] = hoursSeen.size === 1 ? hoursSeen : []
+      nearby.push({ kind, name, meters, hours })
     }
     return { place, sure: proven !== null, nearby }
   }

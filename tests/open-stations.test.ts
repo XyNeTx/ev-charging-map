@@ -84,9 +84,10 @@ describe('รวมชุดข้อมูลสถานที่แบบเ�
     const [s] = mergeStations([], [], none, [open()])
     expect(s).toMatchObject({ verified: true, chargers: [], access: null, station: { sources: [{ url: 'https://www.pttstation.com' }] } })
     expect(s && dataDate(s)).toBe('ตรวจล่าสุด 12 ธ.ค. 2026')
-    expect(s && usableHeads(s, 'CCS2')).toBe('ไม่ทราบชนิดหัว')
+    expect(s && usableHeads(s, 'CCS2')).toBe('น่าจะมี CCS2')
     expect(s && canUse(s, 'CCS2')).toBe(false)
-    expect(s && stationWarnings(s, 'CCS2')).toContain('ไม่รู้ว่ามีหัว CCS2 ไหม เช็กในแอปก่อนไป')
+    // ข้อความของ PluZ แทนข้อความทั่วไป ไม่แสดงซ้อนกัน
+    expect(s && stationWarnings(s, 'CCS2')).toEqual(['ไม่แน่ใจว่าคนทั่วไปใช้ได้', 'น่าจะมี CCS2 แต่ยังไม่ยืนยัน บางสาขาอาจมีแค่ Type 2 เช็กในแอปก่อนไป'])
   })
   test('แหล่งเปิดอื่นยังไม่ยืนยัน และบอกว่ามาจากไหน', () => {
     const [s] = mergeStations([], [], none, [open({ id: 'foursquare/x', source: 'foursquare' })])

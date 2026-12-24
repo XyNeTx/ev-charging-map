@@ -29,6 +29,14 @@ export function shopName(...names: readonly (string | undefined)[]): string | nu
   return BRANDS.find(([pattern]) => pattern.test(first))?.[1] ?? (first.length > MAX_NAME ? `${first.slice(0, MAX_NAME - 1)}…` : first)
 }
 
+/** รับเฉพาะช่วงเดียวที่ใช้ทุกวัน รูปแบบอื่นสรุปสั้นๆ ไม่ได้ ไม่แสดงดีกว่าแสดงผิด */
+export function simpleHours(value: string | undefined): string | null {
+  if (value === '24/7') return value
+  const [, open, close] = /^(?:Mo-Su )?((?:[01]\d|2[0-3]):[0-5]\d)-((?:[01]\d|2[0-3]):[0-5]\d|24:00)$/.exec(value ?? '') ?? []
+  if (open === undefined || close === undefined || open === close) return null
+  return open === '00:00' && (close === '24:00' || close === '23:59') ? '24/7' : `${open}-${close}`
+}
+
 type Tags = Readonly<Record<string, unknown>>
 const EATERIES = ['restaurant', 'fast_food', 'food_court']
 const MALLS = ['mall', 'department_store', 'supermarket']
@@ -54,7 +62,7 @@ const point = z.tuple([z.number(), z.number()])
 const toSpot = (tags: Tags, at: unknown): Spot[] => {
   const kind = spotKind(tags)
   const place = point.safeParse(at)
-  return kind && place.success ? [{ kind, name: shopName(tag(tags, 'brand'), tag(tags, 'name:th'), tag(tags, 'name')), at: place.data }] : []
+  return kind && place.success ? [{ kind, name: shopName(tag(tags, 'brand'), tag(tags, 'name:th'), tag(tags, 'name')), at: place.data, hours: simpleHours(tag(tags, 'opening_hours')) }] : []
 }
 
 export const chainSpots = (features: readonly { properties: Tags; geometry?: { coordinates: unknown } | null | undefined }[]): Spot[] => features.flatMap((f) => toSpot(f.properties, f.geometry?.coordinates))

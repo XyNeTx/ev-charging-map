@@ -1,3 +1,4 @@
+import { brandOf } from './brand.ts'
 import type { MapStation } from './merge.ts'
 import type { Connector, Station } from './schema.ts'
 
@@ -23,12 +24,23 @@ export const hasLimitedHours = ({ openHours }: Pick<MapStation, 'openHours'>) =>
 /** จุดที่รถใช้ได้: เปิดอยู่ เข้าได้หรือไม่ทราบ และมีหัว DC ตรงกับรถ */
 export const canUse = (station: MapStation, connector: Connector | null) => isOpen(station) && matchingChargers(station, connector).length > 0
 
+/** PluZ ที่ไม่รู้ชนิดหัว สถิติของผู้ให้บริการบอกว่าหัว DC เกือบทั้งหมดเป็น CCS2 แต่ไม่บอกรายสาขา จึงไม่นับเป็นยืนยันแล้ว */
+export const likelyUse = (station: MapStation, connector: Connector | null) => connector === 'CCS2' && brandOf(station) === 'pluz' && isOpen(station) && connectorUnknown(station, connector)
+
+/** จุดที่แผนอัตโนมัติเลือกได้เมื่อจุดที่ยืนยันแล้วพาไปไม่ถึง */
+export const canPlan = (station: MapStation, connector: Connector | null) => canUse(station, connector) || likelyUse(station, connector)
+
+/** จุดที่ต้องให้ผู้ใช้เช็กเองก่อนออก */
+export const needsCheck = (station: MapStation, connector: Connector | null) => !station.verified || station.caution !== null || connectorUnknown(station, connector)
+
 /** จุดที่ผู้ใช้เพิ่มเองได้ รวมจุดที่ไม่รู้ชนิดหัว ซึ่งระบบไม่เลือกให้เอง */
 export const canAdd = (station: MapStation, connector: Connector | null) => canUse(station, connector) || (isOpen(station) && connectorUnknown(station, connector))
 
 /** วันที่ตรวจล่าสุด จากแหล่งข้อมูลหรือเจ้าของไปมาเอง */
 export function checkedOn(station: Station): Date {
-  const dates = [...station.sources.map((s) => s.checkedAt), ...(station.ownerVerifiedAt === null ? [] : [station.ownerVerifiedAt])]
+  // แหล่งที่ยืนยันแค่เวลาเปิดต้องไม่ทำให้ข้อมูลหัวชาร์จเก่าดูใหม่
+  const main = station.sources.filter((s) => s.supports.some((x) => x !== 'openHours'))
+  const dates = [...(main.length > 0 ? main : station.sources).map((s) => s.checkedAt), ...(station.ownerVerifiedAt === null ? [] : [station.ownerVerifiedAt])]
   return new Date(Math.max(...dates.map((d) => Date.parse(d))))
 }
 

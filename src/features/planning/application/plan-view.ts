@@ -1,5 +1,5 @@
 import type { Vehicle } from '../domain/vehicle.ts'
-import { canUse, matchingChargers } from '../../stations/domain/usable.ts'
+import { canPlan, canUse, matchingChargers } from '../../stations/domain/usable.ts'
 import type { MapStation } from '../../stations/domain/merge.ts'
 import type { OnRoute } from '../domain/along.ts'
 import { batteryStatus, detourKm, drivenKm } from '../domain/battery.ts'
@@ -110,7 +110,7 @@ export function changeOptions(trip: Trip, stops: readonly Stop[], index: number)
   const { from } = walk(trip, stops.slice(0, index))
   const previous = stops[index - 1]?.point
   return trip.points
-    .filter((p) => p.km > from.km && p.station.key !== previous?.station.key && canUse(p.station, trip.dcConnector))
+    .filter((p) => p.km > from.km && p.station.key !== previous?.station.key && canPlan(p.station, trip.dcConnector))
     .flatMap((point) => {
       const { percent, lowest } = drive(trip, from, point)
       const status = batteryStatus(lowest, trip.reservePercent)
