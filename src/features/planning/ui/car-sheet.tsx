@@ -144,6 +144,8 @@ export function CarSheet({ car, vehicles, onSave, onClose }: Props) {
               {number('batteryKwh', 'ความจุแบต (kWh)')}
               {number('maxDcKw', 'ชาร์จเร็วสูงสุด (kW)')}
               {number('maxAcKw', 'ชาร์จช้าสูงสุด (kW)')}
+              {number('climbPercentPer100m', 'ขึ้นเขาสูงขึ้น 100 ม. ใช้แบตเพิ่มกี่ %', 'เว้นว่างได้ แต่แผนจะไม่รวมการขึ้นเขา')}
+              {number('descentPercentPer100m', 'ลงเขา 100 ม. ได้แบตคืนกี่ %', 'ไม่รู้ให้เว้นว่าง จะคิดว่าไม่ได้คืน')}
             </div>
           </details>
         </div>

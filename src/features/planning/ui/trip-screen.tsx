@@ -17,7 +17,7 @@ import type { FindRoutes, RouteOption } from '../../routing/domain/route.ts'
 import type { MapStation } from '../../stations/domain/merge.ts'
 import { shortName } from '../../stations/ui/labels.ts'
 import type { OperatorApp } from '../../stations/ui/station-links.tsx'
-import { carSettingsSchema, type CarSettings } from '../application/car-settings.ts'
+import { carSettingsSchema, withModelSlope, type CarSettings } from '../application/car-settings.ts'
 import { placeStop, removeStop, replanRest, setChargeTo } from '../application/plan-edit.ts'
 import { routeParts, stationDots, stopPins } from '../application/map-view.ts'
 import { answerOf, segmentsOf, type Segment } from '../application/plan-view.ts'
@@ -67,7 +67,10 @@ const EXAMPLES = ['เพชรบูรณ์', 'เชียงใหม่', 
 
 export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, vehicles, operatorApps, mapStyleUrl, reportUrl }: Props) {
   const [form, dispatch] = useReducer(tripFormReducer, null, () => readStored(session, FORM_KEY, tripFormSchema) ?? emptyTripForm)
-  const [car, setCar] = useState<CarSettings | null>(() => readStored(local, CAR_KEY, carSettingsSchema))
+  const [car, setCar] = useState<CarSettings | null>(() => {
+    const saved = readStored(local, CAR_KEY, carSettingsSchema)
+    return saved && withModelSlope(saved, vehicles)
+  })
   const [towns, setTowns] = useState<readonly Town[]>([])
   const [attempt, setAttempt] = useState(0)
   const [now] = useState(() => new Date())
@@ -387,7 +390,8 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
             car={car}
             vehicles={vehicles}
             onClose={close}
-            onSave={(saved) => {
+            onSave={(input) => {
+              const saved = withModelSlope(input, vehicles)
               setCar(saved)
               writeStored(local, CAR_KEY, saved)
               close()
