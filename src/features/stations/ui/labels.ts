@@ -1,6 +1,6 @@
 import { brandOf } from '../domain/brand.ts'
 import type { MapStation } from '../domain/merge.ts'
-import { isPublicPlace, type PlaceKind, type ShopKind } from '../domain/place.ts'
+import { inPublicPlace, type PlaceKind, type ShopKind, type Surroundings } from '../domain/place.ts'
 import type { Charger, Connector } from '../domain/schema.ts'
 import { checkedOn, connectorUnknown, isStale, matchingChargers } from '../domain/usable.ts'
 
@@ -56,7 +56,7 @@ const describeCharger = ({ type, connector, kw, cabinetKw, count }: Charger) =>
 
 export const describeChargers = (chargers: readonly Charger[]) => (chargers.length === 0 ? 'ไม่ทราบชนิดหัว' : chargers.map(describeCharger).join(', '))
 
-export const PLACE_NAMES: Record<PlaceKind, string> = {
+const PLACE_NAMES: Record<PlaceKind, string> = {
   gas: 'ปั๊มน้ำมัน',
   mall: 'ห้างหรือซูเปอร์มาร์เก็ต',
   convenience: 'ร้านสะดวกซื้อ',
@@ -69,6 +69,9 @@ export const PLACE_NAMES: Record<PlaceKind, string> = {
   school: 'สถานศึกษา',
   temple: 'วัด',
 }
+/** ไม่มีหลักฐานว่าอยู่ข้างใน จึงบอกแค่ว่าอยู่ติดกัน null = ไม่รู้ประเภท */
+export const placeName = ({ place, sure }: Surroundings) => place && `${sure ? '' : 'ติดกับ'}${PLACE_NAMES[place]}`
+
 export const SHOP_NAMES: Record<ShopKind, string> = { convenience: 'ร้านสะดวกซื้อ', mall: 'ซูเปอร์มาร์เก็ต', cafe: 'คาเฟ่', food: 'ร้านอาหาร', toilet: 'ห้องน้ำ' }
 
 const ACCESS = { public: 'เปิดให้คนทั่วไป', customer: 'เฉพาะลูกค้าของสถานที่', restricted: 'ไม่เปิดให้คนทั่วไป' }
@@ -81,14 +84,15 @@ export function accessNote(s: MapStation): string {
   // shortcut: คนขับ Tesla จะใช้จุดเหล่านี้ในแผนไม่ได้, เพิ่มยี่ห้อรถในค่ารถเมื่อมีคนใช้ Tesla
   if (access === 'restricted' && brandOf(s) === 'tesla') return 'เฉพาะรถ Tesla'
   if (access !== null) return ACCESS[access]
-  if (isPublicPlace(place)) return 'คนทั่วไปเข้าได้'
+  if (inPublicPlace(s)) return 'คนทั่วไปเข้าได้'
   return (place && ASK_FIRST[place]) ?? 'ไม่แน่ใจว่าคนทั่วไปใช้ได้'
 }
 
 /** เช่น "ปั๊มน้ำมัน ใกล้ๆ มี 7-Eleven, Café Amazon" null = ไม่รู้ทั้งคู่ */
-export function waitText({ place, nearby }: MapStation): string | null {
-  const shops = [...new Set(nearby.map((n) => n.name ?? SHOP_NAMES[n.kind]))].slice(0, 3)
-  const parts = [...(place ? [PLACE_NAMES[place]] : []), ...(shops.length > 0 ? [`ใกล้ๆ มี ${shops.join(', ')}`] : [])]
+export function waitText(s: Surroundings): string | null {
+  const name = placeName(s)
+  const shops = [...new Set(s.nearby.map((n) => n.name ?? SHOP_NAMES[n.kind]))].slice(0, 3)
+  const parts = [...(name ? [name] : []), ...(shops.length > 0 ? [`ใกล้ๆ มี ${shops.join(', ')}`] : [])]
   return parts.length === 0 ? null : parts.join(' ')
 }
 
@@ -97,7 +101,8 @@ export function stationWarnings(s: MapStation, connector: Connector | null): str
   const warnings: string[] = []
   if (!s.verified) warnings.push('ยังไม่ยืนยันว่ามีจริง')
   else if (s.station.status === 'unavailable') warnings.push('ใช้ไม่ได้ตอนตรวจล่าสุด')
-  if (s.access !== 'public' && !(s.access === null && isPublicPlace(s.place))) warnings.push(accessNote(s))
+  if (s.access !== 'public' && !(s.access === null && inPublicPlace(s))) warnings.push(accessNote(s))
+  if (s.caution !== null) warnings.push(s.caution)
   // เข้าไปใช้ไม่ได้อยู่แล้ว หัวแบบไหนไม่ช่วยให้ตัดสินใจ
   if (s.access === 'restricted') return warnings
   if (connectorUnknown(s, connector)) warnings.push(`ไม่รู้ว่ามีหัว ${connectorName(connector)} ไหม เช็กในแอปก่อนไป`)

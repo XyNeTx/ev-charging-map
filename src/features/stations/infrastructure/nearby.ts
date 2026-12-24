@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import type { Spot } from '../domain/place.ts'
+import type { LngLat } from '../../../shared/geo/distance.ts'
+import type { Spot, Venue } from '../domain/place.ts'
 
 /** ชื่อร้านที่เขียนได้หลายแบบ ใช้ชื่อเดียวเพื่อไม่ให้ร้านเดียวกันจากสองแหล่งขึ้นซ้ำ */
 const BRANDS: readonly (readonly [RegExp, string])[] = [
@@ -60,3 +61,26 @@ export const chainSpots = (features: readonly { properties: Tags; geometry?: { c
 
 type Element = { tags: Tags; lat?: number | undefined; lon?: number | undefined; center?: { lat: number; lon: number } | undefined }
 export const osmSpots = (elements: readonly Element[]): Spot[] => elements.flatMap((e) => toSpot(e.tags, e.center ? [e.center.lon, e.center.lat] : [e.lon, e.lat]))
+
+const latLng = z.object({ lat: z.number(), lon: z.number() })
+/** คำตอบแบบ out geom: way มีเส้นรอบรูปตรงๆ ส่วน relation แยกเป็นชิ้น */
+export const outlinesSchema = z.object({
+  remark: z.string().optional(),
+  elements: z.array(
+    z.object({
+      tags: z.record(z.string(), z.string()).default({}),
+      geometry: z.array(latLng).optional(),
+      members: z.array(z.object({ role: z.string(), geometry: z.array(latLng).optional() })).optional(),
+    }),
+  ),
+})
+
+/** ใช้เฉพาะรูปปิด ชิ้นส่วนของ relation ที่ไม่ปิดในตัวเองข้ามไป ดีกว่าบอกผิดว่าอยู่ข้างใน */
+export const osmVenues = ({ elements }: z.infer<typeof outlinesSchema>): Venue[] =>
+  elements.flatMap(({ tags, geometry, members }) => {
+    const kind = spotKind(tags)
+    if (kind !== 'gas' && kind !== 'mall' && kind !== 'convenience') return []
+    const lines = geometry ? [geometry] : (members ?? []).flatMap((m) => (m.role === 'outer' && m.geometry ? [m.geometry] : []))
+    const rings = lines.map((line) => line.map((p): LngLat => [p.lon, p.lat])).filter((r) => r.length > 3 && r[0]?.join() === r.at(-1)?.join())
+    return rings.length > 0 ? [{ kind, rings }] : []
+  })

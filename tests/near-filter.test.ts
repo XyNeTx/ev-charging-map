@@ -24,10 +24,10 @@ const stations = withPlaces(merged, {
   license: 'ODbL 1.0, © OpenStreetMap contributors',
   sources: [],
   stations: [
-    ['fast', 'gas', [['convenience', '7-Eleven', 40]]],
-    ['slow', 'mall', []],
-    ['cabinet', null, [['toilet', null, 20]]],
-    ['hotel', 'hotel', []],
+    ['fast', 'gas', true, [['convenience', '7-Eleven', 40]]],
+    ['slow', 'mall', true, []],
+    ['cabinet', 'gas', false, [['toilet', null, 20]]],
+    ['hotel', 'hotel', true, []],
   ],
 })
 const left = (over: Partial<NearFilter>, connector: 'CCS2' | null = 'CCS2') => filterStations(stations, { ...NO_NEAR_FILTER, ...over }, connector).map((s) => s.key)

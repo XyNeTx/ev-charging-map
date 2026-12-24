@@ -47,7 +47,7 @@ export function filterStations(stations: readonly MapStation[], filter: NearFilt
       (minKw === 0 || relevant(s).some((c) => (c.kw ?? c.cabinetKw ?? 0) >= minKw)) &&
       (minHeads === 0 || relevant(s).reduce((sum, c) => sum + (c.count ?? 0), 0) >= minHeads) &&
       (brands.length === 0 || brands.includes(brandOf(s))) &&
-      (places.length === 0 || (s.place !== null && places.includes(s.place))) &&
+      (places.length === 0 || (s.place !== null && s.sure && places.includes(s.place))) &&
       (!food || hasFood(s)) &&
       (!allDay || (s.openHours?.includes('24/7') ?? false)) &&
       (!verified || s.verified),

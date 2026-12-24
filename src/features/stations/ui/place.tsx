@@ -1,7 +1,7 @@
 import { BedDouble, Building, Building2, Car, Coffee, Fuel, GraduationCap, Hospital, Landmark, ShoppingBag, Store, Toilet, Utensils, type LucideIcon } from 'lucide-react'
 import type { MapStation } from '../domain/merge.ts'
-import { isPublicPlace, type PlaceKind, type ShopKind } from '../domain/place.ts'
-import { accessNote, PLACE_NAMES, SHOP_NAMES } from './labels.ts'
+import { inPublicPlace, type PlaceKind, type ShopKind } from '../domain/place.ts'
+import { accessNote, placeName, SHOP_NAMES } from './labels.ts'
 
 const PLACE_ICONS: Record<PlaceKind, LucideIcon> = { gas: Fuel, mall: ShoppingBag, convenience: Store, hotel: BedDouble, food: Utensils, dealer: Car, office: Building2, condo: Building, hospital: Hospital, school: GraduationCap, temple: Landmark }
 const SHOP_ICONS: Record<ShopKind, LucideIcon> = { convenience: Store, mall: ShoppingBag, cafe: Coffee, food: Utensils, toilet: Toilet }
@@ -9,7 +9,7 @@ const SHOP_ICONS: Record<ShopKind, LucideIcon> = { convenience: Store, mall: Sho
 /** จุดนี้อยู่ในที่แบบไหน เข้าได้ไหม และมีอะไรทำระหว่างรอ */
 export function PlaceCard({ station: s }: { station: MapStation }) {
   const Icon = s.place && PLACE_ICONS[s.place]
-  const open = s.access === 'public' || (s.access === null && isPublicPlace(s.place))
+  const open = s.access === 'public' || (s.access === null && inPublicPlace(s))
   return (
     <>
       {s.place && Icon && (
@@ -18,7 +18,7 @@ export function PlaceCard({ station: s }: { station: MapStation }) {
             <Icon size={25} />
           </span>
           <p className="min-w-0 leading-snug">
-            <strong className="block text-lead font-semibold">{PLACE_NAMES[s.place]}</strong>
+            <strong className="block text-lead font-semibold">{placeName(s)}</strong>
             {accessNote(s)}
           </p>
         </div>
@@ -55,7 +55,7 @@ export function PlaceLine({ station: s }: { station: MapStation }) {
       {s.place && Icon && (
         <span className="inline-flex items-center gap-1 font-medium text-sign">
           <Icon aria-hidden size={16} />
-          {PLACE_NAMES[s.place]}
+          {placeName(s)}
         </span>
       )}
       {shops.length > 0 && (

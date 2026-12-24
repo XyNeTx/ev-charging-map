@@ -18,6 +18,8 @@ describe('ผู้ให้บริการสะกดหลายแบบ'
     ['PEA Volta', 'pea'],
     ['Provincial Electricity Authority', 'pea'],
     ['ptt', 'pluz'],
+    ['ป.ต.ท.', 'pluz'],
+    ['พีที', 'pt'],
     ['EV Station PluZ', 'pluz'],
     ['Elex PT by Egat', 'elex'],
     ['ReverSharger', 'rever'],
@@ -41,15 +43,31 @@ describe('รวมชุดข้อมูลสถานที่แบบเ�
   test('เจ้าเดียวกันในระยะ 300 เมตรถือว่าซ้ำ คนละเจ้าไม่ซ้ำ', () => {
     expect(keys([station({ id: 'a', operator: 'PTT', ...near })], [], none, [open()])).toEqual(['a'])
     expect(keys([station({ id: 'a', operator: 'PEA VOLTA', ...near })], [], none, [open()])).toEqual(['a', 'alltheplaces/ptt_th/1'])
-    expect(keys([], [osmStation({ operator: 'EV Station Pluz', ...near })], none, [open()])).toEqual(['node/1'])
   })
   test('ไม่รู้ผู้ให้บริการถือว่าซ้ำเมื่อใกล้กว่า 150 เมตร', () => {
-    expect(keys([], [osmStation(beside(10.1))], none, [open()])).toEqual(['node/1'])
-    expect(keys([], [osmStation(near)], none, [open()])).toHaveLength(2)
+    const fsq = open({ id: 'foursquare/x', source: 'foursquare' })
+    expect(keys([], [osmStation(beside(10.1))], none, [fsq])).toEqual(['node/1'])
+    expect(keys([], [osmStation(near)], none, [fsq])).toHaveLength(2)
+  })
+  test('เจ้าเล็กที่รู้ชื่อไม่ถูกเจ้าอื่นที่อยู่ติดกันซ่อน แต่ชื่อกลางๆ ถือว่าไม่รู้', () => {
+    const at = beside(10.05)
+    expect(keys([], [], none, [open(), open({ id: 'foursquare/x', source: 'foursquare', operator: 'ChargeNow', ...at })])).toHaveLength(2)
+    expect(keys([], [], none, [open(), open({ id: 'foursquare/x', source: 'foursquare', operator: 'EV Station', ...at })])).toHaveLength(1)
   })
   test('จุดที่ปิดแล้วไม่โผล่กลับมา และแหล่งเปิดไม่ซ้ำกันเอง', () => {
     expect(keys([station({ operator: 'PTT', status: 'closed', ...near })], [], none, [open()])).toEqual([])
     expect(keys([], [], none, [open(), open({ id: 'foursquare/x', source: 'foursquare', ...near })])).toEqual(['alltheplaces/ptt_th/1'])
+  })
+  test('เว็บของปั๊มมาก่อน OSM แต่ใช้หัวชาร์จจาก OSM ได้โดยบอกว่ายังไม่ยืนยัน', () => {
+    const blank = osmStation({ operator: 'EV Station Pluz', chargers: [], ...near })
+    expect(keys([], [blank], none, [open()])).toEqual(['alltheplaces/ptt_th/1'])
+    const [s] = mergeStations([], [osmStation({ osmId: 'node/2', operator: 'PTT', ...near }), blank], none, [open()])
+    expect(s && canUse(s, 'CCS2')).toBe(true)
+    expect(s && stationWarnings(s, 'CCS2')).toContain('หัวชาร์จมาจาก OpenStreetMap ยังไม่ยืนยัน เช็กในแอปก่อนไป')
+    expect(keys([], [osmStation({ operator: 'PTT', access: 'restricted', ...near })], none, [open()])).toEqual(['alltheplaces/ptt_th/1', 'node/1'])
+  })
+  test('ปั๊มขาเข้ากับขาออกของเจ้าเดียวกันเป็นคนละจุด', () => {
+    expect(keys([], [], none, [open(), open({ id: 'alltheplaces/ptt_th/2', ...near })])).toEqual(['alltheplaces/ptt_th/1', 'alltheplaces/ptt_th/2'])
   })
   test('รายชื่อจากเว็บของเจ้าของนับเป็นยืนยันแล้ว แต่ไม่เดาหัวชาร์จ', () => {
     const [s] = mergeStations([], [], none, [open()])

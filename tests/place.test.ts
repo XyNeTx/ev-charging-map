@@ -3,7 +3,7 @@ import { mergeStations, withPlaces } from '../src/features/stations/domain/merge
 import { createSurroundings, hasFood, kindFromName, type PlaceKind, type Spot } from '../src/features/stations/domain/place.ts'
 import type { Station } from '../src/features/stations/domain/schema.ts'
 import { canAdd } from '../src/features/stations/domain/usable.ts'
-import { chainSpots, osmSpots, shopName, spotKind } from '../src/features/stations/infrastructure/nearby.ts'
+import { chainSpots, osmSpots, osmVenues, shopName, spotKind } from '../src/features/stations/infrastructure/nearby.ts'
 import { accessNote, stationWarnings, waitText } from '../src/features/stations/ui/labels.ts'
 import type { LngLat } from '../src/shared/geo/distance.ts'
 import { beside, station } from './builders.ts'
@@ -22,6 +22,8 @@ describe('ประเภทสถานที่จากชื่อ', () => {
     ['EleX by EGAT Homepro เอกมัย', 'mall'],
     ['โรงแรมบ้านศิริพรรีสอร์ท', 'hotel'],
     ['คอนโดบ้านร่มรื่น', 'condo'],
+    ['โรงแรมทวินโลตัส', 'hotel'],
+    ['PTT ย่านยาว มหาวิทยาลัยเทคโนโลยีราชมงคลสุวรรณภูมิ', 'school'],
     ['วัดโบสถ์ อ.สามโคก', 'temple'],
     ['ที่ว่าการจังหวัดสระบุรี', null],
     ['กองทัพเรือ แขวงวัดอรุณ', null],
@@ -41,14 +43,33 @@ describe('สิ่งที่อยู่รอบจุดชาร์จ', (
       [null, 120],
     ])
   })
-  test('ไม่รู้ประเภทดูจากสิ่งที่อยู่ติดกัน แต่ถ้ารู้อยู่แล้วไม่เปลี่ยน', () => {
-    expect(around(HERE, null).place).toBe('gas')
-    expect(around(HERE, 'hotel').place).toBe('hotel')
-    expect(createSurroundings([spot('gas', null, 90)])(HERE, null)).toEqual({ place: null, nearby: [] })
+  test('แค่อยู่ใกล้ถือเป็นการเดา ไม่ใช่หลักฐาน', () => {
+    expect(around(HERE, null)).toMatchObject({ place: 'gas', sure: false })
+    expect(around(HERE, 'hotel')).toMatchObject({ place: 'hotel', sure: true })
+    expect(createSurroundings([spot('gas', null, 90)])(HERE, null)).toEqual({ place: null, sure: false, nearby: [] })
+  })
+  test('หลักฐาน: อยู่ในแปลงของปั๊มหรือห้าง หรือปั๊มเป็นเจ้าเดียวกับหัวชาร์จ', () => {
+    const square = [east(-20), [HERE[0], HERE[1] + 0.001], east(20), [HERE[0], HERE[1] - 0.001], east(-20)] as LngLat[]
+    const inMall = createSurroundings([spot('gas', 'PTT', 60)], [{ kind: 'mall', rings: [square] }])
+    expect(inMall(HERE, null)).toMatchObject({ place: 'mall', sure: true })
+    expect(inMall(east(30), null)).toMatchObject({ place: 'gas', sure: false })
+    expect(around(HERE, null, 'EV Station PluZ')).toMatchObject({ place: 'gas', sure: true })
+    expect(around(HERE, null, 'Shell Recharge')).toMatchObject({ place: 'gas', sure: false })
+  })
+  test('ร้านไม่มีชื่อที่อยู่ตรงเดียวกับร้านที่มีชื่อ ไม่ขึ้นซ้ำ', () => {
+    expect(createSurroundings([spot('cafe', null, 50), spot('cafe', 'Starbucks', 55)])(HERE, null).nearby).toEqual([{ kind: 'cafe', name: 'Starbucks', meters: 55 }])
   })
 })
 
 describe('ร้านจากแหล่งข้อมูล', () => {
+  test('แปลงจาก OSM ใช้เฉพาะรูปปิดของปั๊มและร้าน', () => {
+    const line = [0, 1, 2, 0].map((i) => ({ lat: 14 + (i % 2), lon: 100 + i }))
+    const ring = [[100, 14], [101, 15], [102, 14], [100, 14]]
+    expect(osmVenues({ elements: [{ tags: { amenity: 'fuel' }, geometry: line }, { tags: { shop: 'mall' }, members: [{ role: 'outer', geometry: line }, { role: 'outer', geometry: line.slice(0, 3) }] }, { tags: { amenity: 'cafe' }, geometry: line }] })).toEqual([
+      { kind: 'gas', rings: [ring] },
+      { kind: 'mall', rings: [ring] },
+    ])
+  })
   test('ชื่อเดียวกันแม้เขียนต่างกัน', () => {
     expect([shopName('คาเฟ่ อเมซอน'), shopName(undefined, 'Cafe Amazon'), shopName('', 'เซเว่น อีเลฟเว่น'), shopName('7-Eleven'), shopName(undefined, ' ')]).toEqual(['Café Amazon', 'Café Amazon', '7-Eleven', '7-Eleven', null])
   })
@@ -59,8 +80,8 @@ describe('ร้านจากแหล่งข้อมูล', () => {
   })
 })
 
-const placed = (place: PlaceKind | null, over: Partial<Station> = {}) =>
-  withPlaces(mergeStations([station({ access: null, ...over })], [], new Set()), { license: 'ODbL 1.0, © OpenStreetMap contributors', sources: [], stations: [['test-a', place, [['convenience', '7-Eleven', 40], ['toilet', null, 50]]]] })[0]!
+const placed = (place: PlaceKind | null, over: Partial<Station> = {}, sure = true) =>
+  withPlaces(mergeStations([station({ access: null, ...over })], [], new Set()), { license: 'ODbL 1.0, © OpenStreetMap contributors', sources: [], stations: [['test-a', place, sure, [['convenience', '7-Eleven', 40], ['toilet', null, 50]]]] })[0]!
 
 describe('ใครเข้าได้และมีอะไรทำระหว่างรอ', () => {
   test('ปั๊ม ห้าง และร้านสะดวกซื้อ คนทั่วไปเข้าได้ จึงไม่เตือน', () => {
@@ -68,6 +89,12 @@ describe('ใครเข้าได้และมีอะไรทำระ�
       expect(accessNote(placed(place))).toBe('คนทั่วไปเข้าได้')
       expect(stationWarnings(placed(place), 'CCS2')).toEqual([])
     }
+  })
+  test('เดาว่าอยู่ติดปั๊ม ไม่บอกว่าคนทั่วไปเข้าได้', () => {
+    const s = placed('gas', {}, false)
+    expect(accessNote(s)).toBe('ไม่แน่ใจว่าคนทั่วไปใช้ได้')
+    expect(stationWarnings(s, 'CCS2')).toEqual(['ไม่แน่ใจว่าคนทั่วไปใช้ได้'])
+    expect(waitText(s)).toBe('ติดกับปั๊มน้ำมัน ใกล้ๆ มี 7-Eleven, ห้องน้ำ')
   })
   test('โรงแรมให้ถามก่อน ไม่รู้ประเภทยังเตือนเหมือนเดิม', () => {
     expect(stationWarnings(placed('hotel'), 'CCS2')).toEqual(['อาจต้องเป็นลูกค้าที่พัก โทรถามก่อน'])
@@ -85,6 +112,6 @@ describe('ใครเข้าได้และมีอะไรทำระ�
   test('ข้อความสั้นในการ์ดจุดแวะ และจุดที่มีของกิน', () => {
     expect(waitText(placed('gas'))).toBe('ปั๊มน้ำมัน ใกล้ๆ มี 7-Eleven, ห้องน้ำ')
     expect(waitText({ ...placed(null), nearby: [] })).toBeNull()
-    expect([hasFood(placed('office')), hasFood({ place: 'office', nearby: [{ kind: 'toilet', name: null, meters: 9 }] }), hasFood({ place: 'mall', nearby: [] })]).toEqual([true, false, true])
+    expect([hasFood(placed('office')), hasFood({ place: 'office', sure: true, nearby: [{ kind: 'toilet', name: null, meters: 9 }] }), hasFood({ place: 'office', sure: true, nearby: [{ kind: 'mall', name: 'MUJI', meters: 9 }] }), hasFood({ place: 'mall', sure: true, nearby: [] })]).toEqual([true, false, false, true])
   })
 })
