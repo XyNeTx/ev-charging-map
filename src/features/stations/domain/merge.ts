@@ -43,6 +43,8 @@ const TRAT_HEADS = 'ชนิดหัวมาจากสถิติของ
 const CHECKED_CAUTION: ReadonlyMap<string, string> = new Map([
   ...['186', '187', '262'].map((n) => [`pea-volta-no-${n}`, PEA_TWO_PINS] as const),
   ...['03', '07', '08', '10', '11', '15', '24'].map((n) => [`trat-${n}`, TRAT_HEADS] as const),
+  ['pea-volta-no-386', 'PEA บอกว่าเป็นตู้ 120 kW แต่ไม่บอกชนิดหัว จุดแบบเดียวกันเป็น CCS2 เช็กในแอปก่อนไป'],
+  ['ptt-khaem-son', 'เว็บ ปตท. ไม่ได้ลงว่าปั๊มนี้มีที่ชาร์จ ข้อมูลมาจากเว็บรวมสถานี เช็กในแอปก่อนไป'],
 ])
 
 /** null = ไม่ใช่รายชื่อจากเว็บของเจ้าของ */
