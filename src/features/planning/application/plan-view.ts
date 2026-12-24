@@ -1,5 +1,5 @@
 import type { Vehicle } from '../domain/vehicle.ts'
-import { canPlan, isConfirmed, likelyUse, matchingChargers, unknownDcChargers } from '../../stations/domain/usable.ts'
+import { canPlan, isConfirmed, likelyUse, matchingChargers, ratedKw, unknownDcChargers } from '../../stations/domain/usable.ts'
 import type { MapStation } from '../../stations/domain/merge.ts'
 import type { OnRoute } from '../domain/along.ts'
 import { batteryStatus, detourKm, drivenKm } from '../domain/battery.ts'
@@ -102,7 +102,7 @@ const FAST_KW = 150
 export function passes(station: MapStation, connector: Vehicle['dcConnector'], filter: StationFilter): boolean {
   const heads = likelyUse(station, connector) ? unknownDcChargers(station) : matchingChargers(station, connector)
   if (filter.hub && heads.reduce((sum, c) => sum + (c.count ?? 0), 0) < HUB_HEADS) return false
-  if (filter.fast && !heads.some((c) => (c.kw ?? c.cabinetKw ?? 0) >= FAST_KW)) return false
+  if (filter.fast && !heads.some((c) => ratedKw(c) >= FAST_KW)) return false
   if (filter.verified && !isConfirmed(station)) return false
   return filter.operator === null || station.operator === filter.operator
 }

@@ -1,9 +1,12 @@
 import { brandOf, type BrandId } from './brand.ts'
 import type { MapStation } from './merge.ts'
-import type { Connector, Station } from './schema.ts'
+import type { Charger, Connector, Station } from './schema.ts'
 
 const STALE_DAYS = 90
 const DAY_MS = 86_400_000
+
+/** กำลังที่ใช้เทียบเกณฑ์ ไม่รู้ต่อหัวใช้ของตู้ ไม่รู้ทั้งคู่ = 0 */
+export const ratedKw = ({ kw, cabinetKw }: Charger) => kw ?? cabinetKw ?? 0
 
 /** หัว DC ที่ตรงกับรถ */
 export const matchingChargers = (station: MapStation, connector: Connector | null) =>
@@ -43,7 +46,7 @@ const PEA_CHADEMO_KW = 50
 function likelyCcs2(station: MapStation): boolean {
   const brand = brandOf(station)
   const dc = station.chargers.filter((c) => c.type === 'DC')
-  if (brand === 'pea') return dc.some((c) => (c.kw ?? c.cabinetKw ?? 0) > PEA_CHADEMO_KW)
+  if (brand === 'pea') return dc.some((c) => ratedKw(c) > PEA_CHADEMO_KW)
   return CCS2_BRANDS.has(brand) && (dc.length > 0 || MOSTLY_DC.has(brand))
 }
 

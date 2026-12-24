@@ -11,10 +11,10 @@ import { parseExternal } from '../src/features/stations/infrastructure/external-
 import { importFeed } from './import-feed.ts'
 import { importOpen } from './import-open.ts'
 import { importOsm } from './import-osm.ts'
-import { importPea, PEA_MAP_DATE } from './import-pea.ts'
+import { importPea } from './import-pea.ts'
 import { stationStore } from './station-store.ts'
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { 'dry-run': { type: 'boolean', default: false }, 'osm-raw': { type: 'string' }, 'pea-date': { type: 'string', default: PEA_MAP_DATE } } })
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { 'dry-run': { type: 'boolean', default: false }, 'osm-raw': { type: 'string' }, 'pea-date': { type: 'string' } } })
 const dryRun = values['dry-run']
 
 const SOURCES = new Map<string, () => Promise<void>>([

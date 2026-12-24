@@ -102,7 +102,10 @@ describe('แบตน้อย', () => {
     const likely = at(5, { operator: 'EV Station PluZ', chargers: [] })
     const only = answerOf(tripOf(500, [likely, at(250)], { startPercent: 15 }), [])
     expect(only).toMatchObject({ kind: 'charge-first', first: { likely: true, point: { station: { key: 'k5' } } } })
-    expect(answerText(only, 'ปลายทาง', 15).note).toMatch(/น่าจะมี CCS2 แต่ยังไม่ยืนยัน เช็กในแอปก่อนไป$/)
+    expect(answerText(only, 'ปลายทาง', 15).note).toMatch(/น่าจะมี CCS2 แต่ยังไม่ยืนยัน บางสาขาอาจมีแค่ Type 2 เช็กในแอปก่อนไป$/)
+    const pin = mergeStations([at(250)], [osmStation({ operator: 'EV Station PluZ', chargers: [], ...beside(5) })], new Set())
+    const trip = createTrip([northRoute(500)], pin, { startPercent: 15, reservePercent: 15, kmPerPercent: 4, dcConnector: 'CCS2', now: NOW })
+    expect(answerText(answerOf(trip, []), 'ปลายทาง', 15).note).toMatch(/\(ยังไม่ยืนยันว่ามีจริง\)$/)
     expect(answerOf(tripOf(500, [likely, at(8), at(250)], { startPercent: 15 }), [])).toMatchObject({ first: { likely: false, point: { station: { key: 'k8' } } } })
   })
   test('แวะจุดนั้นแล้วแผนใช้ได้ ไม่บอกว่าไปไม่ถึงอีก', () => {

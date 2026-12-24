@@ -1,9 +1,9 @@
 import { neon } from '@neondatabase/serverless'
 import { z } from 'zod'
-import { stationSetsSchema, type StationHistory, type StationSets, type StationStore } from '../domain/sets.ts'
+import { stationSetsSchema, type StationHistory, type StationStore } from '../domain/sets.ts'
 
 const rowsSchema = z.array(z.object({ id: z.int(), name: z.string(), data: z.unknown() }))
-const oneSetSchema = z.custom<Partial<StationSets>>((data) => stationSetsSchema.partial().safeParse(data).success, 'ข้อมูลรุ่นนี้ไม่ตรงกับรูปแบบที่ใช้อยู่ตอนนี้')
+const oneSetSchema = stationSetsSchema.exactPartial()
 const historySchema = z.array(z.object({ id: z.int(), name: z.string(), savedAt: z.coerce.date() }))
 
 const NAMES = Object.keys(stationSetsSchema.shape)

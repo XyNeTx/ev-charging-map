@@ -12,9 +12,9 @@ const MIN_ROWS = 360
 const TIMEOUT_MS = 60_000
 
 /** วันที่ PEA อัปเดตแผนที่ ใช้เป็นวันที่ของหลักฐาน แผนที่ใหม่กว่านี้ให้ส่ง --pea-date */
-export const PEA_MAP_DATE = '2026-02-11'
+const PEA_MAP_DATE = '2026-02-11'
 
-export async function importPea(mapDate: string): Promise<void> {
+export async function importPea(mapDate = PEA_MAP_DATE): Promise<void> {
   const checkedAt = dateTime.parse(`${mapDate}T00:00:00+07:00`)
   const [db, places, response] = await Promise.all([openStations(), readJson('data/places.json', placesFileSchema), fetch(KML, { signal: AbortSignal.timeout(TIMEOUT_MS) })])
   const { checked: stations, candidates } = db.sets

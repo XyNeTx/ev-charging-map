@@ -26,7 +26,7 @@ const ask = async (authorization?: string) => (await getAll(new Request('https:/
 
 const input = (lat: number, lng = 100.65) => [{ name: 'จุดใหม่', operator: 'เจ้าใหม่', lat, lng, source: 'https://example.com/n', chargers: [], openHours: null }]
 const open = () => ({ read: vi.fn(() => Promise.resolve({ version: 3, sets })), save: vi.fn(() => Promise.resolve(true)) })
-const past = (old: Partial<StationSets> | null) => ({ ...open(), history: vi.fn(), readOld: vi.fn(() => Promise.resolve(old)) })
+const past = (old: Partial<StationSets> | null) => ({ ...open(), readOld: vi.fn(() => Promise.resolve(old)) })
 const send = (key: string, body: string) => POST(new Request('https://example.com', { method: 'POST', headers: { authorization: `Bearer ${key}` }, body }))
 
 afterEach(() => {

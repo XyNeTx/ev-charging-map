@@ -5,7 +5,7 @@ import type { Candidate, ExternalStation, OpenStation, OsmStation, Station } fro
 
 type Shared = Pick<Station, 'operator' | 'placeName' | 'lat' | 'lng' | 'access' | 'chargers' | 'openHours'>
 
-/** จุดชาร์จที่เว็บใช้ มาจากไฟล์เดียวทั้งจุด ไม่ผสมทีละ field ยกเว้นหัวชาร์จที่จุดนั้นไม่มีเลย */
+/** จุดชาร์จที่เว็บใช้ มาจากไฟล์เดียวทั้งจุด ไม่ผสมทีละ field ยกเว้นหัว DC เมื่อจุดนั้นไม่มี */
 export type MapStation = Shared &
   Surroundings & {
     /** เรื่องที่แหล่งข้อมูลขัดกันหรือไม่แน่ใจ ต้องบอกผู้ใช้ */

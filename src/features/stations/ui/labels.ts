@@ -111,6 +111,9 @@ export const hoursText = (openHours: string) => (openHours.includes('24/7') ? '�
 /** เวลาเปิดของร้าน รูปแบบมีแค่ที่ simpleHours คืนมา */
 export const shopHours = (hours: string) => (hours === '24/7' ? 'เปิดตลอด 24 ชม.' : `เปิด ${hours}`)
 
+/** คำเตือนของจุดที่ likelyUse */
+export const likelyNote = (s: MapStation) => (s.chargers.length > 0 ? 'หัว DC น่าจะเป็น CCS2 แต่ยังไม่ยืนยันรายสาขา เช็กในแอปก่อนไป' : 'น่าจะมี CCS2 แต่ยังไม่ยืนยัน บางสาขาอาจมีแค่ Type 2 เช็กในแอปก่อนไป')
+
 /** เรื่องที่ผู้ใช้ต้องรู้ก่อนเลือกจุดนี้ */
 export function stationWarnings(s: MapStation, connector: Connector | null): string[] {
   const warnings: string[] = []
@@ -121,7 +124,7 @@ export function stationWarnings(s: MapStation, connector: Connector | null): str
   // เข้าไปใช้ไม่ได้อยู่แล้ว หัวแบบไหนไม่ช่วยให้ตัดสินใจ
   if (s.access === 'restricted') return warnings
   if (s.openHours !== null && hasLimitedHours(s)) warnings.push(`เปิด ${hoursText(s.openHours)} นอกเวลานี้ชาร์จไม่ได้`)
-  if (likelyUse(s, connector)) warnings.push(s.chargers.length > 0 ? 'หัว DC น่าจะเป็น CCS2 แต่ยังไม่ยืนยันรายสาขา เช็กในแอปก่อนไป' : 'น่าจะมี CCS2 แต่ยังไม่ยืนยัน บางสาขาอาจมีแค่ Type 2 เช็กในแอปก่อนไป')
+  if (likelyUse(s, connector)) warnings.push(likelyNote(s))
   else if (connectorUnknown(s, connector)) warnings.push(`ไม่รู้ว่ามีหัว ${connectorName(connector)} ไหม เช็กในแอปก่อนไป`)
   else if (connector !== null && matchingChargers(s, connector).length === 0) warnings.push(`${[...new Set(s.chargers.map((c) => connectorName(c.connector)))].join(', ')} ใช้ชาร์จ DC กับรถคันนี้ไม่ได้`)
   return warnings

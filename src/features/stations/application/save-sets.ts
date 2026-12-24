@@ -30,7 +30,7 @@ export async function saveSets(store: StationStore, { version, sets }: StoredSet
 }
 
 /** บันทึกรุ่นเก่าของชุดเดียวเป็นรุ่นล่าสุด ตรวจเหมือนการบันทึกอื่น เพราะรุ่นเก่าอาจขัดกับชุดอื่นตอนนี้ คืนชื่อชุด */
-export async function restoreSet(store: StationStore & StationHistory, id: number, thailand: Thailand, now: Date): Promise<string> {
+export async function restoreSet(store: StationStore & Pick<StationHistory, 'readOld'>, id: number, thailand: Thailand, now: Date): Promise<string> {
   const [stored, old] = await Promise.all([store.read(), store.readOld(id)])
   if (!old) throw new SaveRefused('invalid', `ไม่พบรุ่น ${id}`)
   await saveSets(store, stored, old, thailand, now)
