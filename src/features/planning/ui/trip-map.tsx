@@ -1,8 +1,9 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { AttributionControl, Layer, Map as MapView, Marker, Source, type MapRef } from '@vis.gl/react-maplibre'
 import { Car, MapPin } from 'lucide-react'
+import type { ExpressionSpecification } from 'maplibre-gl'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { LngLat } from '../../../shared/geo/distance.ts'
+import { circleAround, type LngLat } from '../../../shared/geo/distance.ts'
 import { boundsOf, pointAtKm, sliceTrack, type Track } from '../../../shared/geo/track.ts'
 import { useProgress } from '../../../shared/ui/use-progress.ts'
 import { useReducedMotion } from '../../../shared/ui/use-media.ts'
@@ -32,8 +33,10 @@ export type TripMapProps = {
   ends: readonly { name: string; at: LngLat }[]
   /** ตำแหน่งจาก GPS แสดงวงความคลาดเคลื่อน */
   me: { at: LngLat; accuracyM?: number } | null
-  /** ซูมมาที่นี่ก่อนเส้นทาง null = ดูทั้งเส้นทาง */
-  lookAt: LngLat | null
+  /** หน้าใกล้ฉัน ไม่แสดงเส้นทาง */
+  nearby: boolean
+  /** แบตไปได้ถึงไหนแบบเส้นตรง null = ไม่รู้ */
+  reach: { at: LngLat; radiusKm: number } | null
   track: Track | null
   /** เส้นทางให้เลือก ว่าง = ไม่ได้อยู่ในหน้าวางแผน */
   choices: readonly RouteView[]
@@ -67,7 +70,7 @@ const MAX_ZOOM = 24
 
 const lines = (parts: LngLat[][]) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'MultiLineString' as const, coordinates: parts.map((l) => l.map((p) => [...p])) } })
 
-export function TripMap({ stations, styleUrl, ends, me, lookAt, track, choices, chosen, onChoose, parts, open, pins, dots, planning, routeKey, visible, picking, pickNear, spot, onPick, onOpenStop, onOpenStation, onFail }: TripMapProps) {
+export function TripMap({ stations, styleUrl, ends, me, nearby, reach, track, choices, chosen, onChoose, parts, open, pins, dots, planning, routeKey, visible, picking, pickNear, spot, onPick, onOpenStop, onOpenStation, onFail }: TripMapProps) {
   const map = useRef<MapRef>(null)
   /** style พร้อม เริ่มซูมและวาดเส้นได้ ไม่ต้องรอภาพแผนที่ครบ */
   const [ready, setReady] = useState(false)
@@ -98,6 +101,10 @@ export function TripMap({ stations, styleUrl, ends, me, lookAt, track, choices, 
     }),
     [stations],
   )
+  const ring = useMemo(() => (reach && reach.radiusKm > 0 ? circleAround(reach.at, reach.radiusKm) : []), [reach])
+  const ringShape = useMemo(() => ({ type: 'Polygon' as const, coordinates: ring.length > 0 ? [ring.map((p) => [...p])] : [] }), [ring])
+  /** จุดที่แบตไปไม่ถึงจางลง */
+  const inReach: ExpressionSpecification | number = ring.length > 0 ? ['case', ['within', ringShape], 1, 0.3] : 1
   const stationLayer = { minzoom: planning || choices.length > 0 ? PLAN_PINS_ZOOM : 0 }
   const stationLayout = { visibility: picking ? ('none' as const) : ('visible' as const) }
   const meData = useMemo(() => ({ type: 'FeatureCollection' as const, features: me ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'Point' as const, coordinates: [...me.at] } }] : [] }), [me])
@@ -113,13 +120,15 @@ export function TripMap({ stations, styleUrl, ends, me, lookAt, track, choices, 
 
   const focus = useMemo(() => {
     if (picking) return (pickNear && boundsOf([pickNear])) ?? THAILAND
-    if (lookAt) return boundsOf([lookAt]) ?? THAILAND
+    if (nearby) return boundsOf(ring.length > 0 ? ring : ends.map((e) => e.at)) ?? THAILAND
     const shown = opened.length > 0 ? opened.flat() : choices.length > 0 ? choices.flatMap((c) => c.route.geometry) : track ? track.legs.flatMap((l) => l.line) : ends.map((e) => e.at)
     return boundsOf(shown) ?? THAILAND
-  }, [opened, track, choices, ends, picking, pickNear, lookAt])
+  }, [opened, track, choices, ends, picking, pickNear, nearby, ring])
   const focusKey = `${focus.join()} ${visible}`
   const fitted = useRef('')
   useEffect(() => {
+    // ถูกบังตอนกำลังเลื่อน ขนาดแผนที่เปลี่ยนกลางคันแล้วจุดหมายจะเพี้ยน กลับมาต้องจัดใหม่
+    if (!visible && map.current?.isMoving()) fitted.current = ''
     if (!ready || !visible || fitted.current === focusKey) return
     fitted.current = focusKey
     // เปิดจากที่ถูกบังอยู่ ขนาดเพิ่งเปลี่ยน
@@ -175,20 +184,29 @@ export function TripMap({ stations, styleUrl, ends, me, lookAt, track, choices, 
       }}
     >
       <AttributionControl compact={false} position="bottom-left" />
+      {ring[0] && (
+        <Marker longitude={ring[0][0]} latitude={ring[0][1]} anchor="center" style={{ pointerEvents: 'none' }}>
+          <span className="block w-max rounded-md border-2 border-surface bg-sign px-2 text-note font-semibold text-surface">แบตไปถึงราวตรงนี้</span>
+        </Marker>
+      )}
       {/* ทุกชั้นต้องสร้างพร้อมกันแม้ยังว่าง เพราะชั้นที่สร้างทีหลังจะทับชั้นก่อน */}
       <Source id="me" type="geojson" data={meData}>
         <Layer id="me" type="circle" paint={{ 'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 0, accuracy, MAX_ZOOM, accuracy * 2 ** MAX_ZOOM], 'circle-color': color.info, 'circle-opacity': 0.15, 'circle-stroke-color': color.info, 'circle-stroke-width': 2 }} />
       </Source>
+      <Source id="reach" type="geojson" data={ringShape}>
+        <Layer id="reach-area" type="fill" paint={{ 'fill-color': color.sign, 'fill-opacity': 0.1 }} />
+        <Layer id="reach-edge" type="line" paint={{ 'line-color': color.sign, 'line-width': 3, 'line-dasharray': [2, 1.5] }} />
+      </Source>
       <Source id="stations" type="geojson" data={stationData} cluster clusterRadius={46} clusterMaxZoom={10}>
-        <Layer id="station-clusters" type="circle" filter={['has', 'point_count']} {...stationLayer} layout={stationLayout} paint={{ 'circle-color': color.surface, 'circle-stroke-color': color.ink, 'circle-stroke-width': 3, 'circle-radius': ['step', ['get', 'point_count'], 16, 20, 20, 100, 25] }} />
-        <Layer id="station-counts" type="symbol" filter={['has', 'point_count']} {...stationLayer} layout={{ ...stationLayout, 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Noto Sans Bold'], 'text-size': 14, 'text-allow-overlap': true }} paint={{ 'text-color': color.ink }} />
+        <Layer id="station-clusters" type="circle" filter={['has', 'point_count']} {...stationLayer} layout={stationLayout} paint={{ 'circle-color': color.surface, 'circle-stroke-color': color.ink, 'circle-stroke-width': 3, 'circle-radius': ['step', ['get', 'point_count'], 16, 20, 20, 100, 25], 'circle-opacity': inReach, 'circle-stroke-opacity': inReach }} />
+        <Layer id="station-counts" type="symbol" filter={['has', 'point_count']} {...stationLayer} layout={{ ...stationLayout, 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Noto Sans Bold'], 'text-size': 14, 'text-allow-overlap': true }} paint={{ 'text-color': color.ink, 'text-opacity': inReach }} />
         <Layer
           id="station-pins"
           type="symbol"
           filter={['!', ['has', 'point_count']]}
           {...stationLayer}
           layout={{ ...stationLayout, 'icon-image': ['get', 'pin'], 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'text-field': ['get', 'text'], 'text-font': ['Noto Sans Bold'], 'text-size': 13, 'text-anchor': 'top', 'text-offset': [0, 0.2], 'text-optional': true }}
-          paint={{ 'text-color': color.ink, 'text-halo-color': color.surface, 'text-halo-width': 2 }}
+          paint={{ 'text-color': color.ink, 'text-halo-color': color.surface, 'text-halo-width': 2, 'text-opacity': inReach, 'icon-opacity': inReach }}
         />
       </Source>
       <RouteLines routes={choices} selected={chosen} color={color} />
@@ -212,9 +230,17 @@ export function TripMap({ stations, styleUrl, ends, me, lookAt, track, choices, 
       </Source>
       <RouteDots routes={choices} selected={chosen} color={color} />
       <RouteLabels routes={choices} selected={chosen} place={place} onSelect={onChoose} />
-      {ends.map((end) => (
-        <EndMarker key={`${end.name} ${end.at.join()}`} name={end.name} at={end.at} />
-      ))}
+      {ends.map((end) =>
+        nearby ? (
+          <Marker key={end.at.join()} longitude={end.at[0]} latitude={end.at[1]} anchor="center" style={{ pointerEvents: 'none' }}>
+            <span className="block size-5 rounded-full border-4 border-surface bg-info outline-2 outline-info">
+              <span className="sr-only">{end.name}</span>
+            </span>
+          </Marker>
+        ) : (
+          <EndMarker key={`${end.name} ${end.at.join()}`} name={end.name} at={end.at} />
+        ),
+      )}
       {spot && (
         <Marker longitude={spot[0]} latitude={spot[1]} anchor="bottom" style={{ pointerEvents: 'none' }}>
           <MapPin aria-hidden size={44} className="fill-caution text-ink" />
@@ -249,7 +275,7 @@ export function TripMap({ stations, styleUrl, ends, me, lookAt, track, choices, 
           </li>
         </ul>
       )}
-      {track && (
+      {track && !nearby && (
         <ul aria-label="สีของเส้นทาง" className="absolute bottom-7 left-2 rounded-control border-3 border-ink bg-surface px-3 py-1.5 text-note">
           {legend.map(({ name, color: line }) => (
             <li key={name} className="flex items-center gap-2">

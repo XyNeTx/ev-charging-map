@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpDown, ChevronLeft, Info, LocateFixed, MapPinned } from 'lucide-react'
+import { ArrowRight, ArrowUpDown, Info, LocateFixed } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { Locate, Located } from '../../../shared/browser/locate.ts'
 import { readStored, writeStored } from '../../../shared/browser/storage.ts'
@@ -8,7 +8,6 @@ import { Caution } from '../../../shared/ui/caution.tsx'
 import { ErrorBoundary } from '../../../shared/ui/error-boundary.tsx'
 import { Hanging } from '../../../shared/ui/hanging.tsx'
 import { useMedia } from '../../../shared/ui/use-media.ts'
-import { useLocate } from '../../../shared/ui/use-locate.ts'
 import { useOverlay } from '../../../shared/ui/use-overlay.ts'
 import { useSheen } from '../../../shared/ui/use-sheen.ts'
 import type { Place } from '../../places/domain/schema.ts'
@@ -22,7 +21,7 @@ import type { OperatorApp } from '../../stations/ui/station-links.tsx'
 import { StationSheet } from '../../stations/ui/station-sheet.tsx'
 import { carSettingsSchema, withModelSlope, type CarSettings } from '../application/car-settings.ts'
 import { placeStop, removeStop, replanRest, setChargeTo, toRefs } from '../application/plan-edit.ts'
-import type { FindNear, Near } from '../application/near.ts'
+import { estimateNear, reachFrom, type FindNear, type Near } from '../application/near.ts'
 import { routeParts, stationDots, stopPins } from '../application/map-view.ts'
 import { answerOf, segmentsOf, type Segment } from '../application/plan-view.ts'
 import type { FindClimbs } from '../application/route-climbs.ts'
@@ -34,9 +33,10 @@ import { DEFAULT_RESERVE_PERCENT, shownPercent } from '../domain/battery.ts'
 import { createTrip, evaluate, type Evaluation, type Stop, type Trip } from '../domain/trip.ts'
 import type { Vehicle } from '../domain/vehicle.ts'
 import { AboutSheet } from './about-sheet.tsx'
-import { CarSheet } from './car-sheet.tsx'
+import { CarPage } from './car-page.tsx'
 import { ChangeSheet } from './change-sheet.tsx'
-import { NearSheet } from './near-sheet.tsx'
+import { NavBar, type Tab } from './nav-bar.tsx'
+import { NearPage } from './near-page.tsx'
 import { NearStation } from './near-station.tsx'
 import { OthersSheet } from './others-sheet.tsx'
 import { PlanScreen } from './plan-screen.tsx'
@@ -47,6 +47,7 @@ import { answerBoard, AnswerMark, answerText, ClimbNotice, Credits, LookupBusy, 
 import { CarButton, PlaceField, RoundTripSwitch, StartPercentSlider } from './trip-fields.tsx'
 import { UndoToast } from './undo-toast.tsx'
 import { useClimbs } from './use-climbs.ts'
+import { missBy, useHere } from './use-here.ts'
 import { usePlan } from './use-plan.ts'
 import { useRoutes } from './use-routes.ts'
 
@@ -60,6 +61,7 @@ type Props = {
   nearby: { findNear: FindNear; findRoutes: FindRoutes; findClimbs: FindClimbs }
   searchElsewhere: SearchElsewhere
   locate: Locate
+  locationGranted: () => Promise<boolean>
   loadPlaces: () => Promise<Places>
   stations: readonly MapStation[]
   vehicles: readonly Vehicle[]
@@ -71,7 +73,8 @@ type Props = {
 
 type PickEnd = 'from' | 'to' | 'near'
 type PickOverlay = { kind: 'pick'; end: PickEnd } | { kind: 'pick'; end: 'replan'; ask: ReplanAsk }
-type Overlay = { kind: 'from' | 'to' | 'car' | 'plan' | 'map' | 'about' | 'explore' | 'near' | 'replan' } | { kind: 'near-station'; near: Near } | { kind: 'info'; station: MapStation } | PickOverlay | { kind: 'change'; index: number } | { kind: 'others'; index: number } | { kind: 'station'; point: OnRoute }
+/** อันล่างสุดเป็น trip หรือ car = เมนูนั้น นอกนั้นคือใกล้ฉันซึ่งเป็นหน้าแรก */
+type Overlay = { kind: 'trip' | 'car' | 'near-list' | 'from' | 'to' | 'plan' | 'map' | 'about' | 'replan' } | { kind: 'near-station'; near: Near } | { kind: 'info'; station: MapStation } | PickOverlay | { kind: 'change'; index: number } | { kind: 'others'; index: number } | { kind: 'station'; point: OnRoute }
 
 const FORM_KEY = 'trip'
 const CAR_KEY = 'car'
@@ -83,7 +86,7 @@ const NEXT_LABELS = { from: 'เลือกต้นทาง', to: 'เลื�
 const PICK_NAMES = { from: 'ต้นทาง', to: 'ปลายทาง', near: 'จุดที่คุณอยู่', replan: 'จุดที่คุณอยู่' }
 const EXAMPLES = ['เพชรบูรณ์', 'เชียงใหม่', 'นครราชสีมา']
 
-export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, locate, loadPlaces, stations, vehicles, operatorApps, mapStyleUrl, reportUrl }: Props) {
+export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, locate, locationGranted, loadPlaces, stations, vehicles, operatorApps, mapStyleUrl, reportUrl }: Props) {
   const [form, dispatch] = useReducer(tripFormReducer, null, () => readStored(session, FORM_KEY, tripFormSchema) ?? emptyTripForm)
   const [car, setCar] = useState<CarSettings | null>(() => {
     const saved = readStored(local, CAR_KEY, carSettingsSchema)
@@ -92,8 +95,23 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
   const [towns, setTowns] = useState<readonly Town[]>([])
   const [attempt, setAttempt] = useState(0)
   const [now] = useState(() => new Date())
-  const { stack, open, close, closeTo, replace } = useOverlay<Overlay>()
+  const { stack, open, close, closeTo, replace, show } = useOverlay<Overlay>()
   const top = stack.at(-1)
+  const [base] = stack
+  const tab: Tab = base?.kind === 'trip' || base?.kind === 'car' ? base.kind : 'near'
+  /** กลับมาเมนูวางแผนแล้วเห็นหน้าที่ดูค้างไว้ */
+  const [tripStack, setTripStack] = useState<readonly Overlay[]>([{ kind: 'trip' }])
+  /** เลือกรถเสร็จแล้วกลับไปเมนูไหน */
+  const [beforeCar, setBeforeCar] = useState<Tab>('near')
+  function goTab(next: Tab) {
+    if (next === tab) {
+      closeTo(tab === 'near' ? 0 : 1)
+      return
+    }
+    if (tab === 'trip') setTripStack(stack.filter((o) => o.kind === 'trip' || o.kind === 'plan' || o.kind === 'map'))
+    if (next === 'car') setBeforeCar(tab)
+    show(next === 'near' ? [] : next === 'car' ? [{ kind: 'car' }] : tripStack)
+  }
   const loadIndex = useCallback(async () => (await loadPlaces()).index, [loadPlaces])
 
   useEffect(() => writeStored(session, FORM_KEY, storableForm(form)), [form])
@@ -167,13 +185,13 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
   const picking = pickFor?.end ?? null
   /** จุดที่แตะไว้ รอกดยืนยัน */
   const [spot, setSpot] = useState<LngLat | null>(null)
-  const exploring = stack.some((o) => o.kind === 'explore')
-  const mapOpen = !mapFailed && (picking !== null || exploring || (planOpen && stack.some((o) => o.kind === 'map')))
+  const listOpen = stack.some((o) => o.kind === 'near-list')
+  const mapOpen = !mapFailed && (picking !== null || (tab === 'near' && !listOpen) || (planOpen && stack.some((o) => o.kind === 'map')))
   const mapVisible = wide || mapOpen
   const [mapUsed, setMapUsed] = useState(mapVisible)
   if (mapVisible && !mapUsed) setMapUsed(true)
   const mapOnly = mapOpen && !wide
-  const mapLost = mapFailed && (top?.kind === 'map' || top?.kind === 'explore' || top?.kind === 'pick')
+  const mapLost = mapFailed && (top?.kind === 'map' || top?.kind === 'pick')
   useEffect(() => {
     if (mapLost) close()
   }, [mapLost, close])
@@ -213,47 +231,30 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
     if (place) dispatch({ type: 'place', end: 'to', place })
   }
 
+  const { here, locating, find: findHere, pickAt: pickHere } = useHere(locate, locationGranted)
+  const reach = useMemo(() => (here && car ? reachFrom(here.at, stations, car.dcConnector, { startPercent, reservePercent: car.reservePercent, kmPerPercent: car.kmPerPercent }) : null), [here, car, stations, startPercent])
   /** ชื่อจากอำเภอใกล้สุด โหลดรายชื่อไม่ได้ก็ยังใช้พิกัดได้ */
   const areaOf = (at: LngLat) =>
     loadPlaces().then(
       (places) => places.areaOf(at),
       () => '',
     )
-  function replanFrom(here: Place, { startPercent: percent, back: backHome }: ReplanAsk) {
+  function replanFrom(place: Place, { startPercent: percent, back: backHome }: ReplanAsk) {
     setCard(0)
     setChosen(null)
-    dispatch({ type: 'replan', here, startPercent: percent, back: backHome })
+    dispatch({ type: 'replan', here: place, startPercent: percent, back: backHome })
   }
   async function pickAt(target: PickOverlay, at: LngLat) {
+    close()
     if (target.end === 'near') {
-      locating.cancel()
-      replace({ kind: 'near' })
-      showNear({ name: 'จุดที่เลือกบนแผนที่', detail: '', at })
+      pickHere(at)
       return
     }
-    close()
     const place = { name: 'จุดที่เลือกบนแผนที่', detail: await areaOf(at), at }
     if (target.end === 'replan') replanFrom(place, target.ask)
     else dispatch({ type: 'place', end: target.end, place })
   }
   const placeOf = async ({ at, accuracyM }: Located): Promise<Place> => ({ name: 'ตำแหน่งของฉัน', detail: `${await areaOf(at)} ${missBy(accuracyM)}`.trim(), at, accuracyM })
-  /** ที่ที่ใช้หาจุดใกล้ฉัน หาใหม่ทุกครั้งที่เปิด */
-  const [here, setHere] = useState<Place | null>(null)
-  /** เริ่มหาจุดได้เลย ชื่ออำเภอตามมาทีหลัง */
-  function showNear(place: Place) {
-    setHere(place)
-    void areaOf(place.at).then((area) => setHere((h) => (h?.at === place.at ? { ...h, detail: `${area} ${place.detail}`.trim() } : h)))
-  }
-  const locating = useLocate(locate, ({ at, accuracyM }) => showNear({ name: 'ตำแหน่งของฉัน', detail: missBy(accuracyM), at, accuracyM }))
-  /** ล้างที่เดิมก่อน หาใหม่ไม่สำเร็จแล้วจะได้ไม่เหลือรายการของที่เก่า */
-  function locateNear() {
-    setHere(null)
-    locating.start()
-  }
-  function openNear() {
-    open({ kind: 'near' })
-    locateNear()
-  }
   async function startHere(located: Located) {
     close()
     dispatch({ type: 'place', end: 'from', place: await placeOf(located) })
@@ -270,10 +271,9 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
   // จอเล็กเปิดแผนที่เพื่อดูทั้งทริป จอกว้างแผนที่ตามช่วงของการ์ดที่ดูอยู่
   const openLeg = planOpen && wide && card > 0 && card <= view.stops.length + 1 ? { fromKm: view.stops[card - 2]?.point.km ?? 0, toKm: view.stops[card - 1]?.point.km ?? view.trip.totalKm } : null
   const pickNear = picking === null ? null : ((picking === 'near' ? (here ?? from) : picking === 'to' ? to : from)?.at ?? null)
-  const nearOpen = stack.some((o) => o.kind === 'near')
   const ends = useMemo(() => [from, to].filter((p) => p !== null), [from, to])
   const nearEnds = useMemo(() => (here ? [here] : []), [here])
-  const shownEnds = nearOpen ? nearEnds : ends
+  const shownEnds = tab === 'near' ? nearEnds : ends
   const me = shownEnds.find(isGps) ?? null
 
   const loading = outbound.status === 'loading' || inbound.status === 'loading'
@@ -329,40 +329,58 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
     const point = planOpen ? view.trip.points.find((p) => p.station.key === key) : undefined
     const station = stations.find((s) => s.key === key)
     if (point) open({ kind: 'station', point })
+    else if (station && tab === 'near' && here && car) open({ kind: 'near-station', near: estimateNear(here.at, station) })
     else if (station) open({ kind: 'info', station })
   }
   const nextStep = missing ?? (!car ? 'car' : view ? 'plan' : null)
 
   return (
-    <div className={`shell ${mapOnly ? 'shell-show-map' : ''}`}>
-      <div ref={panel} className="shell-panel">
-        {picking && (
-          <div className="grid gap-3 border-b-3 border-ink bg-surface px-4 py-3">
-            <output className="font-medium">
-              {spot ? 'แตะที่อื่นเพื่อเปลี่ยน' : `แตะแผนที่เพื่อเลือก${PICK_NAMES[picking]}`}
-              <span className="block text-note text-muted">ซูมเข้าก่อนแตะ จุดจะแม่นขึ้น</span>
-            </output>
-            <div className="flex flex-wrap gap-2.5">
-              <button type="button" onClick={close} className="button-soft flex-1">
-                ยกเลิก
-              </button>
-              <button type="button" disabled={!spot} onClick={() => spot && pickFor && void pickAt(pickFor, spot)} className="button-soft flex-1 bg-caution! disabled:opacity-50">
-                ใช้จุดนี้
-              </button>
-            </div>
-          </div>
-        )}
-        {exploring && mapOnly && (
-          <div className="flex items-center gap-3 border-b-3 border-ink bg-surface px-3 py-2.5">
-            <button type="button" onClick={() => closeTo(0)} aria-label="กลับหน้าแรก" className="button-round">
-              <ChevronLeft aria-hidden size={26} />
-            </button>
-            <p className="min-w-0 flex-1 leading-snug font-medium">
-              {`จุดชาร์จ ${stations.length.toLocaleString('th-TH')} จุดที่เรารู้จัก`}
-              <span className="block text-note text-muted">แตะตัวเลขเพื่อซูม แตะหมุดเพื่อดูรายละเอียด</span>
-            </p>
-          </div>
-        )}
+    <div className="app">
+      {picking === null && <NavBar tab={tab} onTab={goTab} onAbout={() => open({ kind: 'about' })} />}
+      <div className={`shell ${mapOnly ? 'shell-show-map' : ''} ${tab === 'near' ? 'shell-near' : ''}`}>
+        <div className="shell-panel" hidden={tab !== 'near' || (picking !== null && !wide)}>
+          <NearPage
+            mode={wide ? 'both' : mapOnly ? 'map' : 'list'}
+            here={here}
+            locating={locating}
+            car={car}
+            startPercent={startPercent}
+            now={now}
+            stations={stations}
+            reach={reach}
+            findNear={nearby.findNear}
+            notice={mapNotice}
+            onPercent={(value) => dispatch({ type: 'startPercent', startPercent: value })}
+            onLocate={findHere}
+            onPickOnMap={
+              mapFailed
+                ? null
+                : () => {
+                    setSpot(null)
+                    open({ kind: 'pick', end: 'near' })
+                  }
+            }
+            onChooseCar={() => goTab('car')}
+            onList={() => open({ kind: 'near-list' })}
+            onMap={mapFailed ? null : close}
+            onOpen={(near) => open({ kind: 'near-station', near })}
+            onAbout={() => open({ kind: 'about' })}
+          />
+        </div>
+        <div className="shell-panel" hidden={tab !== 'car'}>
+          <CarPage
+            key={JSON.stringify(car)}
+            car={car}
+            vehicles={vehicles}
+            onSave={(input) => {
+              const saved = withModelSlope(input, vehicles)
+              setCar(saved)
+              writeStored(local, CAR_KEY, saved)
+              goTab(beforeCar)
+            }}
+          />
+        </div>
+        <div ref={panel} className="shell-panel" hidden={tab !== 'trip' || (picking !== null && !wide)}>
         <main hidden={planOpen || mapOnly} className="scenery flex min-h-full flex-col">
           <h1 className="sr-only">จะไปไหน</h1>
           <div aria-hidden className="gantry" />
@@ -394,18 +412,8 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
               <StartPercentSlider value={startPercent} reserve={car?.reservePercent ?? DEFAULT_RESERVE_PERCENT} onChange={(value) => dispatch({ type: 'startPercent', startPercent: value })} />
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-2.5">
                 <RoundTripSwitch checked={round} onChange={(checked) => dispatch({ type: 'round', round: checked })} />
-                <CarButton name={car?.name ?? null} onOpen={() => open({ kind: 'car' })} />
+                <CarButton name={car?.name ?? null} onOpen={() => goTab('car')} />
               </div>
-              <button type="button" onClick={openNear} className="button-soft">
-                <LocateFixed aria-hidden size={22} className="shrink-0" />
-                จุดชาร์จใกล้ฉัน
-              </button>
-              {!wide && !mapFailed && (
-                <button type="button" onClick={() => open({ kind: 'explore' })} className="button-soft">
-                  <MapPinned aria-hidden size={22} className="shrink-0" />
-                  {`ดูจุดชาร์จ ${stations.length.toLocaleString('th-TH')} จุดบนแผนที่`}
-                </button>
-              )}
               {mapNotice}
               {samePlace && <Caution>ต้นทางกับปลายทางเป็นที่เดียวกัน</Caution>}
               {loading && <LookupBusy />}
@@ -435,7 +443,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
               </button>
               {nextStep && (
                 <div className="sticky bottom-0 -mx-4 mt-auto bg-linear-to-t from-surface from-80% px-4 pt-4 pb-5">
-                  <button ref={planButton} type="button" onClick={() => (nextStep === 'plan' ? openPlan() : open({ kind: nextStep }))} className="button-main">
+                  <button ref={planButton} type="button" onClick={() => (nextStep === 'plan' ? openPlan() : nextStep === 'car' ? goTab('car') : open({ kind: nextStep }))} className="button-main">
                     {nextStep === 'plan' && view?.stops.length === 0 ? 'ดูแผนการเดินทาง' : NEXT_LABELS[nextStep]}
                     {nextStep === 'plan' && <ArrowRight aria-hidden size={24} strokeWidth={3} />}
                   </button>
@@ -468,7 +476,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
             climbM={climbM}
             otherRoute={twoRoutes}
             view={wide || mapFailed ? null : { map: mapOpen, onMap: openMap, onList: close }}
-            onBack={() => closeTo(0)}
+            onBack={() => closeTo(1)}
             onReplan={() => edit(replanRest(view.trip, view.stops).stops, 'จัดจุดแวะให้ใหม่แล้ว', 'replan', null)}
             onReplanHere={() => open({ kind: 'replan' })}
             onChange={(index) => open({ kind: 'change', index })}
@@ -488,100 +496,30 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
           />
         )}
 
-        {(top?.kind === 'from' || top?.kind === 'to') && (
-          <PlaceSearch key={top.kind} title={top.kind === 'from' ? 'ออกจากที่ไหน' : 'จะไปที่ไหน'} loadIndex={loadIndex} searchElsewhere={searchElsewhere} onPick={pick(top.kind)} onPickOnMap={mapFailed ? null : pickOnMap(top.kind)} gps={top.kind === 'from' ? { locate, onLocated: (located) => void startHere(located) } : null} onClose={close} />
-        )}
-        {top?.kind === 'car' && (
-          <CarSheet
-            car={car}
-            vehicles={vehicles}
-            onClose={close}
-            onSave={(input) => {
-              const saved = withModelSlope(input, vehicles)
-              setCar(saved)
-              writeStored(local, CAR_KEY, saved)
-              close()
-            }}
-          />
-        )}
-        {nearOpen && (
-          <NearSheet
-            here={here}
-            locating={locating.state}
-            car={car}
-            startPercent={startPercent}
-            now={now}
-            stations={stations}
-            findNear={nearby.findNear}
-            onLocate={locateNear}
-            onPickOnMap={mapFailed ? null : pickOnMap('near')}
-            onChooseCar={() => open({ kind: 'car' })}
-            onOpen={(near) => open({ kind: 'near-station', near })}
-            onClose={() => {
-              locating.cancel()
-              close()
-            }}
-          />
-        )}
-        {top?.kind === 'near-station' && here && car && <NearStation near={top.near} here={here} car={car} startPercent={startPercent} now={now} findRoutes={nearby.findRoutes} findClimbs={nearby.findClimbs} apps={operatorApps} onClose={close} />}
-        {top?.kind === 'info' && <StationSheet station={top.station} connector={car?.dcConnector ?? null} maxDcKw={car?.maxDcKw ?? null} apps={operatorApps} onClose={close} />}
-        {top?.kind === 'replan' && view && (
-          <ReplanSheet
-            names={names}
-            round={round}
-            startPercent={startPercent}
-            reserve={view.trip.reservePercent}
-            locate={locate}
-            onReplan={(located, ask) => {
-              close()
-              void placeOf(located).then((place) => replanFrom(place, ask))
-            }}
-            onPickOnMap={mapFailed ? null : (ask) => startPick({ kind: 'pick', end: 'replan', ask })}
-            onClose={close}
-          />
-        )}
-        {top?.kind === 'about' && <AboutSheet reportUrl={reportUrl} onClose={close} />}
-        {othersOf && view && (
-          <OthersSheet
-            trip={view.trip}
-            segment={othersOf}
-            onClose={close}
-            onOpen={(point) => open({ kind: 'station', point })}
-            onAdd={(point) => {
-              edit(placeStop(view.trip, view.stops, null, point), `เพิ่ม ${shortName(point.station)} แล้วจัดจุดถัดไปใหม่`, 'add', point)
-              close()
-            }}
-          />
-        )}
-        {top?.kind === 'change' && view && (
-          <ChangeSheet
-            trip={view.trip}
-            stops={view.stops}
-            index={top.index}
-            onClose={close}
-            onPick={(point) => {
-              edit(placeStop(view.trip, view.stops, top.index, point), `เปลี่ยนเป็น ${shortName(point.station)} แล้วจัดจุดถัดไปใหม่`, 'change', point)
-              close()
-            }}
-          />
-        )}
-        {top?.kind === 'station' && view && (
-          <OpenedStation
-            view={view}
-            point={top.point}
-            maxDcKw={car?.maxDcKw ?? null}
-            apps={operatorApps}
-            onClose={close}
-            onEdit={(next, message, tag, done) => {
-              edit(next, message, tag, tag === 'add' ? top.point : null)
-              // เปิดซ้อนจากรายการจุดอื่นได้ เสร็จแล้วกลับไปที่แผน
-              if (done) closeTo(stack.findIndex((o) => o.kind === 'others' || o.kind === 'station'))
-            }}
-          />
-        )}
       </div>
       {mapUsed && !mapFailed && (
         <div className="shell-map" inert={!mapVisible}>
+          {picking && (
+            <div className="absolute inset-x-0 top-0 z-2 grid gap-3 border-b-3 border-ink bg-surface px-4 py-3">
+              <output className="font-medium">
+                {spot ? 'แตะที่อื่นเพื่อเปลี่ยน' : `แตะแผนที่เพื่อเลือก${PICK_NAMES[picking]}`}
+                <span className="block text-note text-muted">ซูมเข้าก่อนแตะ จุดจะแม่นขึ้น</span>
+              </output>
+              <div className="flex flex-wrap gap-2.5">
+                <button type="button" onClick={close} className="button-soft flex-1">
+                  ยกเลิก
+                </button>
+                <button type="button" disabled={!spot} onClick={() => spot && pickFor && void pickAt(pickFor, spot)} className="button-soft flex-1 bg-caution! disabled:opacity-50">
+                  ใช้จุดนี้
+                </button>
+              </div>
+            </div>
+          )}
+          {tab === 'near' && picking === null && !wide && (here !== null || locating.status === 'busy') && (
+            <button type="button" onClick={findHere} disabled={locating.status === 'busy'} aria-label="หาตำแหน่งของฉันใหม่" className="button-round absolute right-3 bottom-8 z-2 bg-surface disabled:opacity-60">
+              <LocateFixed aria-hidden size={26} />
+            </button>
+          )}
           <ErrorBoundary onError={failMap}>
             <Suspense>
               <TripMap
@@ -589,10 +527,11 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
                 onOpenStation={openStation}
                 styleUrl={mapStyleUrl}
                 ends={shownEnds}
-                lookAt={nearOpen ? (here?.at ?? null) : null}
+                nearby={tab === 'near'}
+                reach={tab === 'near' ? reach : null}
                 me={me}
-                track={track}
-                choices={planOpen || exploring || nearOpen ? NO_ROUTES : views}
+                track={tab === 'trip' ? track : null}
+                choices={planOpen || tab !== 'trip' ? NO_ROUTES : views}
                 chosen={routeAt}
                 onChoose={chooseRoute}
                 parts={mapParts}
@@ -616,12 +555,71 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
           </ErrorBoundary>
         </div>
       )}
+      </div>
+      {(top?.kind === 'from' || top?.kind === 'to') && (
+        <PlaceSearch key={top.kind} title={top.kind === 'from' ? 'ออกจากที่ไหน' : 'จะไปที่ไหน'} loadIndex={loadIndex} searchElsewhere={searchElsewhere} onPick={pick(top.kind)} onPickOnMap={mapFailed ? null : pickOnMap(top.kind)} gps={top.kind === 'from' ? { locate, onLocated: (located) => void startHere(located) } : null} onClose={close} />
+      )}
+      {top?.kind === 'near-station' && here && car && <NearStation near={top.near} here={here} car={car} startPercent={startPercent} now={now} findRoutes={nearby.findRoutes} findClimbs={nearby.findClimbs} apps={operatorApps} onClose={close} />}
+      {top?.kind === 'info' && <StationSheet station={top.station} connector={car?.dcConnector ?? null} maxDcKw={car?.maxDcKw ?? null} apps={operatorApps} onClose={close} />}
+      {top?.kind === 'replan' && view && (
+        <ReplanSheet
+          names={names}
+          round={round}
+          startPercent={startPercent}
+          reserve={view.trip.reservePercent}
+          locate={locate}
+          onReplan={(located, ask) => {
+            close()
+            void placeOf(located).then((place) => replanFrom(place, ask))
+          }}
+          onPickOnMap={mapFailed ? null : (ask) => startPick({ kind: 'pick', end: 'replan', ask })}
+          onClose={close}
+        />
+      )}
+      {top?.kind === 'about' && <AboutSheet reportUrl={reportUrl} onClose={close} />}
+      {othersOf && view && (
+        <OthersSheet
+          trip={view.trip}
+          segment={othersOf}
+          onClose={close}
+          onOpen={(point) => open({ kind: 'station', point })}
+          onAdd={(point) => {
+            edit(placeStop(view.trip, view.stops, null, point), `เพิ่ม ${shortName(point.station)} แล้วจัดจุดถัดไปใหม่`, 'add', point)
+            close()
+          }}
+        />
+      )}
+      {top?.kind === 'change' && view && (
+        <ChangeSheet
+          trip={view.trip}
+          stops={view.stops}
+          index={top.index}
+          onClose={close}
+          onPick={(point) => {
+            edit(placeStop(view.trip, view.stops, top.index, point), `เปลี่ยนเป็น ${shortName(point.station)} แล้วจัดจุดถัดไปใหม่`, 'change', point)
+            close()
+          }}
+        />
+      )}
+      {top?.kind === 'station' && view && (
+        <OpenedStation
+          view={view}
+          point={top.point}
+          maxDcKw={car?.maxDcKw ?? null}
+          apps={operatorApps}
+          onClose={close}
+          onEdit={(next, message, tag, done) => {
+            edit(next, message, tag, tag === 'add' ? top.point : null)
+            // เปิดซ้อนจากรายการจุดอื่นได้ เสร็จแล้วกลับไปที่แผน
+            if (done) closeTo(stack.findIndex((o) => o.kind === 'others' || o.kind === 'station'))
+          }}
+        />
+      )}
     </div>
   )
 }
 
 const NO_ROUTES: readonly RouteView[] = []
-const missBy = (accuracyM: number) => `คลาดราว ${Math.ceil(accuracyM)} ม.`
 
 const totalKm = (legs: readonly RouteOption[]) => legs.reduce((sum, l) => sum + l.distanceKm, 0).toFixed(0)
 

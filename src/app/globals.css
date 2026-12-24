@@ -350,11 +350,21 @@
   }
 
   /* จอเล็กดูทีละอย่าง: แผงบังแผนที่เต็มจอ หรือเหลือแค่หัวแผงแล้วแผนที่อยู่ข้างล่าง (shell-show-map) */
+  .app {
+    display: flex;
+    flex-direction: column-reverse;
+    height: 100dvh;
+    padding-right: env(safe-area-inset-right);
+    padding-left: env(safe-area-inset-left);
+    background: var(--color-surface);
+  }
   .shell {
     position: relative;
     display: flex;
+    flex: 1;
     flex-direction: column;
-    height: 100dvh;
+    min-width: 0;
+    min-height: 0;
   }
   .shell-panel {
     position: absolute;
@@ -374,7 +384,11 @@
     position: relative;
     inset: auto;
     flex: none;
-    max-height: 60dvh;
+    max-height: 65%;
+  }
+  /* หน้าใกล้ฉัน: แผนที่อยู่บน แถบแบตอยู่ล่าง */
+  .shell-near .shell-panel {
+    order: 1;
   }
 }
 
@@ -388,15 +402,20 @@
 }
 
 @media (min-width: 1024px) {
+  .app {
+    flex-direction: row;
+  }
   /* แผนที่เปิดไม่ได้ = แผงเต็มจอ */
   .shell:has(> .shell-map) {
     display: grid;
+    grid-template-rows: minmax(0, 1fr);
     grid-template-columns: 420px 1fr;
   }
   .shell:has(> .shell-map) .shell-panel {
     position: relative;
+    order: 0;
     max-height: none;
-    height: 100dvh;
+    height: 100%;
   }
 }
 

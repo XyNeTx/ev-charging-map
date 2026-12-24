@@ -17,7 +17,7 @@ import { createElevationFinder } from '../features/routing/infrastructure/open-m
 import { createDistanceFinder, createRouteFinder } from '../features/routing/infrastructure/osrm.ts'
 import { mergeStations, rejectedOsmIds } from '../features/stations/domain/merge.ts'
 import { candidateSchema, openFileSchema, osmFileSchema, stationSchema } from '../features/stations/domain/schema.ts'
-import { createLocator } from '../shared/browser/locate.ts'
+import { createLocator, locationGranted } from '../shared/browser/locate.ts'
 import { operatorApps, services } from '../shared/config.ts'
 import { createThrottle } from '../shared/http/throttle.ts'
 
@@ -65,5 +65,5 @@ async function loadPlaces(): Promise<Places> {
 }
 
 export default function Planner() {
-  return <TripScreen findRoutes={find} findClimbs={findClimbs} nearby={nearby} searchElsewhere={searchElsewhere} locate={locate} loadPlaces={loadPlaces} stations={stations} vehicles={vehicles} operatorApps={operatorApps} mapStyleUrl={services.mapStyleUrl} reportUrl={services.reportUrl} />
+  return <TripScreen findRoutes={find} findClimbs={findClimbs} nearby={nearby} searchElsewhere={searchElsewhere} locate={locate} locationGranted={locationGranted} loadPlaces={loadPlaces} stations={stations} vehicles={vehicles} operatorApps={operatorApps} mapStyleUrl={services.mapStyleUrl} reportUrl={services.reportUrl} />
 }

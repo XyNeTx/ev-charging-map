@@ -6,8 +6,14 @@ export type BatteryStatus = 'ok' | 'low' | 'unreachable'
 /** ค่าตั้งต้นของแบตสำรอง ผู้ใช้แก้ได้ */
 export const DEFAULT_RESERVE_PERCENT = 15
 
+/** ถนนจริงยาวกว่าเส้นตรงราวนี้ */
+const DETOUR = 1.3
+
 /** ระยะขับเข้าหรือออกจากจุดชาร์จขาเดียว (ค่าประมาณ) */
-export const detourKm = (straightKm: number) => straightKm * 1.3
+export const detourKm = (km: number) => km * DETOUR
+
+/** กลับกันของ detourKm: ขับได้ km จะไปได้ไกลแบบเส้นตรงเท่าไร */
+export const straightKm = (km: number) => km / DETOUR
 
 export type Drive = {
   /** % ตอนออก */

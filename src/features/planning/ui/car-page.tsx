@@ -1,7 +1,5 @@
 import { ChevronDown } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from 'react'
-import { Caution } from '../../../shared/ui/caution.tsx'
-import { Sheet } from '../../../shared/ui/sheet.tsx'
+import { useState, type ReactNode, type SubmitEvent } from 'react'
 import { CAR_FIELDS, parseCarInput, toCarInput, type CarErrors, type CarField, type CarInput, type CarSettings } from '../application/car-settings.ts'
 import type { Vehicle } from '../domain/vehicle.ts'
 
@@ -11,19 +9,13 @@ const connectorName = (c: string) => (c === 'other' ? 'หัวอื่น' : 
 
 const OTHER = 'other'
 
-type Props = { car: CarSettings | null; vehicles: readonly Vehicle[]; onSave: (car: CarSettings) => void; onClose: () => void }
+type Props = { car: CarSettings | null; vehicles: readonly Vehicle[]; onSave: (car: CarSettings) => void }
 
-/** ค่ามีผลเมื่อกด "ใช้รถคันนี้" ปิดแผ่น = ไม่บันทึก */
-export function CarSheet({ car, vehicles, onSave, onClose }: Props) {
+/** ค่ามีผลเมื่อกด "ใช้รถคันนี้" ไปหน้าอื่นแล้วกลับมา ค่าที่แก้ค้างไว้ยังอยู่ */
+export function CarPage({ car, vehicles, onSave }: Props) {
   const firstChoice = car ? (car.id ?? OTHER) : (vehicles[0]?.id ?? OTHER)
   const [choice, setChoice] = useState(firstChoice)
-  const formRef = useRef<HTMLFormElement>(null)
-  const question = useRef<HTMLDivElement>(null)
-  /** กดปิดทั้งที่แก้ค่าไว้ ถามก่อนทิ้ง */
-  const [leaving, setLeaving] = useState(false)
-  useEffect(() => {
-    if (leaving) question.current?.focus()
-  }, [leaving])
+  const [changed, setChanged] = useState(false)
   const [errors, setErrors] = useState<CarErrors>({})
   const vehicle = vehicles.find((v) => v.id === choice)
   // ค่าที่ผู้ใช้เคยแก้มาก่อนค่าตั้งต้นของรุ่นนั้น
@@ -45,13 +37,6 @@ export function CarSheet({ car, vehicles, onSave, onClose }: Props) {
     const result = parseCarInput(vehicle?.id ?? null, read(form))
     const left = result.ok ? {} : result.errors
     setErrors(Object.fromEntries(Object.entries(errors).filter(([field]) => field in left)))
-  }
-
-  function requestClose() {
-    const input = formRef.current && read(formRef.current)
-    const changed = choice !== firstChoice || (input !== null && CAR_FIELDS.some((f) => input[f] !== initial[f]))
-    if (changed && !leaving) setLeaving(true)
-    else onClose()
   }
 
   function submit(e: SubmitEvent<HTMLFormElement>) {
@@ -90,23 +75,19 @@ export function CarSheet({ car, vehicles, onSave, onClose }: Props) {
   )
 
   return (
-    <Sheet title="รถของคุณ" tone="info" onClose={requestClose}>
-      <form ref={formRef} onSubmit={submit} onChange={(e) => recheck(e.currentTarget)} noValidate className="grid gap-4">
-        {leaving && (
-          <div ref={question} tabIndex={-1} className="outline-none">
-            <Caution alert>
-              <p className="font-semibold">ยังไม่ได้บันทึกค่าที่แก้</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <button type="button" onClick={onClose} className="button-soft flex-1">
-                  ไม่บันทึก
-                </button>
-                <button type="button" onClick={() => setLeaving(false)} className="button-soft flex-1">
-                  แก้ต่อ
-                </button>
-              </div>
-            </Caution>
-          </div>
-        )}
+    <main className="min-h-full bg-surface">
+      <div className="bg-info px-4 py-3 text-surface">
+        <h1 className="text-title font-semibold">รถของฉัน</h1>
+      </div>
+      <form
+        onSubmit={submit}
+        onChange={(e) => {
+          setChanged(true)
+          recheck(e.currentTarget)
+        }}
+        noValidate
+        className="mx-auto grid max-w-[37.5rem] gap-4 px-4 pt-4 pb-7"
+      >
         <fieldset>
           <legend className="sr-only">เลือกรถ</legend>
           {[...vehicles.map((v) => ({ id: v.id, name: v.name })), { id: OTHER, name: 'รถรุ่นอื่น' }].map(({ id, name }) => (
@@ -152,9 +133,9 @@ export function CarSheet({ car, vehicles, onSave, onClose }: Props) {
         <button type="submit" className="button-main">
           ใช้รถคันนี้
         </button>
-        <p className="text-center text-note text-muted">ค่ารถเก็บในเครื่องนี้เท่านั้น</p>
+        <output className="block text-center text-note text-muted">{changed ? 'ยังไม่ได้บันทึกค่าที่แก้ กดปุ่มด้านบนเพื่อใช้' : 'ค่ารถเก็บในเครื่องนี้เท่านั้น'}</output>
       </form>
-    </Sheet>
+    </main>
   )
 }
 
