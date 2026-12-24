@@ -50,6 +50,30 @@ describe('รวมจุดภายนอก', () => {
   })
 })
 
+const pluz = (id: string, km: number, over = {}) => station({ id, name: id, operator: 'EV Station PluZ', access: null, chargers: [], ...beside(km), ...over })
+const find = (list: ReturnType<typeof merge>, key: string) => list.find((s) => s.key === key)!
+
+describe('ยืมกำลังไฟจากจุดภายนอกที่ซ้ำ', () => {
+  test('จุดที่ไม่มีข้อมูลหัวได้กำลังไฟพร้อมคำเตือน แต่ไม่ได้ชนิดหัว', () => {
+    const got = find(merge([ext({ ...beside(50), chargers: [{ type: 'DC', connector: 'CCS2', kw: null, cabinetKw: 180, count: 6 }, { type: 'AC', connector: 'Type2', kw: 22, count: 1 }] })], [pluz('test-a', 50)]), 'test-a')
+    expect(got.chargers).toEqual(cabinet)
+    expect(got.caution).toContain('แหล่งภายนอก')
+    expect([canUse(got, 'CCS2'), canPlan(got, 'CCS2')]).toEqual([false, true])
+  })
+  test('ไม่ทับข้อมูลหัวเดิม และไม่ใส่ให้จุดที่คนทั่วไปใช้ไม่ได้', () => {
+    const own = station({ operator: 'PTT', ...beside(50) })
+    expect(find(merge([ext(beside(50))], [own]), 'test-a')).toMatchObject({ chargers: own.chargers, caution: null })
+    expect(find(merge([ext(beside(50))], [pluz('test-a', 50, { access: 'restricted' })]), 'test-a').chargers).toEqual([])
+  })
+  test('ปั๊มใกล้กันได้ของตัวเอง ไม่ได้ของอีกฝั่ง', () => {
+    const other: ExternalStation['chargers'] = [{ type: 'DC', connector: null, kw: null, cabinetKw: 480, count: 12 }]
+    const got = merge([ext(beside(50.01)), ext({ id: 'feed/b', chargers: other, ...beside(50.19) })], [pluz('in', 50), pluz('out', 50.2)])
+    expect([find(got, 'in').chargers, find(got, 'out').chargers]).toEqual([cabinet, other])
+    const single = merge([ext(beside(50.01))], [pluz('in', 50), pluz('out', 50.2)])
+    expect(find(single, 'out').chargers).toEqual([])
+  })
+})
+
 const read = (...rows: Record<string, unknown>[]) => parseExternal(JSON.stringify(rows.map((r) => ({ name: 'จุดใหม่', operator: 'เจ้าทดสอบ', source: 'https://example.com/a', ...beside(80), ...r }))), 'json')
 
 describe('อ่านไฟล์นำเข้า', () => {

@@ -5,7 +5,7 @@ import type { Candidate, ExternalStation, OpenStation, OsmStation, Station } fro
 
 type Shared = Pick<Station, 'operator' | 'placeName' | 'lat' | 'lng' | 'access' | 'chargers' | 'openHours'>
 
-/** จุดชาร์จที่เว็บใช้ มาจากไฟล์เดียวทั้งจุด ไม่ผสมทีละ field */
+/** จุดชาร์จที่เว็บใช้ มาจากไฟล์เดียวทั้งจุด ไม่ผสมทีละ field ยกเว้นหัวชาร์จที่จุดนั้นไม่มีเลย */
 export type MapStation = Shared &
   Surroundings & {
     /** เรื่องที่แหล่งข้อมูลขัดกันหรือไม่แน่ใจ ต้องบอกผู้ใช้ */
@@ -119,6 +119,24 @@ function teslaDoubt(s: Spot, stations: readonly Station[]): string | null {
   return beside ? 'อยู่ติดที่ชาร์จเฉพาะรถ Tesla น่าจะเป็นหัวเดียวกัน' : null
 }
 
+const OUTSIDE_POWER = 'กำลังไฟและจำนวนหัวมาจากแหล่งภายนอก ยังไม่ยืนยัน เช็กในแอปก่อนไป'
+
+/**
+ * หัว DC ของจุดภายนอกที่ซ้ำกับจุดที่มีอยู่ ให้จุดที่ใกล้สุดจุดเดียว เพราะปั๊มขาเข้ากับขาออกอยู่ใกล้กัน
+ * ไม่เอาชนิดหัวมาด้วย แผนจึงไม่เลือกจุดให้เองจากข้อมูลที่ยังไม่มีใครตรวจ
+ */
+function outsideHeads(known: readonly Spot[], external: readonly Omit<ExternalStation, 'source'>[]): ReadonlyMap<Spot, Shared['chargers']> {
+  const found = new Map<Spot, { km: number; chargers: Shared['chargers'] }>()
+  for (const e of external) {
+    const chargers = e.chargers.filter((c) => c.type === 'DC').map((c) => ({ ...c, connector: null }))
+    const [spot] = known.filter((k) => sameVenue(k, e)).toSorted((a, b) => spanKm(a, e) - spanKm(b, e))
+    if (!spot || chargers.length === 0) continue
+    const km = spanKm(spot, e)
+    if (km < (found.get(spot)?.km ?? Infinity)) found.set(spot, { km, chargers })
+  }
+  return new Map([...found].map(([spot, { chargers }]) => [spot, chargers]))
+}
+
 /** จุดใน OSM ที่ตรวจแล้วว่าไม่มีจริง */
 export const rejectedOsmIds = (candidates: readonly Candidate[]): ReadonlySet<string> =>
   new Set(candidates.flatMap((c) => (c.status === 'rejected' && c.osmId !== null ? [c.osmId] : [])))
@@ -129,7 +147,7 @@ export const rejectedOsmIds = (candidates: readonly Candidate[]): ReadonlySet<st
  * 2. รายชื่อจากเว็บของเจ้าของปั๊ม แต่ละชื่อเป็นคนละปั๊มแม้อยู่ใกล้กัน เช่น ขาเข้ากับขาออก
  * 3. OSM
  * 4. ชุดข้อมูลสถานที่อื่น ใส่เฉพาะที่ที่แหล่งก่อนหน้าไม่มี
- * 5. จุดภายนอก ใส่เฉพาะที่ที่แหล่งก่อนหน้าไม่มี แต่ละชื่อเป็นคนละแห่ง
+ * 5. จุดภายนอก ใส่เฉพาะที่ที่แหล่งก่อนหน้าไม่มี แต่ละชื่อเป็นคนละแห่ง ที่ซ้ำให้ยืมกำลังไฟเมื่อจุดเดิมไม่มีข้อมูลหัวเลย
  */
 export function mergeStations(stations: readonly Station[], osm: readonly OsmStation[], rejected: ReadonlySet<string>, open: readonly OpenStation[] = [], external: readonly Omit<ExternalStation, 'source'>[] = []): MapStation[] {
   const own = open.flatMap((o) => fromOwnSite(o) ?? []).filter((o) => !stations.some((s) => sameVenue(s, o)))
@@ -145,19 +163,25 @@ export function mergeStations(stations: readonly Station[], osm: readonly OsmSta
     return true
   })
   const outside = external.filter((c) => !known.some((k) => sameVenue(k, c)))
+  const borrowed = outsideHeads(known, external)
+  const withPower = (spot: Spot, s: MapStation): MapStation => {
+    const chargers = borrowed.get(spot)
+    if (!chargers || s.chargers.length > 0 || s.access === 'restricted' || s.access === 'customer') return s
+    return { ...s, chargers, caution: s.caution === null ? OUTSIDE_POWER : `${s.caution} ${OUTSIDE_POWER}` }
+  }
   return [
-    ...stations.filter((s) => s.status !== 'closed').map((s): MapStation => ({ ...shared(s), ...UNKNOWN_PLACE, caution: CHECKED_CAUTION.get(s.id) ?? null, verified: true, key: s.id, name: s.name, station: s })),
+    ...stations.filter((s) => s.status !== 'closed').map((s) => withPower(s, { ...shared(s), ...UNKNOWN_PLACE, caution: CHECKED_CAUTION.get(s.id) ?? null, verified: true, key: s.id, name: s.name, station: s })),
     ...own.map((o): MapStation => {
       const { station, caution } = withOsmHeads(o, heads.get(o.id))
-      return { ...shared(station), ...UNKNOWN_PLACE, caution, verified: true, key: o.id, name: o.name, station }
+      return withPower(o, { ...shared(station), ...UNKNOWN_PLACE, caution, verified: true, key: o.id, name: o.name, station })
     }),
     ...mapped.map((o): MapStation => {
       const caution = teslaDoubt(o, stations)
-      return { ...shared({ ...o, access: caution === null ? o.access : null, placeName: null }), ...UNKNOWN_PLACE, caution, verified: false, key: o.osmId, name: o.name, from: 'osm', editedAt: o.osmEditedAt }
+      return withPower(o, { ...shared({ ...o, access: caution === null ? o.access : null, placeName: null }), ...UNKNOWN_PLACE, caution, verified: false, key: o.osmId, name: o.name, from: 'osm', editedAt: o.osmEditedAt })
     }),
     ...added.flatMap((o): MapStation[] => {
       if (o.source === 'alltheplaces') return []
-      return [{ ...shared({ ...o, access: null, chargers: [], openHours: null }), ...UNKNOWN_PLACE, caution: teslaDoubt(o, stations), verified: false, key: o.id, name: o.name, from: o.source, editedAt: o.updatedAt }]
+      return [withPower(o, { ...shared({ ...o, access: null, chargers: [], openHours: null }), ...UNKNOWN_PLACE, caution: teslaDoubt(o, stations), verified: false, key: o.id, name: o.name, from: o.source, editedAt: o.updatedAt })]
     }),
     ...outside.map((c): MapStation => ({ ...shared({ ...c, placeName: null, access: null }), ...UNKNOWN_PLACE, caution: teslaDoubt(c, stations), verified: false, key: c.id, name: c.name, from: 'external', editedAt: c.updatedAt })),
   ]
