@@ -24,13 +24,18 @@ export function useDrag({ onMove, onEnd }: Drag) {
     handlers: {
       onPointerDown(e: PointerEvent<HTMLElement>) {
         dragging.current = false
-        from.current = e.isPrimary && e.button === 0 && !window.matchMedia('(min-width: 1024px)').matches ? e.clientY : null
+        // กดปุ่มที่อยู่ในพื้นที่ลากคือการกดปุ่ม ไม่ใช่การลาก
+        const button = e.target instanceof Element ? e.target.closest('button') : null
+        from.current = null
+        if (!e.isPrimary || e.button !== 0 || (button && button !== e.currentTarget) || window.matchMedia('(min-width: 1024px)').matches) return
+        from.current = e.clientY
+        // จับไว้ตั้งแต่กด เพราะลากเร็วจะหลุดจากหัวแผ่นก่อนได้ move แรก
+        e.currentTarget.setPointerCapture(e.pointerId)
       },
       onPointerMove(e: PointerEvent<HTMLElement>) {
         if (from.current === null) return
         const down = e.clientY - from.current
         if (!dragging.current && Math.abs(down) < TAP_PX) return
-        if (!dragging.current) e.currentTarget.setPointerCapture(e.pointerId)
         dragging.current = true
         onMove?.(down)
       },
