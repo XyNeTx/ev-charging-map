@@ -65,6 +65,16 @@ describe('สิ่งที่อยู่รอบจุดชาร์จ', (
     expect(hoursOf(spot('cafe', 'Starbucks', 50), spot('cafe', 'Starbucks', 60, '08:00-22:00'))).toEqual([['Starbucks', 50, '08:00-22:00']])
     expect(hoursOf(spot('cafe', null, 50, '24/7'), spot('cafe', 'Starbucks', 55))).toEqual([['Starbucks', 55, '24/7']])
   })
+  test('ร้านชื่อเดียวกันคนละฝั่งของจุดชาร์จ ไม่แบ่งเวลากัน', () => {
+    expect(hoursOf(spot('cafe', 'Starbucks', 40), spot('cafe', 'Starbucks', -45, '24/7'))).toEqual([['Starbucks', 40, null]])
+    expect(hoursOf(spot('cafe', 'Starbucks', 55), spot('cafe', null, -55, '24/7'))).toEqual([['Starbucks', 55, null]])
+  })
+  test('ร้านไม่มีชื่อที่อยู่ใกล้สองร้าน ไม่รู้ว่าเป็นเวลาของร้านไหน', () => {
+    expect(hoursOf(spot('cafe', 'Starbucks', 50), spot('cafe', null, 60, '24/7'), spot('cafe', 'Doi', 70))).toEqual([
+      ['Starbucks', 50, null],
+      ['Doi', 70, null],
+    ])
+  })
   test('เวลาขัดกันไม่เดา และไม่ยืมเวลาของร้านอื่น', () => {
     expect(hoursOf(spot('cafe', 'Starbucks', 50, '08:00-20:00'), spot('cafe', 'Starbucks', 55, '08:00-22:00'))).toEqual([['Starbucks', 50, null]])
     expect(hoursOf(spot('cafe', 'Starbucks', 50), spot('cafe', 'Starbucks', 90, '08:00-22:00'), spot('food', null, 50, '24/7'), spot('cafe', 'Doi', 52, '09:00-17:00'))).toEqual([
