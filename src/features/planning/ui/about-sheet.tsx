@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Caution } from '../../../shared/ui/caution.tsx'
+import { Fold } from '../../../shared/ui/fold.tsx'
 import { Sheet } from '../../../shared/ui/sheet.tsx'
 
 const SIGNS = [
@@ -42,13 +43,13 @@ const SENT_TO = [
 export function AboutSheet({ reportUrl, onClose }: { reportUrl: string | null; onClose: () => void }) {
   return (
     <Sheet title="เว็บนี้ทำงานยังไง" tone="info" onClose={onClose}>
-      <div className="grid gap-6">
+      <div className="[&>details]:first-of-type:mt-3">
         <Caution>เราไม่รู้ว่าหัวชาร์จว่างหรือเสียอยู่ เช็กในแอปผู้ให้บริการก่อนออกทุกครั้ง</Caution>
-        <Part title="สีของป้าย">
-          <ul className="grid gap-3">
+        <Part title="สีของป้าย" open>
+          <ul className="grid gap-2">
             {SIGNS.map(({ name, color, meaning }) => (
               <li key={name} className="flex items-center gap-3">
-                <span aria-hidden className={`m-0.5 size-10 shrink-0 rounded-lg border-2 ${color}`} />
+                <span aria-hidden className={`m-0.5 size-7 shrink-0 rounded-lg border-2 ${color}`} />
                 <span>
                   <span className="block font-medium">{name}</span>
                   <span className="text-muted">{meaning}</span>
@@ -93,7 +94,7 @@ export function AboutSheet({ reportUrl, onClose }: { reportUrl: string | null; o
           </ul>
         </Part>
         {reportUrl !== null && (
-          <a href={reportUrl} target="_blank" rel="noreferrer" className="button-soft">
+          <a href={reportUrl} target="_blank" rel="noreferrer" className="button-soft mt-3">
             แจ้งข้อมูลผิด
           </a>
         )}
@@ -102,11 +103,8 @@ export function AboutSheet({ reportUrl, onClose }: { reportUrl: string | null; o
   )
 }
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section>
-      <h3 className="mb-1 text-lead font-semibold">{title}</h3>
-      {children}
-    </section>
-  )
-}
+const Part = ({ title, open = false, children }: { title: string; open?: boolean; children: ReactNode }) => (
+  <Fold title={title} open={open}>
+    {children}
+  </Fold>
+)

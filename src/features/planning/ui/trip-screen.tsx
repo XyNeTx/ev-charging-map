@@ -352,11 +352,13 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
     </Caution>
   )
 
+  const urgent = view?.answer.kind === 'charge-first' ? view.answer.first : null
   function openPlan() {
     homeScroll.current = panel.current?.scrollTop ?? 0
     setCard(0)
     setChosen(null)
-    open({ kind: 'plan' })
+    if (urgent) show([...stack, { kind: 'plan' }, { kind: 'station', point: urgent.point }])
+    else open({ kind: 'plan' })
   }
   function openMap() {
     listScroll.current = panel.current?.scrollTop ?? 0
@@ -434,23 +436,23 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
           <h1 className="sr-only">จะไปไหน</h1>
           <div aria-hidden className="gantry" />
           <div className="mx-auto w-full max-w-[37.5rem]">
-            <Hanging swing={`${from?.at.join()} ${to?.at.join()}`} className="divide-y-3 divide-surface">
+            <Hanging swing={`${from?.at.join()} ${to?.at.join()}`} className="divide-y-2 divide-surface">
               <PlaceField end="from" place={from} onOpen={() => open({ kind: 'from' })} />
               <PlaceField end="to" place={to} onOpen={() => open({ kind: 'to' })} />
               <button type="button" aria-label="สลับต้นทางกับปลายทาง" disabled={from === null && to === null} onClick={() => dispatch({ type: 'swap' })} className="button-round absolute top-1/2 right-2.5 -translate-y-1/2 border-surface! bg-surface text-sign disabled:opacity-60">
-                <ArrowUpDown aria-hidden size={22} strokeWidth={3} />
+                <ArrowUpDown aria-hidden size={20} strokeWidth={3} />
               </button>
             </Hanging>
           </div>
-          <div className="mt-5 flex flex-1 flex-col rounded-t-panel bg-surface">
-            <div className="mx-auto flex w-full max-w-[37.5rem] flex-1 flex-col gap-5 px-4 pt-5">
+          <div className="mt-4 flex flex-1 flex-col rounded-t-panel bg-surface">
+            <div className="mx-auto flex w-full max-w-[37.5rem] flex-1 flex-col gap-3.5 px-4 pt-4">
               {to === null && (
                 <section>
                   <h2 className="mb-2 font-semibold">ตัวอย่างปลายทาง</h2>
                   <ul className="flex flex-wrap gap-2">
                     {EXAMPLES.map((name) => (
                       <li key={name}>
-                        <button type="button" onClick={() => void pickExample(name)} className="button-soft">
+                        <button type="button" onClick={() => void pickExample(name)} className="button-soft chip">
                           {name}
                         </button>
                       </li>
@@ -470,12 +472,10 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
               {loading && <LookupBusy />}
               {broken?.status === 'failed' && <LookupFailed failure={broken.failure} onRetry={() => setAttempt(attempt + 1)} />}
               {(broken?.status === 'no-route' || broken?.status === 'too-far-from-road') && <Caution alert>{`ไม่มีเส้นทางขับรถ${broken === outbound ? `ไป${names.to}` : `กลับ${names.from}`}`}</Caution>}
-              {views.length > 0 && <RouteChoice routes={views} selected={routeAt} ends={ends} mapStyleUrl={wide || mapFailed ? null : mapStyleUrl} onSelect={chooseRoute} />}
               {legs && (
                 <>
-                  {notices}
                   {text && (
-                    <output className={`sign m-1 flex items-center gap-3 p-3 leading-snug ${answerBoard(text.tone)}`}>
+                    <output className={`sign m-1 flex items-center gap-3 px-3 py-2 leading-snug ${answerBoard(text.tone)}`}>
                       <AnswerMark tone={text.tone} />
                       <span className="min-w-0 flex-1">
                         <span className="block text-title font-semibold">{text.title}</span>
@@ -484,19 +484,25 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
                       </span>
                     </output>
                   )}
-                  <p className="text-muted">{`รวม ${totalKm(legs)} กม.`}</p>
-                  <Credits battery={view !== null} climbM={climbM} />
+                  {notices}
                 </>
               )}
-              <button type="button" onClick={() => open({ kind: 'about' })} className="flex min-h-11 items-center gap-2 self-start text-left text-info underline">
-                <Info aria-hidden size={20} className="shrink-0" />
+              {views.length > 0 && <RouteChoice routes={views} selected={routeAt} ends={ends} mapStyleUrl={wide || mapFailed ? null : mapStyleUrl} onSelect={chooseRoute} />}
+              {legs && (
+                <div>
+                  {round && <p className="text-note text-muted">{`ไปและกลับรวม ${totalKm(legs)} กม.`}</p>}
+                  <Credits battery={view !== null} climbM={climbM} />
+                </div>
+              )}
+              <button type="button" onClick={() => open({ kind: 'about' })} className="flex min-h-11 items-center gap-2 self-start text-left text-note text-info underline">
+                <Info aria-hidden size={16} className="shrink-0" />
                 เว็บนี้ทำงานยังไง และข้อมูลมาจากไหน
               </button>
               {nextStep && (
-                <div className="sticky bottom-0 -mx-4 mt-auto bg-linear-to-t from-surface from-80% px-4 pt-4 pb-5">
+                <div className="sticky bottom-0 -mx-4 mt-auto bg-linear-to-t from-surface from-80% px-4 pt-3 pb-4">
                   <button ref={planButton} type="button" onClick={() => (nextStep === 'plan' ? openPlan() : nextStep === 'car' ? goTab('car') : open({ kind: nextStep }))} className="button-main">
-                    {nextStep === 'plan' && view?.stops.length === 0 ? 'ดูแผนการเดินทาง' : NEXT_LABELS[nextStep]}
-                    {nextStep === 'plan' && <ArrowRight aria-hidden size={24} strokeWidth={3} />}
+                    {nextStep !== 'plan' || (view && view.stops.length > 0 && !urgent) ? NEXT_LABELS[nextStep] : urgent ? 'ดูจุดชาร์จที่ใกล้สุด' : 'ดูแผนการเดินทาง'}
+                    {nextStep === 'plan' && <ArrowRight aria-hidden size={20} strokeWidth={3} />}
                   </button>
                 </div>
               )}
@@ -509,7 +515,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
             trip={view.trip}
             answer={view.answer}
             text={text}
-            title={`${names.from} ไป ${names.to}${round ? ' แล้วกลับ' : ''} ${totalKm(legs)} กม.`}
+            title={`${names.from} ไป ${names.to}${round ? ' แล้วกลับ' : ''} ${totalKm(legs)}\u00a0กม.`}
             names={names}
             evaluation={view.evaluation}
             segments={view.segments}
@@ -551,7 +557,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
       {mapUsed && !mapFailed && (
         <div className="shell-map" inert={!mapVisible}>
           {picking && (
-            <div className="absolute inset-x-0 top-0 z-2 grid gap-3 border-b-3 border-ink bg-surface px-4 py-3">
+            <div className="absolute inset-x-0 top-0 z-2 grid gap-3 border-b-[1.5px] border-ink bg-surface px-4 py-3">
               <output className="font-medium">
                 {spot ? 'แตะที่อื่นเพื่อเปลี่ยน' : `แตะแผนที่เพื่อเลือก${PICK_NAMES[picking]}`}
                 <span className="block text-note text-muted">ซูมเข้าก่อนแตะ จุดจะแม่นขึ้น</span>
@@ -569,7 +575,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
           {tab === 'near' && picking === null && !wide && <div className="absolute inset-x-0 top-0 z-2 flex gap-2 overflow-x-auto px-3 py-2.5 [scrollbar-width:none]">{chips}</div>}
           {tab === 'near' && picking === null && !wide && (here !== null || locating.status === 'busy') && (
             <button type="button" onClick={findHere} disabled={locating.status === 'busy'} aria-label="หาตำแหน่งของฉันใหม่" className="button-round absolute right-3 bottom-8 z-2 bg-surface disabled:opacity-60">
-              <LocateFixed aria-hidden size={26} />
+              <LocateFixed aria-hidden size={20} />
             </button>
           )}
           <ErrorBoundary onError={failMap}>

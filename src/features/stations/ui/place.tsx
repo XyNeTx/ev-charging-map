@@ -1,4 +1,5 @@
 import { BedDouble, Building, Building2, Car, Coffee, Fuel, GraduationCap, Hospital, Landmark, ShoppingBag, Store, Toilet, Utensils, type LucideIcon } from 'lucide-react'
+import { Fold } from '../../../shared/ui/fold.tsx'
 import type { MapStation } from '../domain/merge.ts'
 import { inPublicPlace, type PlaceKind, type ShopKind } from '../domain/place.ts'
 import { accessNote, placeName, SHOP_NAMES, shopHours } from './labels.ts'
@@ -13,19 +14,17 @@ export function PlaceCard({ station: s }: { station: MapStation }) {
   return (
     <>
       {s.place && Icon && (
-        <div className={`flex items-center gap-3 rounded-[0.875rem] border-3 p-2.5 ${open ? 'border-sign' : 'border-line'}`}>
-          <span aria-hidden className={`grid size-11 shrink-0 place-items-center rounded-[0.7rem] text-surface ${open ? 'bg-sign' : 'bg-muted'}`}>
-            <Icon size={25} />
+        <div className="flex items-center gap-2.5">
+          <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-lg text-surface ${open ? 'bg-sign' : 'bg-muted'}`}>
+            <Icon size={18} />
           </span>
           <p className="min-w-0 leading-snug">
-            <strong className="block text-lead font-semibold">{placeName(s)}</strong>
-            {accessNote(s)}
+            <strong className="font-semibold">{placeName(s)}</strong> {accessNote(s)}
           </p>
         </div>
       )}
       {s.nearby.length > 0 && (
-        <section>
-          <h3 className="text-lead font-semibold">ระหว่างรอชาร์จ</h3>
+        <Fold title={`ระหว่างรอชาร์จ มี ${s.nearby.length} ที่ใกล้ๆ`}>
           <ul className="divide-y divide-line">
             {s.nearby.map(({ kind, name, meters, hours }) => {
               const ShopIcon = SHOP_ICONS[kind]
@@ -42,7 +41,7 @@ export function PlaceCard({ station: s }: { station: MapStation }) {
             })}
           </ul>
           <p className="text-note text-muted">ระยะเส้นตรง ร้านที่ไม่มีเวลาคือเราไม่รู้</p>
-        </section>
+        </Fold>
       )}
     </>
   )

@@ -45,7 +45,7 @@ export function ReplanSheet({ names, round, startPercent: last, reserve, locate,
                 { label: `ไป${names.to}`, value: false },
                 { label: `กลับ${names.from}`, value: true },
               ].map(({ label, value }) => (
-                <label key={label} className="flex min-h-15 cursor-pointer items-center rounded-control bg-ground px-3 py-2 font-semibold has-checked:bg-sign has-checked:text-surface has-focus-visible:outline-4 has-focus-visible:outline-offset-3 has-focus-visible:outline-ink">
+                <label key={label} className="flex min-h-13 cursor-pointer items-center rounded-control bg-ground px-3 py-2 font-semibold has-checked:bg-sign has-checked:text-surface has-focus-visible:outline-4 has-focus-visible:outline-offset-3 has-focus-visible:outline-ink">
                   <input type="radio" name="heading" checked={back === value} onChange={() => setBack(value)} className="sr-only" />
                   {label}
                 </label>
@@ -56,7 +56,7 @@ export function ReplanSheet({ names, round, startPercent: last, reserve, locate,
         )}
         <div className="grid gap-3">
           <button type="button" onClick={start} disabled={!told || state.status === 'busy'} className="button-main mb-1.5 disabled:opacity-50">
-            <LocateFixed aria-hidden size={24} />
+            <LocateFixed aria-hidden size={20} />
             {told ? `จัดแผนใหม่ แบต ${startPercent}%` : 'ตั้งแบตตอนนี้ก่อน'}
           </button>
           <LocateNotice state={state} onRetry={start} onPickOnMap={onPickOnMap && told ? () => onPickOnMap(ask) : null} />

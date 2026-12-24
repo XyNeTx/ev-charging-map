@@ -59,9 +59,11 @@ function Pump({ verified }: { verified: boolean }) {
   const color = verified ? 'fill-sign' : 'fill-unsure'
   return (
     <g transform="translate(60 92)">
-      <path d="M-46-92h104v10H-46z" fill="#fff" />
-      <path d="M-46-82h104v5H-46z" className={color} />
-      <path d="M-38-77h5V0h-5zM45-77h5V0h-5z" fill="#cfd4d9" />
+      <g className="drive-roof">
+        <path d="M-46-92h104v10H-46z" fill="#fff" />
+        <path d="M-46-82h104v5H-46z" className={color} />
+        <path d="M-38-77h5V0h-5zM45-77h5V0h-5z" fill="#cfd4d9" />
+      </g>
       <rect x="-24" y="-46" width="20" height="46" rx="4" fill="#fff" className="stroke-ink" strokeWidth="2" />
       <path d="M-13-38l-6 11h5l-2 9 8-12h-5z" className={color} />
     </g>

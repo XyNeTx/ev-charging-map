@@ -1,8 +1,8 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { AttributionControl, Layer, Map as MapView, Marker, Source, type MapRef } from '@vis.gl/react-maplibre'
-import { Car, MapPin } from 'lucide-react'
+import { Car, Info, MapPin } from 'lucide-react'
 import type { ExpressionSpecification } from 'maplibre-gl'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { circleAround, type LngLat } from '../../../shared/geo/distance.ts'
 import { boundsOf, pointAtKm, sliceTrack, type Track } from '../../../shared/geo/track.ts'
 import { useProgress } from '../../../shared/ui/use-progress.ts'
@@ -270,7 +270,7 @@ export function TripMap({ stations, connector, styleUrl, ends, me, nearby, reach
         </Marker>
       )}
       {!picking && nearby && (
-        <ul aria-label="ขอบหมุด" className="absolute bottom-7 left-2 rounded-control border-3 border-ink bg-surface px-3 py-1.5 text-note">
+        <Legend title="สีหมุด">
           <li className="flex items-center gap-2">
             <span aria-hidden className="size-4 rounded border-2 border-sign" />
             ยืนยันแล้ว
@@ -279,20 +279,31 @@ export function TripMap({ stations, connector, styleUrl, ends, me, nearby, reach
             <span aria-hidden className="size-4 rounded border-2 border-dashed border-unsure" />
             ยังไม่ยืนยัน
           </li>
-        </ul>
+        </Legend>
       )}
       {track && !nearby && (
-        <ul aria-label="สีของเส้นทาง" className="absolute bottom-7 left-2 rounded-control border-3 border-ink bg-surface px-3 py-1.5 text-note">
+        <Legend title="สีเส้นทาง">
           {legend.map(({ name, color: line }) => (
             <li key={name} className="flex items-center gap-2">
               <span aria-hidden className={`h-1.5 w-6 rounded-full ${line}`} />
               {name}
             </li>
           ))}
-        </ul>
+        </Legend>
       )}
     </MapView>
   )
 }
+
+/** คำอธิบายสี พับไว้ไม่ให้บังแผนที่ */
+const Legend = ({ title, children }: { title: string; children: ReactNode }) => (
+  <details className="absolute bottom-10 left-2 rounded-control border-[1.5px] border-ink bg-surface px-3 text-note">
+    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 font-medium">
+      <Info aria-hidden size={16} />
+      {title}
+    </summary>
+    <ul className="grid gap-1 pb-2">{children}</ul>
+  </details>
+)
 
 export default TripMap

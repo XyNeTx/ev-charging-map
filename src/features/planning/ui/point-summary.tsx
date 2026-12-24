@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { shortName, usableHeads } from '../../stations/ui/labels.ts'
+import { listHeads, shortName, shortWarning } from '../../stations/ui/labels.ts'
 import { PlaceLine } from '../../stations/ui/place.tsx'
 import type { OnRoute } from '../domain/along.ts'
 import type { Trip } from '../domain/trip.ts'
@@ -11,11 +11,11 @@ export function PointSummary({ trip, point, children }: { trip: Trip; point: OnR
     <>
       <span className="block leading-snug font-medium">{shortName(point.station)}</span>
       {children}
-      <span className="block text-note text-muted">{`${whereText(point, trip)} ${usableHeads(point.station, trip.dcConnector)}`}</span>
+      <span className="block text-note text-muted">{[whereText(point, trip), listHeads(point.station, trip.dcConnector)].filter((x) => x !== null).join(' ')}</span>
       <PlaceLine station={point.station} />
       {pointWarnings(point, trip).map((w) => (
         <span key={w} className="block text-note text-unsure">
-          {w}
+          {shortWarning(point.station, w)}
         </span>
       ))}
     </>
@@ -26,7 +26,7 @@ export function ArriveNumber({ trip, arrive }: { trip: Pick<Trip, 'reservePercen
   const low = arrive === null || arrive < trip.reservePercent
   return (
     <span className="shrink-0 text-right text-note leading-tight">
-      ถึงเหลือ <span className={`block font-semibold ${arrive !== null && arrive > 0 ? 'text-2xl' : 'text-base'} ${low ? 'text-danger' : ''}`}>{percentText(arrive)}</span>
+      ถึงเหลือ <span className={`block font-semibold ${arrive !== null && arrive > 0 ? 'text-title' : 'text-lead'} ${low ? 'text-danger' : ''}`}>{percentText(arrive)}</span>
     </span>
   )
 }
