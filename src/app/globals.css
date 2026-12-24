@@ -34,6 +34,15 @@
   --ease-main: cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
+/* มือถือแนวนอน */
+@custom-variant low (@media (max-height: 30rem) and (min-width: 40rem));
+/* เมนูเป็นแถบซ้าย */
+@custom-variant rail {
+  @media (min-width: 1024px), (max-height: 30rem) and (min-width: 40rem) {
+    @slot;
+  }
+}
+
 @layer base {
   body {
     font-size: 0.875rem;
@@ -321,6 +330,7 @@
     position: absolute;
     inset: 0;
     overflow: hidden;
+    container-type: size;
     background: linear-gradient(var(--color-sky), #e4f2f7 75%);
   }
   .drive-layer {
@@ -333,6 +343,15 @@
     position: absolute;
     bottom: 48px;
     left: calc(27% - 84px);
+  }
+  /* วิวเตี้ยกว่าหลังคา เหลือแค่ตู้ วางชิดขอบถนนให้เห็นเต็มใบ */
+  @container (max-height: 141px) {
+    .drive-pump {
+      bottom: 38px;
+    }
+    .drive-roof {
+      display: none;
+    }
   }
   .drive-car {
     position: absolute;
@@ -445,10 +464,13 @@
   line-height: 1.4;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1024px), (max-height: 30rem) and (min-width: 40rem) {
   .app {
     flex-direction: row;
   }
+}
+
+@media (min-width: 1024px) {
   /* แผนที่เปิดไม่ได้ = แผงเต็มจอ */
   .shell:has(> .shell-map) {
     display: grid;

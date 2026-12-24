@@ -11,14 +11,14 @@ const TABS: readonly { tab: Tab; label: string; Icon: LucideIcon }[] = [
 /** จอเล็กอยู่ล่าง จอกว้างเป็นแถบซ้าย */
 export function NavBar({ tab, onTab, onAbout }: { tab: Tab; onTab: (tab: Tab) => void; onAbout: () => void }) {
   return (
-    <nav aria-label="เมนูหลัก" className="flex-none border-t-[1.5px] border-ink bg-surface px-1.5 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))] lg:w-26 lg:overflow-y-auto lg:border-t-0 lg:border-r-[1.5px] lg:px-2 lg:py-4">
-      <ul className="flex lg:min-h-full lg:flex-col lg:gap-2">
+    <nav aria-label="เมนูหลัก" className="flex-none border-t-[1.5px] border-ink bg-surface px-1.5 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))] rail:w-26 rail:overflow-y-auto rail:border-t-0 rail:border-r-[1.5px] rail:px-2 rail:py-4">
+      <ul className="flex rail:min-h-full rail:flex-col rail:gap-2">
         {TABS.map(({ tab: id, label, Icon }) => (
-          <li key={id} className="min-w-0 flex-1 lg:flex-none">
+          <li key={id} className="min-w-0 flex-1 rail:flex-none">
             <Item label={label} Icon={Icon} current={id === tab} onClick={() => onTab(id)} />
           </li>
         ))}
-        <li className="mt-auto hidden lg:block">
+        <li className="mt-auto hidden rail:block">
           <Item label="เกี่ยวกับ" Icon={Info} current={false} onClick={onAbout} />
         </li>
       </ul>

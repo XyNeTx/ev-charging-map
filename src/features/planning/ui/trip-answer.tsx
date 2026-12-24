@@ -135,7 +135,7 @@ export function ClimbNotice({ state, onRetry }: ClimbNoticeProps) {
     return (
       <Caution>
         <div className="flex flex-wrap items-center gap-2">
-          <p className="flex-[1_1_9rem]">ยังไม่รวมการขึ้นเขา ถ้าทางเป็นภูเขาให้เผื่อแบตเพิ่ม รอราว 1 นาทีแล้วลองใหม่ได้</p>
+          <p className="flex-[1_1_9rem]">ยังไม่รวมการขึ้นเขา ทางเป็นภูเขาให้เผื่อแบต รอ 1 นาทีแล้วลองใหม่</p>
           <button type="button" onClick={onRetry} className="button-soft">
             ลองใหม่
           </button>

@@ -129,7 +129,7 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
     <main className={`flex flex-col ${listHidden ? '' : 'min-h-full'}`}>
       <div className="sticky top-0 z-3 bg-sky pb-1 [@media(max-height:30rem)]:static">
         <div aria-hidden className="gantry" />
-        <div className="mx-auto max-w-[37.5rem]">
+        <div className="mx-auto max-w-[37.5rem] low:grid low:grid-cols-[minmax(0,1fr)_minmax(0,15rem)] low:items-end">
           <Hanging swing={sentence} className={`flex items-center gap-2.5 px-2.5 py-1.5 ${answerBoard(text.tone)}`}>
             <button type="button" onClick={onBack} aria-label="กลับไปแก้ทริป" className="button-round">
               <ChevronLeft aria-hidden size={20} />
@@ -143,7 +143,7 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
             </div>
           </Hanging>
           {view && (
-            <div className="mx-4 mt-2.5 grid grid-cols-2 rounded-control bg-surface p-0.5">
+            <div className="mx-4 mt-2.5 grid low:ml-0 grid-cols-2 rounded-control bg-surface p-0.5">
               {[
                 { label: 'จุดแวะ', Icon: List, on: !view.map, go: view.onList },
                 { label: 'แผนที่', Icon: MapIcon, on: view.map, go: view.onMap },
@@ -161,7 +161,7 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
       <output className="sr-only">{spoken}</output>
 
       <div hidden={listHidden} className={listHidden ? '' : 'flex flex-1 flex-col bg-grass'}>
-        <div className="relative flex min-h-18 flex-1 flex-col">
+        <div className="relative flex min-h-22 flex-1 flex-col">
           <DriveScene ref={scene} stops={stops.map(({ point }) => ({ key: `${point.station.key} ${point.leg}`, verified: isConfirmed(point.station) }))} />
           <button type="button" aria-label="การ์ดก่อนหน้า" disabled={card === 0} onClick={() => goTo(card - 1)} className="button-round absolute bottom-3.5 left-3 bg-surface disabled:opacity-40">
             <ChevronLeft aria-hidden size={20} />
@@ -244,7 +244,7 @@ function Strip({ kms, stops, names, card, onPick }: StripProps) {
     if (button && nav.current) nav.current.scrollLeft = button.offsetLeft - nav.current.clientWidth / 2
   }, [card])
   return (
-    <nav ref={nav} aria-label="ทุกจุดในแผน" className="relative mx-2 flex items-center overflow-x-auto py-1.5 [scrollbar-width:none]">
+    <nav ref={nav} aria-label="ทุกจุดในแผน" className="relative mx-2 flex low:col-span-2 items-center overflow-x-auto py-1.5 [scrollbar-width:none]">
       {kms.map((km, i) => {
         const stop = stops[i - 1]
         const name = stop ? `จุดแวะที่ ${i} ${shortName(stop.point.station)}` : i === 0 ? `ต้นทาง ${names.from}` : `ปลายทาง ${names.end}`
