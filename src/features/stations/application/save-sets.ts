@@ -1,6 +1,6 @@
 import type { LngLat } from '../../../shared/geo/distance.ts'
 import { addExternal, type ExternalInput, type ExternalResult } from '../domain/external.ts'
-import { stationSetsSchema, type StationSets, type StationStore, type StoredSets } from '../domain/sets.ts'
+import { stationSetsSchema, type StationHistory, type StationSets, type StationStore, type StoredSets } from '../domain/sets.ts'
 import { validateData, type Report } from '../domain/validate.ts'
 
 type Thailand = readonly (readonly LngLat[])[]
@@ -27,6 +27,14 @@ function verify(sets: StationSets, changes: Partial<StationSets>, thailand: Thai
 export async function saveSets(store: StationStore, { version, sets }: StoredSets, changes: Partial<StationSets>, thailand: Thailand, now: Date): Promise<void> {
   verify(sets, changes, thailand, now)
   if (!(await store.save(changes, version))) throw new SaveRefused('conflict', 'ไม่บันทึก มีการแก้ DB หลังจากที่อ่านมา ให้อ่านใหม่แล้วลองอีกครั้ง')
+}
+
+/** บันทึกรุ่นเก่าของชุดเดียวเป็นรุ่นล่าสุด ตรวจเหมือนการบันทึกอื่น เพราะรุ่นเก่าอาจขัดกับชุดอื่นตอนนี้ คืนชื่อชุด */
+export async function restoreSet(store: StationStore & StationHistory, id: number, thailand: Thailand, now: Date): Promise<string> {
+  const [stored, old] = await Promise.all([store.read(), store.readOld(id)])
+  if (!old) throw new SaveRefused('invalid', `ไม่พบรุ่น ${id}`)
+  await saveSets(store, stored, old, thailand, now)
+  return Object.keys(old).join()
 }
 
 /** นำเข้าจุดภายนอก ใช้ทั้ง API และไฟล์ dryRun = ตรวจและบอกผลโดยไม่เขียน */

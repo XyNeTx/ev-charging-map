@@ -41,7 +41,7 @@
 
 เก็บในตาราง `station_sets` ของ Neon แยกเป็นชุด: `checked`, `candidates`, `osm`, `open`, `places`, `external`
 
-- ทุกการบันทึกเป็นแถวใหม่ แถวล่าสุดของแต่ละชื่อคือชุดที่ใช้อยู่ เก็บ 30 แถวล่าสุดต่อชื่อ ย้อนกลับด้วย `INSERT INTO station_sets (name, data) SELECT name, data FROM station_sets WHERE id = <แถวเก่า>`
+- ทุกการบันทึกเป็นแถวใหม่ แถวล่าสุดของแต่ละชื่อคือชุดที่ใช้อยู่ เก็บ 30 แถวล่าสุดต่อชื่อ ดูรุ่นเก่าด้วย `npm run stations:restore` ย้อนทีละชุดด้วย `npm run stations:restore -- <รุ่น>` ซึ่งตรวจข้อมูลก่อนเขียนเหมือนการบันทึกอื่น
 - เขียนผ่านสคริปต์หรือ `/api/admin/ev-station-external` เท่านั้น ทุกครั้งตรวจข้อมูลทั้งหมดก่อน มีข้อผิดแม้ข้อเดียวไม่เขียน และไม่เขียนถ้ามีคนบันทึกหลังจากที่อ่านมา
 - แก้ `checked` และ `candidates` ด้วยมือ: `npm run stations:pull` → แก้ `.stations/stations.json` → `npm run stations:push` ซึ่งแสดงว่าเพิ่ม แก้ หรือลบจุดไหน
 - `/api/stations` เปิดสาธารณะ ไม่ส่งจุดรอตรวจ CDN จำไว้ 1 ชั่วโมง ข้อมูลใหม่จึงขึ้นช้าได้ถึง 1 ชั่วโมงเศษ
