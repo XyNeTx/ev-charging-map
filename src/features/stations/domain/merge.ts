@@ -10,6 +10,8 @@ export type MapStation = Shared &
   Surroundings & {
     /** เรื่องที่แหล่งข้อมูลขัดกันหรือไม่แน่ใจ ต้องบอกผู้ใช้ */
     caution: string | null
+    /** กำลังไฟและจำนวนหัวยืมมาจากจุดภายนอก ไม่ใช่จากแหล่งของจุดนี้ */
+    outsidePower?: true
   } & (
    
     | { verified: true; key: string; name: string; station: Station }
@@ -165,7 +167,7 @@ export function mergeStations(stations: readonly Station[], osm: readonly OsmSta
   const withPower = (spot: Spot, s: MapStation): MapStation => {
     const chargers = borrowed.get(spot)
     if (!chargers || s.chargers.length > 0 || s.access === 'restricted' || s.access === 'customer') return s
-    return { ...s, chargers }
+    return { ...s, chargers, outsidePower: true }
   }
   return [
     ...stations.filter((s) => s.status !== 'closed').map((s) => withPower(s, { ...shared(s), ...UNKNOWN_PLACE, caution: CHECKED_CAUTION.get(s.id) ?? null, verified: true, key: s.id, name: s.name, station: s })),

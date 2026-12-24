@@ -62,7 +62,7 @@ describe('ยืมกำลังไฟจากจุดภายนอกท�
   test('จุดที่ไม่มีข้อมูลหัวได้กำลังไฟ แต่ไม่ได้ชนิดหัว', () => {
     const got = find(merge([ext({ ...beside(50), chargers: [{ type: 'DC', connector: 'CCS2', kw: null, cabinetKw: 180, count: 6 }, { type: 'AC', connector: 'Type2', kw: 22, count: 1 }] })], [pluz('test-a', 50)]), 'test-a')
     expect(got.chargers).toEqual(cabinet)
-    expect(got.caution).toBeNull()
+    expect(got).toMatchObject({ caution: null, outsidePower: true })
     expect([canUse(got, 'CCS2'), canPlan(got, 'CCS2')]).toEqual([false, true])
   })
   test('ไม่ทับข้อมูลหัวเดิม และไม่ใส่ให้จุดที่คนทั่วไปใช้ไม่ได้', () => {
