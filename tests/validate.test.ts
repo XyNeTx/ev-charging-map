@@ -7,7 +7,7 @@ import { distanceKm, insideRings } from '../src/shared/geo/distance.ts'
 import { candidate, station } from './builders.ts'
 
 const thailand = boundarySchema.parse(boundary).rings
-const run = (stations = [station()], candidates = [candidate()]) => validateData({ stations, candidates, vehicles: [], thailand })
+const run = (stations = [station()], candidates = [candidate()]) => validateData({ stations, candidates, vehicles: [], open: [], thailand })
 
 describe('schema', () => {
   test('ค่า null ที่แปลว่าไม่รู้ผ่านได้', () => {
@@ -40,6 +40,11 @@ describe('validateData', () => {
   })
   test('สลับ lat กับ lng', () => {
     expect(run([station({ lat: 10.65, lng: 14.8 })]).errors[0]).toContain('นอกประเทศไทย')
+  })
+  test('ชุดข้อมูลสถานที่แบบเปิดต้องอยู่ในไทยและ id ไม่ซ้ำ', () => {
+    const spot = { id: 'overture/1', lat: 14.8, lng: 100.65 }
+    const { errors } = validateData({ stations: [], candidates: [], vehicles: [], open: [spot, { ...spot, lat: 11.56, lng: 104.92 }], thailand })
+    expect(errors).toHaveLength(2)
   })
   test('ต้องมีแหล่งยืนยันพิกัด, chargers และ status', () => {
     const sources = station().sources.map((s) => ({ ...s, supports: ['name' as const] }))

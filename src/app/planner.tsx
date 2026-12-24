@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import candidatesJson from '../../data/candidates.json'
+import openJson from '../../data/open-stations.json'
 import osmJson from '../../data/osm-stations.json'
 import stationsJson from '../../data/stations.json'
 import vehiclesJson from '../../data/vehicles.json'
@@ -14,10 +15,15 @@ import { TripScreen, type Places } from '../features/planning/ui/trip-screen.tsx
 import { createElevationFinder } from '../features/routing/infrastructure/open-meteo.ts'
 import { createRouteFinder } from '../features/routing/infrastructure/osrm.ts'
 import { mergeStations, rejectedOsmIds } from '../features/stations/domain/merge.ts'
-import { candidateSchema, osmFileSchema, stationSchema } from '../features/stations/domain/schema.ts'
+import { candidateSchema, openFileSchema, osmFileSchema, stationSchema } from '../features/stations/domain/schema.ts'
 import { operatorApps, services } from '../shared/config.ts'
 
-const stations = mergeStations(z.array(stationSchema).parse(stationsJson), osmFileSchema.parse(osmJson).stations, rejectedOsmIds(z.array(candidateSchema).parse(candidatesJson)))
+const stations = mergeStations(
+  z.array(stationSchema).parse(stationsJson),
+  osmFileSchema.parse(osmJson).stations,
+  rejectedOsmIds(z.array(candidateSchema).parse(candidatesJson)),
+  openFileSchema.parse(openJson).stations,
+)
 const vehicles = z.array(vehicleSchema).parse(vehiclesJson)
 const { find } = createRouteFinder({ baseUrl: services.osrmBaseUrl })
 const findClimbs = createClimbFinder(createElevationFinder({ baseUrl: services.elevationUrl }))
