@@ -339,6 +339,14 @@
   .sheet {
     animation: rise 200ms var(--ease-main);
   }
+  /* อยู่ในส่วนที่มองเห็นเหนือแป้นพิมพ์ ห้ามเลื่อนขึ้นตอนเปิด เพราะ Safari จะเลื่อนหน้าไปหาช่องพิมพ์ที่ยังอยู่ใต้จอ */
+  .sheet-typing {
+    --sheet-height: min(92dvh, var(--visible-height, 100dvh));
+    top: calc(var(--visible-top, 0px) + var(--visible-height, 100dvh) - var(--sheet-height));
+    bottom: auto;
+    height: var(--sheet-height);
+    animation: none;
+  }
   .sheet::backdrop {
     background: rgb(23 25 28 / 0.6);
   }
