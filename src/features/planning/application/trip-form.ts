@@ -23,11 +23,14 @@ export type TripFormAction =
   | { type: 'round'; round: boolean }
   | { type: 'startPercent'; startPercent: number }
   | { type: 'route'; routeIndex: number }
+  /** ระหว่างทาง back = กำลังกลับต้นทางเดิม เหลือขาเดียวเสมอเพราะต้นทางเปลี่ยนไปแล้ว */
+  | { type: 'replan'; here: Place; startPercent: number; back: boolean }
 
 export function tripFormReducer(form: TripForm, action: TripFormAction): TripForm {
   if (action.type === 'place') return { ...form, [action.end]: action.place, routeIndex: 0 }
   if (action.type === 'swap') return { ...form, from: form.to, to: form.from, routeIndex: 0 }
   if (action.type === 'round') return { ...form, round: action.round }
+  if (action.type === 'replan') return { from: action.here, to: action.back ? form.from : form.to, round: false, startPercent: action.startPercent, routeIndex: 0 }
   if (action.type === 'startPercent') return { ...form, startPercent: action.startPercent }
   return { ...form, routeIndex: action.routeIndex }
 }

@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronLeft, ChevronRight, List, Map as MapIcon, Undo2 } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight, List, LocateFixed, Map as MapIcon, Undo2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Caution } from '../../../shared/ui/caution.tsx'
 import { Hanging } from '../../../shared/ui/hanging.tsx'
@@ -42,6 +42,8 @@ type Props = {
   view: { map: boolean; onMap: () => void; onList: () => void } | null
   onBack: () => void
   onReplan: () => void
+  /** จัดแผนใหม่จากตำแหน่งตอนนี้ */
+  onReplanHere: () => void
   onChange: (index: number) => void
   onOpen: (point: OnRoute) => void
   /** ดูจุดอื่นในช่วงก่อนถึงการ์ดนั้น */
@@ -54,7 +56,7 @@ function stepOf(reel: HTMLElement): number {
   return first instanceof HTMLElement && second instanceof HTMLElement ? second.offsetLeft - first.offsetLeft : 0
 }
 
-export function PlanScreen({ trip, answer, text, title, names, evaluation, segments, card, onCard, chosen, notices, footnote, climbM, otherRoute, view, onBack, onReplan, onChange, onOpen, onOthers }: Props) {
+export function PlanScreen({ trip, answer, text, title, names, evaluation, segments, card, onCard, chosen, notices, footnote, climbM, otherRoute, view, onBack, onReplan, onReplanHere, onChange, onOpen, onOthers }: Props) {
   const heading = useRef<HTMLHeadingElement>(null)
   const reel = useRef<HTMLOListElement>(null)
   const scene = useRef<HTMLDivElement>(null)
@@ -152,6 +154,10 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
       <div hidden={listHidden} className={listHidden ? '' : 'flex flex-1 flex-col bg-grass'}>
         <div className="relative flex min-h-30 flex-1 flex-col">
           <DriveScene ref={scene} stops={stops.map(({ point }) => ({ key: `${point.station.key} ${point.leg}`, verified: point.station.verified }))} />
+          <button type="button" onClick={onReplanHere} className="button-soft relative mx-3 mt-1.5 mb-19 self-center">
+            <LocateFixed aria-hidden size={22} className="shrink-0" />
+            วางแผนใหม่จากตรงนี้
+          </button>
           <button type="button" aria-label="การ์ดก่อนหน้า" disabled={card === 0} onClick={() => goTo(card - 1)} className="button-round absolute bottom-6 left-3 bg-surface disabled:opacity-40">
             <ChevronLeft aria-hidden size={26} />
           </button>
