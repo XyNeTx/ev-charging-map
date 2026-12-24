@@ -1,17 +1,19 @@
-// วางแผนชาร์จของทริปแล้วพิมพ์ผล ไม่เขียนไฟล์ เรียก OSRM จริง จึงไม่อยู่ใน check หรือ CI
+// วางแผนชาร์จของทริปแล้วพิมพ์ผล ไม่เขียนไฟล์ เรียก OSRM และ Open-Meteo จริง จึงไม่อยู่ใน check หรือ CI
 //   npm run trip -- --from ลพบุรี --to เพชรบูรณ์ --via ชัยบาดาล --round --soc 85 --vehicle deepal-s07-gen1
 import { parseArgs } from 'node:util'
 import { z } from 'zod'
 import { placesFileSchema, type Place } from '../src/features/places/domain/schema.ts'
 import { buildIndex, exactPlaces, placeLabel, type PlaceIndex } from '../src/features/places/domain/search.ts'
 import { findLegs, planTrip, type LegsResult, type TripPlan } from '../src/features/planning/application/plan-trip.ts'
+import { createClimbFinder } from '../src/features/planning/application/route-climbs.ts'
 import type { OnRoute } from '../src/features/planning/domain/along.ts'
 import { DEFAULT_RESERVE_PERCENT, shownPercent } from '../src/features/planning/domain/battery.ts'
 import { alternatives, nextIfUnavailable } from '../src/features/planning/domain/fallback.ts'
-import { createTrip } from '../src/features/planning/domain/trip.ts'
+import { createTrip, type TripClimb } from '../src/features/planning/domain/trip.ts'
 import { vehicleSchema, type Vehicle } from '../src/features/planning/domain/vehicle.ts'
 import { routesVia } from '../src/features/routing/domain/label.ts'
 import type { RouteOption } from '../src/features/routing/domain/route.ts'
+import { createElevationFinder } from '../src/features/routing/infrastructure/open-meteo.ts'
 import { createRouteFinder } from '../src/features/routing/infrastructure/osrm.ts'
 import { mergeStations, rejectedOsmIds } from '../src/features/stations/domain/merge.ts'
 import { candidateSchema, osmFileSchema, stationSchema } from '../src/features/stations/domain/schema.ts'
@@ -118,7 +120,8 @@ function printStops({ trip, plan, evaluation }: TripPlan): void {
 function printPlan({ from, to, round, soc, vehicle }: Request, routes: readonly RouteOption[], tripPlan: TripPlan): void {
   const { trip, plan, evaluation, gaps } = tripPlan
   console.log(`\n${from.name} → ${to.name}${round ? ` → ${from.name}` : ''}  ${routes.map((r) => `${r.distanceKm.toFixed(0)} กม.`).join(' + ')}`)
-  console.log(`${vehicle.name}  ออกด้วย ${soc}%  สำรอง ${trip.reservePercent}%  1% ต่อ ${vehicle.kmPerPercent} กม. (ค่าประมาณ ทางราบ)\n`)
+  console.log(`${vehicle.name}  ออกด้วย ${soc}%  สำรอง ${trip.reservePercent}%  1% ต่อ ${vehicle.kmPerPercent} กม. (ค่าประมาณ)`)
+  console.log(trip.climb ? `รวมทางขึ้นเขา ${trip.climb.parts.reduce((sum, c) => sum + c.climbM, 0).toFixed(0)} ม. แล้ว\n` : 'เตือน  หาความสูงไม่ได้ ยังไม่รวมการขึ้นเขา\n')
   if (plan.complete) console.log(plan.stops.length === 0 ? 'ไม่ต้องแวะชาร์จ' : `แวะชาร์จ ${plan.stops.length} ครั้ง`)
   else console.log(`วางแผนได้ถึง กม. ${plan.reachKm.toFixed(0)} หลังจากนี้ไม่พบจุดในข้อมูลของเรา อาจมีจุดที่เรายังไม่รู้`)
   printStops(tripPlan)
@@ -129,6 +132,17 @@ function printPlan({ from, to, round, soc, vehicle }: Request, routes: readonly 
   if (plan.stops.length > 0) console.log('เช็กสถานะในแอปผู้ให้บริการก่อนออก')
 }
 
+/** หาความสูงไม่ได้ก็ยังวางแผนทางราบได้ */
+async function findClimb(routes: readonly RouteOption[], { climbPercentPer100m, descentPercentPer100m }: Vehicle): Promise<TripClimb | null> {
+  try {
+    const parts = await createClimbFinder(createElevationFinder({ baseUrl: services.elevationUrl }))(routes)
+    return { parts, climbPercentPer100m, descentPercentPer100m }
+  } catch (error) {
+    if (error instanceof ServiceError) return null
+    throw error
+  }
+}
+
 async function main(): Promise<void> {
   const [request, stations] = await Promise.all([readRequest(), readStations()])
   const { from, to, via, round, soc, vehicle } = request
@@ -137,7 +151,7 @@ async function main(): Promise<void> {
   if (found.status !== 'ok') throw new UsageError(explainFailure(found, request))
   printLegWarnings(found, request)
   const routes = found.legs.map((l) => l.route)
-  printPlan(request, routes, planTrip(createTrip(routes, stations, { startPercent: soc, reservePercent: DEFAULT_RESERVE_PERCENT, dcConnector: vehicle.dcConnector, kmPerPercent: vehicle.kmPerPercent, now: new Date() })))
+  printPlan(request, routes, planTrip(createTrip(routes, stations, { startPercent: soc, reservePercent: DEFAULT_RESERVE_PERCENT, dcConnector: vehicle.dcConnector, kmPerPercent: vehicle.kmPerPercent, now: new Date(), climb: await findClimb(routes, vehicle) })))
 }
 
 try {
