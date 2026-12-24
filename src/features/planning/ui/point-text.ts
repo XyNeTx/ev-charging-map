@@ -30,8 +30,8 @@ export function driveText({ km, minutes }: { km: number; minutes: number | null 
 export const stationNotes = ({ openHours, caution }: MapStation) =>
   [openHours === null ? null : shopHours(openHours.includes('24/7') ? '24/7' : hoursText(openHours)), caution].map((x) => (x === null ? '' : ` ${x}`)).join('')
 
-/** ช่วงยาวคิดจากจุดที่ยืนยันแล้ว จึงห้ามบอกว่าไม่มีจุดชาร์จ */
-export const gapText = ({ driveKm }: Gap) => `ช่วง ${driveKm.toFixed(0)} กม. ก่อนถึงที่นี่เราไม่พบจุดที่ยืนยันแล้ว`
+/** ช่วงยาวคิดจากจุดที่รู้ว่าหัวตรงกับรถ จึงห้ามบอกว่าไม่มีจุดชาร์จ */
+export const gapText = ({ driveKm }: Gap) => `ช่วง ${driveKm.toFixed(0)} กม. ก่อนถึงที่นี่เราไม่พบจุดที่รู้ว่าใช้กับรถนี้ได้`
 
 /** จุดที่ไปต่อเมื่อชาร์จที่นี่ไม่ได้ risky = ถึงแล้วต่ำกว่าแบตสำรอง */
 export function fallbackText(next: ReturnType<typeof nextIfUnavailable>, reservePercent: number): { text: string; risky: boolean } {

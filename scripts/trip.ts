@@ -130,7 +130,7 @@ function printPlan({ from, to, round, soc, vehicle }: Request, routes: readonly 
   if (plan.complete && evaluation.end.arrive !== null) console.log(`\nถึง${round ? from.name : to.name}เหลือ ${shownPercent(evaluation.end.arrive)}%`)
   const unsure = plan.stops.filter((s) => needsCheck(s.point.station, trip.dcConnector)).length
   if (unsure > 0) console.log(`มี ${unsure} จุดที่ยังไม่ยืนยันหรือไม่รู้ชนิดหัวชาร์จ`)
-  for (const g of gaps) console.log(`ไม่พบจุดที่ยืนยันแล้ว ${g.driveKm.toFixed(0)} กม. (กม. ${g.fromKm.toFixed(0)} ถึง ${g.toKm.toFixed(0)}) อาจมีจุดที่เรายังไม่รู้`)
+  for (const g of gaps) console.log(`ไม่พบจุดที่รู้ว่าใช้กับรถนี้ได้ ${g.driveKm.toFixed(0)} กม. (กม. ${g.fromKm.toFixed(0)} ถึง ${g.toKm.toFixed(0)}) อาจมีจุดที่เรายังไม่รู้`)
   if (plan.stops.length > 0) console.log('เช็กสถานะในแอปผู้ให้บริการก่อนออก')
 }
 
