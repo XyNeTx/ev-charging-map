@@ -118,12 +118,19 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
     const segment = segments[i]
     return segment && <LegInfo trip={trip} segment={segment} turnName={names.to} onOthers={() => onOthers(i)} />
   }
+  /** อยู่ใต้ทุกการ์ด เพราะการ์ดสูงไม่เท่ากัน วางไว้ที่เดียวท้ายหน้าจะไกลมือ */
+  const replanHere = (
+    <button type="button" onClick={onReplanHere} className="button-soft justify-self-center">
+      <LocateFixed aria-hidden size={20} className="shrink-0" />
+      วางแผนใหม่จากตรงนี้
+    </button>
+  )
   return (
     <main className={`flex flex-col ${listHidden ? '' : 'min-h-full'}`}>
       <div className="sticky top-0 z-3 bg-sky pb-1 [@media(max-height:30rem)]:static">
         <div aria-hidden className="gantry" />
         <div className="mx-auto max-w-[37.5rem]">
-          <Hanging swing={sentence} className={`flex items-center gap-2.5 p-2.5 ${answerBoard(text.tone)}`}>
+          <Hanging swing={sentence} className={`flex items-center gap-2.5 px-2.5 py-1.5 ${answerBoard(text.tone)}`}>
             <button type="button" onClick={onBack} aria-label="กลับไปแก้ทริป" className="button-round">
               <ChevronLeft aria-hidden size={22} />
             </button>
@@ -132,12 +139,11 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
               <h1 ref={heading} tabIndex={-1} className="text-title font-semibold outline-none">
                 {text.title}
               </h1>
-              {text.why !== null && <p>{text.why}</p>}
               <p>{text.note}</p>
             </div>
           </Hanging>
           {view && (
-            <div className="mx-4 mt-3 grid grid-cols-2 rounded-control bg-surface p-1">
+            <div className="mx-4 mt-2.5 grid grid-cols-2 rounded-control bg-surface p-1">
               {[
                 { label: 'จุดแวะ', Icon: List, on: !view.map, go: view.onList },
                 { label: 'แผนที่', Icon: MapIcon, on: view.map, go: view.onMap },
@@ -155,16 +161,12 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
       <output className="sr-only">{spoken}</output>
 
       <div hidden={listHidden} className={listHidden ? '' : 'flex flex-1 flex-col bg-grass'}>
-        <div className="relative flex min-h-30 flex-1 flex-col">
+        <div className="relative flex min-h-18 flex-1 flex-col">
           <DriveScene ref={scene} stops={stops.map(({ point }) => ({ key: `${point.station.key} ${point.leg}`, verified: isConfirmed(point.station) }))} />
-          <button type="button" onClick={onReplanHere} className="button-soft relative mx-3 mt-1.5 mb-19 self-center">
-            <LocateFixed aria-hidden size={22} className="shrink-0" />
-            วางแผนใหม่จากตรงนี้
-          </button>
-          <button type="button" aria-label="การ์ดก่อนหน้า" disabled={card === 0} onClick={() => goTo(card - 1)} className="button-round absolute bottom-6 left-3 bg-surface disabled:opacity-40">
+          <button type="button" aria-label="การ์ดก่อนหน้า" disabled={card === 0} onClick={() => goTo(card - 1)} className="button-round absolute bottom-3.5 left-3 bg-surface disabled:opacity-40">
             <ChevronLeft aria-hidden size={22} />
           </button>
-          <button type="button" aria-label="การ์ดถัดไป" disabled={card >= last} onClick={() => goTo(card + 1)} className="button-round absolute right-3 bottom-6 bg-surface disabled:opacity-40">
+          <button type="button" aria-label="การ์ดถัดไป" disabled={card >= last} onClick={() => goTo(card + 1)} className="button-round absolute right-3 bottom-3.5 bg-surface disabled:opacity-40">
             <ChevronRight aria-hidden size={22} />
           </button>
         </div>
@@ -175,6 +177,7 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
             <div className="sign px-3.5 py-3">
               <h2 className="text-title font-semibold">{`ออกจาก${names.from} แบต ${shownPercent(trip.startPercent)}%`}</h2>
               <p>{title}</p>
+              {text.why !== null && <p>{text.why}</p>}
               {stops.length > 0 && (
                 <ul className="mt-2">
                   {stops.map(({ point, arrive, status }, i) => (
@@ -199,12 +202,14 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
               </button>
             </div>
             {footnote}
+            {replanHere}
           </li>
           {stops.map((stop, i) => (
-            <li key={`stop-${i}`}>
+            <li key={`stop-${i}`} className="grid gap-3">
               <StopCard trip={trip} number={i + 1} stop={stop} km={segments[i]?.driveKm ?? 0} onOpen={() => onOpen(stop.point)} onChange={() => onChange(i)}>
                 {leg(i)}
               </StopCard>
+              {replanHere}
             </li>
           ))}
           <li className="grid gap-3">
@@ -221,6 +226,7 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
             <div className="rounded-control bg-surface px-3 py-2">
               <Credits battery climbM={climbM} />
             </div>
+            {replanHere}
           </li>
         </ol>
       </div>
@@ -324,15 +330,10 @@ type LegInfoProps = { trip: Trip; segment: Segment; turnName: string; onOthers: 
 function LegInfo({ trip, segment, turnName, onOthers }: LegInfoProps) {
   const listed = segment.points.filter((p) => canAdd(p.point.station, trip.dcConnector)).length
   return (
-    <div className="mt-3 grid gap-3 empty:hidden">
-      {segment.points.length > 0 && (
-        <button type="button" onClick={onOthers} className="button-soft">
-          {`จุดอื่นระหว่างทาง ${listed} จุด`}
-        </button>
-      )}
+    <div className="mt-3 grid gap-2 empty:hidden">
       {segment.turn && (
-        <p className="flex items-center gap-3 rounded-[0.875rem] border-[1.5px] border-surface bg-info px-4 py-2.5 font-medium text-surface">
-          <Undo2 aria-hidden size={28} strokeWidth={3} className="shrink-0 -rotate-90" />
+        <p className="flex items-center gap-3 rounded-[0.875rem] border-[1.5px] border-surface bg-info px-3 py-2 font-medium text-surface">
+          <Undo2 aria-hidden size={20} strokeWidth={3} className="shrink-0 -rotate-90" />
           {segment.turn.arrive !== null && segment.turn.arrive > 0 ? `ถึง${turnName} แบตเหลือ ${percentText(segment.turn.arrive)} แล้วกลับ` : `แบตไม่พอถึง${turnName}`}
         </p>
       )}
@@ -341,6 +342,11 @@ function LegInfo({ trip, segment, turnName, onOthers }: LegInfoProps) {
           <strong className="font-semibold">{gapText(g)}</strong> อาจมีจุดที่เรายังไม่รู้
         </Caution>
       ))}
+      {segment.points.length > 0 && (
+        <button type="button" onClick={onOthers} className="min-h-11 text-left underline">
+          {`จุดอื่นระหว่างทาง ${listed} จุด`}
+        </button>
+      )}
     </div>
   )
 }

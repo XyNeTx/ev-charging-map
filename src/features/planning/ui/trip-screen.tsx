@@ -442,15 +442,15 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
               </button>
             </Hanging>
           </div>
-          <div className="mt-5 flex flex-1 flex-col rounded-t-panel bg-surface">
-            <div className="mx-auto flex w-full max-w-[37.5rem] flex-1 flex-col gap-5 px-4 pt-5">
+          <div className="mt-4 flex flex-1 flex-col rounded-t-panel bg-surface">
+            <div className="mx-auto flex w-full max-w-[37.5rem] flex-1 flex-col gap-3.5 px-4 pt-4">
               {to === null && (
                 <section>
                   <h2 className="mb-2 font-semibold">ตัวอย่างปลายทาง</h2>
                   <ul className="flex flex-wrap gap-2">
                     {EXAMPLES.map((name) => (
                       <li key={name}>
-                        <button type="button" onClick={() => void pickExample(name)} className="button-soft">
+                        <button type="button" onClick={() => void pickExample(name)} className="button-soft chip">
                           {name}
                         </button>
                       </li>
@@ -470,12 +470,10 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
               {loading && <LookupBusy />}
               {broken?.status === 'failed' && <LookupFailed failure={broken.failure} onRetry={() => setAttempt(attempt + 1)} />}
               {(broken?.status === 'no-route' || broken?.status === 'too-far-from-road') && <Caution alert>{`ไม่มีเส้นทางขับรถ${broken === outbound ? `ไป${names.to}` : `กลับ${names.from}`}`}</Caution>}
-              {views.length > 0 && <RouteChoice routes={views} selected={routeAt} ends={ends} mapStyleUrl={wide || mapFailed ? null : mapStyleUrl} onSelect={chooseRoute} />}
               {legs && (
                 <>
-                  {notices}
                   {text && (
-                    <output className={`sign m-1 flex items-center gap-3 p-3 leading-snug ${answerBoard(text.tone)}`}>
+                    <output className={`sign m-1 flex items-center gap-3 px-3 py-2 leading-snug ${answerBoard(text.tone)}`}>
                       <AnswerMark tone={text.tone} />
                       <span className="min-w-0 flex-1">
                         <span className="block text-title font-semibold">{text.title}</span>
@@ -484,16 +482,22 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
                       </span>
                     </output>
                   )}
-                  <p className="text-muted">{`รวม ${totalKm(legs)} กม.`}</p>
-                  <Credits battery={view !== null} climbM={climbM} />
+                  {notices}
                 </>
               )}
-              <button type="button" onClick={() => open({ kind: 'about' })} className="flex min-h-11 items-center gap-2 self-start text-left text-info underline">
-                <Info aria-hidden size={20} className="shrink-0" />
+              {views.length > 0 && <RouteChoice routes={views} selected={routeAt} ends={ends} mapStyleUrl={wide || mapFailed ? null : mapStyleUrl} onSelect={chooseRoute} />}
+              {legs && (
+                <div>
+                  {round && <p className="text-note text-muted">{`ไปและกลับรวม ${totalKm(legs)} กม.`}</p>}
+                  <Credits battery={view !== null} climbM={climbM} />
+                </div>
+              )}
+              <button type="button" onClick={() => open({ kind: 'about' })} className="flex min-h-11 items-center gap-2 self-start text-left text-note text-info underline">
+                <Info aria-hidden size={16} className="shrink-0" />
                 เว็บนี้ทำงานยังไง และข้อมูลมาจากไหน
               </button>
               {nextStep && (
-                <div className="sticky bottom-0 -mx-4 mt-auto bg-linear-to-t from-surface from-80% px-4 pt-4 pb-5">
+                <div className="sticky bottom-0 -mx-4 mt-auto bg-linear-to-t from-surface from-80% px-4 pt-3 pb-4">
                   <button ref={planButton} type="button" onClick={() => (nextStep === 'plan' ? openPlan() : nextStep === 'car' ? goTab('car') : open({ kind: nextStep }))} className="button-main">
                     {nextStep === 'plan' && view?.stops.length === 0 ? 'ดูแผนการเดินทาง' : NEXT_LABELS[nextStep]}
                     {nextStep === 'plan' && <ArrowRight aria-hidden size={24} strokeWidth={3} />}
