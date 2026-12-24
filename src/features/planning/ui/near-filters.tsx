@@ -25,7 +25,7 @@ export function NearChips({ filter, connector, canReach, onChange, onOpen }: Com
   const active = activeFilters(filter)
   return (
     <>
-      <button type="button" onClick={onOpen} className={`button-soft shrink-0 ${active > 0 ? 'bg-caution!' : ''}`}>
+      <button type="button" onClick={onOpen} className={`button-soft chip shrink-0 ${active > 0 ? 'bg-caution!' : ''}`}>
         <SlidersHorizontal aria-hidden size={20} />
         {`ตัวกรอง${active > 0 ? ` ${active}` : ''}`}
       </button>
@@ -84,7 +84,7 @@ export function NearFilterSheet({ filter, connector, canReach, brands, left, onC
             <FilterToggle key={id} label={`${name} ${stations.toLocaleString('th-TH')}`} checked={filter.brands.includes(id)} onChange={(on) => onChange({ ...filter, brands: toggle(filter.brands, id, on) })} />
           ))}
           {!allBrands && brands.length > FIRST_BRANDS && (
-            <button type="button" onClick={() => setAllBrands(true)} className="button-soft">
+            <button type="button" onClick={() => setAllBrands(true)} className="button-soft chip">
               {`ดูทั้งหมด ${brands.length} เจ้า`}
             </button>
           )}

@@ -270,7 +270,7 @@ export function TripMap({ stations, connector, styleUrl, ends, me, nearby, reach
         </Marker>
       )}
       {!picking && nearby && (
-        <ul aria-label="ขอบหมุด" className="absolute bottom-7 left-2 rounded-control border-3 border-ink bg-surface px-3 py-1.5 text-note">
+        <ul aria-label="ขอบหมุด" className="absolute bottom-7 left-2 rounded-control border-[1.5px] border-ink bg-surface px-3 py-1.5 text-note">
           <li className="flex items-center gap-2">
             <span aria-hidden className="size-4 rounded border-2 border-sign" />
             ยืนยันแล้ว
@@ -282,7 +282,7 @@ export function TripMap({ stations, connector, styleUrl, ends, me, nearby, reach
         </ul>
       )}
       {track && !nearby && (
-        <ul aria-label="สีของเส้นทาง" className="absolute bottom-7 left-2 rounded-control border-3 border-ink bg-surface px-3 py-1.5 text-note">
+        <ul aria-label="สีของเส้นทาง" className="absolute bottom-7 left-2 rounded-control border-[1.5px] border-ink bg-surface px-3 py-1.5 text-note">
           {legend.map(({ name, color: line }) => (
             <li key={name} className="flex items-center gap-2">
               <span aria-hidden className={`h-1.5 w-6 rounded-full ${line}`} />

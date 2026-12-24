@@ -434,7 +434,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
           <h1 className="sr-only">จะไปไหน</h1>
           <div aria-hidden className="gantry" />
           <div className="mx-auto w-full max-w-[37.5rem]">
-            <Hanging swing={`${from?.at.join()} ${to?.at.join()}`} className="divide-y-3 divide-surface">
+            <Hanging swing={`${from?.at.join()} ${to?.at.join()}`} className="divide-y-2 divide-surface">
               <PlaceField end="from" place={from} onOpen={() => open({ kind: 'from' })} />
               <PlaceField end="to" place={to} onOpen={() => open({ kind: 'to' })} />
               <button type="button" aria-label="สลับต้นทางกับปลายทาง" disabled={from === null && to === null} onClick={() => dispatch({ type: 'swap' })} className="button-round absolute top-1/2 right-2.5 -translate-y-1/2 border-surface! bg-surface text-sign disabled:opacity-60">
@@ -551,7 +551,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
       {mapUsed && !mapFailed && (
         <div className="shell-map" inert={!mapVisible}>
           {picking && (
-            <div className="absolute inset-x-0 top-0 z-2 grid gap-3 border-b-3 border-ink bg-surface px-4 py-3">
+            <div className="absolute inset-x-0 top-0 z-2 grid gap-3 border-b-[1.5px] border-ink bg-surface px-4 py-3">
               <output className="font-medium">
                 {spot ? 'แตะที่อื่นเพื่อเปลี่ยน' : `แตะแผนที่เพื่อเลือก${PICK_NAMES[picking]}`}
                 <span className="block text-note text-muted">ซูมเข้าก่อนแตะ จุดจะแม่นขึ้น</span>
@@ -569,7 +569,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
           {tab === 'near' && picking === null && !wide && <div className="absolute inset-x-0 top-0 z-2 flex gap-2 overflow-x-auto px-3 py-2.5 [scrollbar-width:none]">{chips}</div>}
           {tab === 'near' && picking === null && !wide && (here !== null || locating.status === 'busy') && (
             <button type="button" onClick={findHere} disabled={locating.status === 'busy'} aria-label="หาตำแหน่งของฉันใหม่" className="button-round absolute right-3 bottom-8 z-2 bg-surface disabled:opacity-60">
-              <LocateFixed aria-hidden size={26} />
+              <LocateFixed aria-hidden size={22} />
             </button>
           )}
           <ErrorBoundary onError={failMap}>

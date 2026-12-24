@@ -13,7 +13,7 @@ export function PlaceCard({ station: s }: { station: MapStation }) {
   return (
     <>
       {s.place && Icon && (
-        <div className={`flex items-center gap-3 rounded-[0.875rem] border-3 p-2.5 ${open ? 'border-sign' : 'border-line'}`}>
+        <div className={`flex items-center gap-3 rounded-[0.875rem] border-[1.5px] p-2.5 ${open ? 'border-sign' : 'border-line'}`}>
           <span aria-hidden className={`grid size-11 shrink-0 place-items-center rounded-[0.7rem] text-surface ${open ? 'bg-sign' : 'bg-muted'}`}>
             <Icon size={25} />
           </span>

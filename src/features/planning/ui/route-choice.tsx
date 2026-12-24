@@ -23,7 +23,7 @@ export function RouteChoice({ routes, selected, ends, mapStyleUrl, onSelect }: P
     <fieldset className="min-w-0">
       <legend className="mb-2 text-lead font-semibold">{only ? 'เส้นทาง' : 'ไปทางไหน'}</legend>
       {mapStyleUrl !== null && !mapFailed && (
-        <div className="route-map mb-2.5 h-72 overflow-hidden rounded-[0.875rem] border-3 border-ink bg-ground">
+        <div className="route-map mb-2.5 h-72 overflow-hidden rounded-[0.875rem] border-[1.5px] border-ink bg-ground">
           <ErrorBoundary onError={() => setMapFailed(true)}>
             <Suspense>
               <RouteMap styleUrl={mapStyleUrl} routes={routes} selected={selected} ends={ends} onSelect={onSelect} onFail={() => setMapFailed(true)} />
@@ -32,13 +32,13 @@ export function RouteChoice({ routes, selected, ends, mapStyleUrl, onSelect }: P
         </div>
       )}
       {only ? (
-        <div className="rounded-[0.875rem] border-3 border-line p-3">
+        <div className="rounded-[0.875rem] border-[1.5px] border-line p-3">
           <RouteFacts view={only} other={null} />
         </div>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(9.5rem,100%),1fr))] gap-2.5">
           {routes.map((view, i) => (
-            <label key={view.label} className="group cursor-pointer rounded-[0.875rem] border-3 border-line p-3 has-checked:border-sign has-checked:bg-sign has-checked:text-surface has-focus-visible:outline-4 has-focus-visible:outline-offset-3 has-focus-visible:outline-ink">
+            <label key={view.label} className="group cursor-pointer rounded-[0.875rem] border-[1.5px] border-line p-3 has-checked:border-sign has-checked:bg-sign has-checked:text-surface has-focus-visible:outline-4 has-focus-visible:outline-offset-3 has-focus-visible:outline-ink">
               <input type="radio" name="route" checked={i === selected} onChange={() => onSelect(i)} className="sr-only" />
               <RouteFacts view={view} other={routes[1 - i]?.charging ?? null} />
             </label>

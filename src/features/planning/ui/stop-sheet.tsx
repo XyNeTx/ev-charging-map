@@ -56,12 +56,12 @@ export function StopSheet({ trip, point, arrive, chargeTo, maxDcKw, apps, onChar
         <dl className="flex flex-wrap gap-2.5 text-center">
           <div className="flex-[1_1_8rem] rounded-[0.875rem] bg-ground p-2.5">
             <dt>มาถึงแบตเหลือ</dt>
-            <dd className={`text-[2.5rem] leading-tight font-bold ${reachable && arrive >= trip.reservePercent ? '' : 'text-danger'}`}>{percentText(arrive)}</dd>
+            <dd className={`text-[1.875rem] leading-tight font-bold ${reachable && arrive >= trip.reservePercent ? '' : 'text-danger'}`}>{percentText(arrive)}</dd>
           </div>
           {chargeTo !== null && reachable && (
             <div className="flex-[1_1_8rem] rounded-[0.875rem] bg-ground p-2.5">
               <dt>ชาร์จให้ถึง</dt>
-              <dd className="text-[2.5rem] leading-tight font-bold">{shownPercent(Math.max(chargeTo, arrive))}%</dd>
+              <dd className="text-[1.875rem] leading-tight font-bold">{shownPercent(Math.max(chargeTo, arrive))}%</dd>
             </div>
           )}
         </dl>
@@ -92,7 +92,7 @@ export function StopSheet({ trip, point, arrive, chargeTo, maxDcKw, apps, onChar
           <section>
             <h3 className="text-lead font-semibold">ถ้าชาร์จที่นี่ไม่ได้</h3>
             {fallback.risky ? (
-              <div className="mt-1 flex items-center gap-3 rounded-control border-3 border-danger px-3 py-2">
+              <div className="mt-1 flex items-center gap-3 rounded-control border-[1.5px] border-danger px-3 py-2">
                 <span className="text-title">
                   <Diamond tone="danger">!</Diamond>
                 </span>

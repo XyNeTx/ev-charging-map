@@ -11,7 +11,7 @@ const TABS: readonly { tab: Tab; label: string; Icon: LucideIcon }[] = [
 /** จอเล็กอยู่ล่าง จอกว้างเป็นแถบซ้าย */
 export function NavBar({ tab, onTab, onAbout }: { tab: Tab; onTab: (tab: Tab) => void; onAbout: () => void }) {
   return (
-    <nav aria-label="เมนูหลัก" className="flex-none border-t-3 border-ink bg-surface px-1.5 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))] lg:w-26 lg:overflow-y-auto lg:border-t-0 lg:border-r-3 lg:px-2 lg:py-4">
+    <nav aria-label="เมนูหลัก" className="flex-none border-t-[1.5px] border-ink bg-surface px-1.5 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))] lg:w-26 lg:overflow-y-auto lg:border-t-0 lg:border-r-[1.5px] lg:px-2 lg:py-4">
       <ul className="flex lg:min-h-full lg:flex-col lg:gap-2">
         {TABS.map(({ tab: id, label, Icon }) => (
           <li key={id} className="min-w-0 flex-1 lg:flex-none">
@@ -28,8 +28,8 @@ export function NavBar({ tab, onTab, onAbout }: { tab: Tab; onTab: (tab: Tab) =>
 
 const Item = ({ label, Icon, current, onClick }: { label: string; Icon: LucideIcon; current: boolean; onClick: () => void }) => (
   <button type="button" onClick={onClick} aria-current={current ? 'page' : undefined} className="group grid w-full justify-items-center gap-0.5 rounded-control py-1 text-note leading-tight font-medium aria-[current=page]:font-bold">
-    <span className="grid h-8.5 w-16 max-w-full place-items-center rounded-xl group-aria-[current=page]:bg-ink group-aria-[current=page]:text-surface">
-      <Icon aria-hidden size={24} strokeWidth={2.25} />
+    <span className="grid h-7.5 w-14 max-w-full place-items-center rounded-xl group-aria-[current=page]:bg-ink group-aria-[current=page]:text-surface">
+      <Icon aria-hidden size={20} strokeWidth={2.25} />
     </span>
     {label}
   </button>

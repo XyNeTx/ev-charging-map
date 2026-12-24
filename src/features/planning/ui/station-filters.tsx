@@ -10,9 +10,9 @@ const TOGGLES = [
 type ToggleProps = { label: string; checked: boolean; onChange: (checked: boolean) => void }
 
 /** เครื่องหมายถูกบอกว่าเลือกอยู่ ไม่ใช้สีอย่างเดียว */
-const Mark = () => <Check aria-hidden size={18} strokeWidth={3} className="hidden shrink-0 group-has-checked:block" />
+const Mark = () => <Check aria-hidden size={16} strokeWidth={3} className="hidden shrink-0 group-has-checked:block" />
 
-const CHIP = 'group button-soft max-w-full shrink-0 cursor-pointer has-checked:bg-caution has-focus-visible:outline-4 has-focus-visible:outline-offset-3'
+const CHIP = 'group button-soft chip max-w-full shrink-0 cursor-pointer has-checked:bg-caution has-focus-visible:outline-4 has-focus-visible:outline-offset-3'
 
 export const FilterToggle = ({ label, checked, onChange }: ToggleProps) => (
   <label className={CHIP}>

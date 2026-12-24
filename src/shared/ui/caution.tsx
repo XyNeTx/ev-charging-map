@@ -14,7 +14,7 @@ export function Diamond({ tone = 'caution', children }: { tone?: keyof typeof TO
 
 export function Caution({ alert = false, children }: { alert?: boolean; children: ReactNode }) {
   return (
-    <div role={alert ? 'alert' : undefined} className="flex items-center gap-3 rounded-control border-3 border-caution bg-caution-tint px-3 py-2 text-ink">
+    <div role={alert ? 'alert' : undefined} className="flex items-center gap-3 rounded-control border-[1.5px] border-caution bg-caution-tint px-3 py-2 text-ink">
       <span className="text-title">
         <Diamond>!</Diamond>
       </span>

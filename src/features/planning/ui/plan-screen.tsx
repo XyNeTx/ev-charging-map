@@ -125,7 +125,7 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
         <div className="mx-auto max-w-[37.5rem]">
           <Hanging swing={sentence} className={`flex items-center gap-2.5 p-2.5 ${answerBoard(text.tone)}`}>
             <button type="button" onClick={onBack} aria-label="กลับไปแก้ทริป" className="button-round">
-              <ChevronLeft aria-hidden size={26} />
+              <ChevronLeft aria-hidden size={22} />
             </button>
             <AnswerMark tone={text.tone} />
             <div className="min-w-0 flex-1 leading-snug">
@@ -162,10 +162,10 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
             วางแผนใหม่จากตรงนี้
           </button>
           <button type="button" aria-label="การ์ดก่อนหน้า" disabled={card === 0} onClick={() => goTo(card - 1)} className="button-round absolute bottom-6 left-3 bg-surface disabled:opacity-40">
-            <ChevronLeft aria-hidden size={26} />
+            <ChevronLeft aria-hidden size={22} />
           </button>
           <button type="button" aria-label="การ์ดถัดไป" disabled={card >= last} onClick={() => goTo(card + 1)} className="button-round absolute right-3 bottom-6 bg-surface disabled:opacity-40">
-            <ChevronRight aria-hidden size={26} />
+            <ChevronRight aria-hidden size={22} />
           </button>
         </div>
         <ol ref={reel} onScroll={onScroll} aria-label="แผนการเดินทาง" className="reel mx-auto w-full max-w-[37.5rem]">
@@ -254,11 +254,11 @@ function Strip({ kms, stops, names, card, onPick }: StripProps) {
   )
 }
 
-const Badge = ({ children }: { children: number }) => <span className="grid size-[1.9rem] shrink-0 place-items-center rounded-full bg-surface text-base font-bold text-ink">{children}</span>
+const Badge = ({ children }: { children: number }) => <span className="grid size-6 shrink-0 place-items-center rounded-full bg-surface text-note font-bold text-ink">{children}</span>
 
 const Milestone = ({ km }: { km: number }) => (
   <p className="milestone text-ink">
-    ขับ <span className="block text-[1.625rem] font-bold">{km.toFixed(0)}</span> กม.
+    ขับ <span className="block text-[1.25rem] font-bold">{km.toFixed(0)}</span> กม.
   </p>
 )
 
@@ -331,7 +331,7 @@ function LegInfo({ trip, segment, turnName, onOthers }: LegInfoProps) {
         </button>
       )}
       {segment.turn && (
-        <p className="flex items-center gap-3 rounded-[0.875rem] border-3 border-surface bg-info px-4 py-2.5 font-medium text-surface">
+        <p className="flex items-center gap-3 rounded-[0.875rem] border-[1.5px] border-surface bg-info px-4 py-2.5 font-medium text-surface">
           <Undo2 aria-hidden size={28} strokeWidth={3} className="shrink-0 -rotate-90" />
           {segment.turn.arrive !== null && segment.turn.arrive > 0 ? `ถึง${turnName} แบตเหลือ ${percentText(segment.turn.arrive)} แล้วกลับ` : `แบตไม่พอถึง${turnName}`}
         </p>

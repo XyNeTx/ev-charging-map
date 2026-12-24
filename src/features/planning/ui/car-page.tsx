@@ -92,7 +92,7 @@ export function CarPage({ car, vehicles, onSave }: Props) {
         <fieldset>
           <legend className="sr-only">เลือกรถ</legend>
           {[...vehicles.map((v) => ({ id: v.id, name: v.name })), { id: OTHER, name: 'รถรุ่นอื่น' }].map(({ id, name }) => (
-            <label key={id} className="mb-2 flex min-h-14 cursor-pointer items-center gap-3 rounded-control border-3 border-line px-4 py-2 has-checked:border-sign has-checked:bg-sign/10">
+            <label key={id} className="mb-2 flex min-h-12 cursor-pointer items-center gap-3 rounded-control border-[1.5px] border-line px-4 py-2 has-checked:border-sign has-checked:bg-sign/10">
               <input
                 type="radio"
                 name="choice"
@@ -101,7 +101,7 @@ export function CarPage({ car, vehicles, onSave }: Props) {
                   setChoice(id)
                   setErrors({})
                 }}
-                className="size-6 shrink-0 accent-sign"
+                className="size-5 shrink-0 accent-sign"
               />
               {name}
             </label>
@@ -116,7 +116,7 @@ export function CarPage({ car, vehicles, onSave }: Props) {
           {connector('dcConnector', 'หัวชาร์จเร็ว (DC)', DC, 'เลือกหัวชาร์จ', 'รถใหม่ในไทยส่วนใหญ่เป็น CCS2')}
           {number('fullRangeKm', 'ชาร์จเต็มแล้ววิ่งได้จริงกี่ กม.', 'ดูจากหน้าจอรถตอนแบตเต็ม วิ่งจริงมักได้น้อยกว่าโฆษณา ไม่แน่ใจให้ใส่น้อยไว้ก่อน')}
           {number('reservePercent', 'อยากให้แบตเหลืออย่างน้อยกี่ %', 'เราจะหาจุดชาร์จก่อนแบตต่ำกว่านี้')}
-          <details className="rounded-control border-3 border-line px-4">
+          <details className="rounded-control border-[1.5px] border-line px-4">
             <summary className="flex min-h-13 cursor-pointer items-center justify-between font-medium">
               ข้อมูลเพิ่มเติม ไม่รู้ข้ามได้
               <ChevronDown aria-hidden size={22} />

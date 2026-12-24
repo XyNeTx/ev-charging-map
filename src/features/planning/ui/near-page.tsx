@@ -63,14 +63,14 @@ export function NearPage({ mode, here, locating, car, startPercent, now, station
     </p>
   )
   return (
-    <main className={`bg-surface ${mode === 'map' ? 'border-t-3 border-ink' : 'min-h-full'}`}>
+    <main className={`bg-surface ${mode === 'map' ? 'border-t-[1.5px] border-ink' : 'min-h-full'}`}>
       {mode === 'map' ? (
         <h1 className="sr-only">จุดชาร์จใกล้ฉัน</h1>
       ) : (
         <div className="flex items-center gap-3 bg-sign px-4 py-3 text-surface [--focus:var(--color-surface)]">
           {mode === 'list' && onMap && (
             <button type="button" onClick={onMap} aria-label="กลับไปแผนที่" className="button-round">
-              <ChevronLeft aria-hidden size={26} />
+              <ChevronLeft aria-hidden size={22} />
             </button>
           )}
           <h1 className="text-title font-semibold">จุดชาร์จใกล้ฉัน</h1>

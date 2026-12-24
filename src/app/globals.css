@@ -20,13 +20,13 @@
   /* ระยะห่างเป็น px เพื่อให้ขยายเฉพาะตัวอักษร ตัวใหญ่บนป้ายมีเพดานตามความกว้างจอ ไม่ให้คำแตก */
   --spacing: 4px;
   --font-sans: var(--font-kanit), sans-serif;
-  --text-city: min(1.8125rem, 11vw);
+  --text-city: min(1.375rem, 9vw);
   --text-city--line-height: 1.2;
-  --text-title: min(1.4375rem, 9vw);
+  --text-title: min(1.1875rem, 8vw);
   --text-title--line-height: 1.25;
-  --text-lead: 1.125rem;
+  --text-lead: 1rem;
   --text-lead--line-height: 1.35;
-  --text-note: 0.875rem;
+  --text-note: 0.8125rem;
   --text-note--line-height: 1.4;
   --radius-panel: 1.5rem;
   --radius-sign: 1rem;
@@ -36,6 +36,7 @@
 
 @layer base {
   body {
+    font-size: 0.9375rem;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
@@ -56,14 +57,14 @@
     justify-content: center;
     gap: 10px;
     width: 100%;
-    min-height: 60px;
-    padding: 8px 16px;
-    border: 4px solid var(--color-ink);
+    min-height: 52px;
+    padding: 6px 16px;
+    border: 3px solid var(--color-ink);
     border-radius: 0.875rem;
     background: var(--color-caution);
     color: var(--color-ink);
-    box-shadow: 0 6px 0 var(--color-ink);
-    font-size: 1.25rem;
+    box-shadow: 0 4px 0 var(--color-ink);
+    font-size: 1.0625rem;
     font-weight: 700;
     line-height: 1.3;
     text-align: center;
@@ -73,7 +74,7 @@
       filter 120ms var(--ease-main);
   }
   .button-main:active {
-    translate: 0 5px;
+    translate: 0 3px;
     box-shadow: 0 1px 0 var(--color-ink);
   }
   .button-soft {
@@ -81,9 +82,9 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    min-height: 48px;
-    padding: 4px 16px;
-    border: 3px solid;
+    min-height: 44px;
+    padding: 4px 14px;
+    border: 1.5px solid;
     border-radius: var(--radius-control);
     font-weight: 500;
     line-height: 1.3;
@@ -93,13 +94,24 @@
   .button-soft:not(.sign *) {
     background: var(--color-surface);
   }
+  /* ชิปตัวกรอง เห็นสูง 36 แต่แตะได้ 44 */
+  .chip {
+    position: relative;
+    min-height: 36px;
+    padding: 2px 12px;
+  }
+  .chip::after {
+    content: "";
+    position: absolute;
+    inset: -5.5px 0;
+  }
   .button-round {
     display: grid;
     flex: none;
     place-items: center;
-    width: 48px;
-    height: 48px;
-    border: 3px solid;
+    width: 44px;
+    height: 44px;
+    border: 1.5px solid;
     border-radius: 50%;
   }
   .button-main:hover,
@@ -110,12 +122,13 @@
   .field {
     display: block;
     width: 100%;
-    min-height: 56px;
-    padding: 0 14px;
-    border: 3px solid var(--color-ink);
+    min-height: 48px;
+    padding: 0 12px;
+    border: 1.5px solid var(--color-ink);
     border-radius: var(--radius-control);
     background: var(--color-surface);
-    font-size: 1.0625rem;
+    /* ต่ำกว่า 16px แล้ว iPhone ซูมจอเองตอนพิมพ์ */
+    font-size: max(1rem, 16px);
   }
   .field[aria-invalid="true"] {
     border-color: var(--color-danger);
@@ -165,23 +178,23 @@
   }
   /* คานเหล็กกับป้ายที่แขวนอยู่ */
   .gantry {
-    height: 18px;
+    height: 10px;
     background:
       repeating-linear-gradient(90deg, transparent 0 26px, #5e646a 26px 28px),
       linear-gradient(#eef0f2, #9fa5ab 60%, #7b8187);
   }
   .hanging {
     position: relative;
-    margin-top: 20px;
+    margin-top: 14px;
     transform-origin: 50% -40px;
   }
   .hanging::before {
     content: "";
     position: absolute;
-    top: -26px;
+    top: -18px;
     right: 18%;
     left: 18%;
-    height: 32px;
+    height: 24px;
     border: solid #7b8187;
     border-width: 0 7px;
   }
@@ -195,9 +208,9 @@
 
   /* เลนสำหรับตั้งแบต ปุ่มลากของ browser กว้างเท่ารถ เพื่อให้รถอยู่ใต้นิ้วพอดี */
   .lane {
-    --car: 76px;
+    --car: 58px;
     position: relative;
-    height: 66px;
+    height: 48px;
     overflow: hidden;
     border-radius: var(--radius-control);
     background:
@@ -221,12 +234,12 @@
   }
   .lane input::-webkit-slider-thumb {
     width: var(--car);
-    height: 66px;
+    height: 48px;
     appearance: none;
   }
   .lane input::-moz-range-thumb {
     width: var(--car);
-    height: 66px;
+    height: 48px;
     border: 0;
   }
   .hazard {
@@ -253,20 +266,20 @@
 
   .milestone {
     flex: none;
-    width: 5.25rem;
+    width: 4rem;
     overflow: hidden;
-    border-radius: 2.625rem 2.625rem 5px 5px;
-    padding-bottom: 6px;
+    border-radius: 2rem 2rem 5px 5px;
+    padding-bottom: 4px;
     background: linear-gradient(100deg, #fff 70%, #d9dcdf 70%);
     box-shadow: 0 5px 0 #8d9297;
-    font-size: 0.875rem;
+    font-size: 0.75rem;
     line-height: 1.15;
     text-align: center;
   }
   .milestone::before {
     content: "";
     display: block;
-    height: 18px;
+    height: 12px;
     background: linear-gradient(100deg, var(--color-danger) 70%, #a91d13 70%);
   }
   .flap {
@@ -274,9 +287,9 @@
     border-radius: 8px;
     background: linear-gradient(#23272c 49%, #0c0e10 49% 51%, #1b1f23 51%);
     color: #fff;
-    font-size: min(1.875rem, 9vw);
+    font-size: min(1.625rem, 8vw);
     font-weight: 600;
-    line-height: 1.6;
+    line-height: 1.5;
     animation: flap 320ms;
   }
 

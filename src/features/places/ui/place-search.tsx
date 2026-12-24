@@ -39,8 +39,8 @@ const ICONS: readonly (readonly [RegExp, LucideIcon])[] = [
 function PlaceIcon({ detail }: { detail: string }) {
   const Icon = ICONS.find(([kind]) => kind.test(detail))?.[1] ?? MapPin
   return (
-    <span aria-hidden className="m-0.5 grid size-11 shrink-0 place-items-center rounded-lg border-2 border-surface bg-info text-title font-bold text-surface outline-2 outline-info">
-      {detail.startsWith('โรงพยาบาล') ? 'H' : <Icon size={24} />}
+    <span aria-hidden className="m-0.5 grid size-9 shrink-0 place-items-center rounded-lg border-2 border-surface bg-info text-title font-bold text-surface outline-2 outline-info">
+      {detail.startsWith('โรงพยาบาล') ? 'H' : <Icon size={19} />}
     </span>
   )
 }
@@ -137,7 +137,7 @@ export function PlaceSearch({ title, loadIndex, searchElsewhere, onPick, onPickO
       <ul ref={list} aria-label="ผลการค้นหา" className="mt-3 divide-y divide-line">
         {results.map((place) => (
           <li key={`${place.name} ${place.detail} ${place.at.join()}`}>
-            <button type="button" onClick={() => onPick(place)} onKeyDown={onArrow} className="flex w-full items-center gap-3 rounded-control py-2.5 text-left hover:bg-ground">
+            <button type="button" onClick={() => onPick(place)} onKeyDown={onArrow} className="flex w-full items-center gap-3 rounded-control py-2 text-left hover:bg-ground">
               <PlaceIcon detail={place.detail} />
               <span className="min-w-0 flex-1">
                 <span className="block font-medium">{place.name}</span>

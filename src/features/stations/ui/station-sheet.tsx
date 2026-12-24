@@ -55,6 +55,6 @@ export function StationSheet({ station, connector, maxDcKw, apps, onClose, child
 const Figure = ({ name, children }: { name: string; children: string }) => (
   <div className="flex-[1_1_8rem] rounded-[0.875rem] bg-ground p-2.5">
     <dt>{name}</dt>
-    <dd className="text-[1.75rem] leading-tight font-bold">{children}</dd>
+    <dd className="text-[1.25rem] leading-tight font-bold">{children}</dd>
   </div>
 )
