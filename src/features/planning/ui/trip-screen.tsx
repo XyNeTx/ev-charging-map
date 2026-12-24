@@ -22,6 +22,7 @@ import { StationSheet } from '../../stations/ui/station-sheet.tsx'
 import { carSettingsSchema, withModelSlope, type CarSettings } from '../application/car-settings.ts'
 import { placeStop, removeStop, replanRest, setChargeTo, toRefs } from '../application/plan-edit.ts'
 import { estimateNear, reachFrom, type FindNear, type Near } from '../application/near.ts'
+import { activeFilters, brandChoices, filterStations, NO_NEAR_FILTER } from '../application/near-filter.ts'
 import { routeParts, stationDots, stopPins } from '../application/map-view.ts'
 import { answerOf, segmentsOf, type Segment } from '../application/plan-view.ts'
 import type { FindClimbs } from '../application/route-climbs.ts'
@@ -36,6 +37,7 @@ import { AboutSheet } from './about-sheet.tsx'
 import { CarPage } from './car-page.tsx'
 import { ChangeSheet } from './change-sheet.tsx'
 import { NavBar, type Tab } from './nav-bar.tsx'
+import { NearChips, NearFilterSheet } from './near-filters.tsx'
 import { NearPage } from './near-page.tsx'
 import { NearStation } from './near-station.tsx'
 import { OthersSheet } from './others-sheet.tsx'
@@ -74,7 +76,7 @@ type Props = {
 type PickEnd = 'from' | 'to' | 'near'
 type PickOverlay = { kind: 'pick'; end: PickEnd } | { kind: 'pick'; end: 'replan'; ask: ReplanAsk }
 /** อันล่างสุดเป็น trip หรือ car = เมนูนั้น นอกนั้นคือใกล้ฉันซึ่งเป็นหน้าแรก */
-type Overlay = { kind: 'trip' | 'car' | 'near-list' | 'from' | 'to' | 'plan' | 'map' | 'about' | 'replan' } | { kind: 'near-station'; near: Near } | { kind: 'info'; station: MapStation } | PickOverlay | { kind: 'change'; index: number } | { kind: 'others'; index: number } | { kind: 'station'; point: OnRoute }
+type Overlay = { kind: 'trip' | 'car' | 'near-list' | 'near-filter' | 'from' | 'to' | 'plan' | 'map' | 'about' | 'replan' } | { kind: 'near-station'; near: Near } | { kind: 'info'; station: MapStation } | PickOverlay | { kind: 'change'; index: number } | { kind: 'others'; index: number } | { kind: 'station'; point: OnRoute }
 
 const FORM_KEY = 'trip'
 const CAR_KEY = 'car'
@@ -232,7 +234,14 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
   }
 
   const { here, locating, find: findHere, pickAt: pickHere } = useHere(locate, locationGranted)
-  const reach = useMemo(() => (here && car ? reachFrom(here.at, stations, car.dcConnector, { startPercent, reservePercent: car.reservePercent, kmPerPercent: car.kmPerPercent }) : null), [here, car, stations, startPercent])
+  const [nearFilter, setNearFilter] = useState(NO_NEAR_FILTER)
+  const connector = car?.dcConnector ?? null
+  const nearStations = useMemo(() => filterStations(stations, nearFilter, connector), [stations, nearFilter, connector])
+  const brands = useMemo(() => brandChoices(stations), [stations])
+  const reach = useMemo(() => (here && car ? reachFrom(here.at, nearStations, car.dcConnector, { startPercent, reservePercent: car.reservePercent, kmPerPercent: car.kmPerPercent }) : null), [here, car, nearStations, startPercent])
+  const nearShown = nearFilter.reachable && reach ? reach.inside : nearStations
+  const filterProps = { filter: nearFilter, connector, canReach: reach !== null, onChange: setNearFilter }
+  const chips = <NearChips {...filterProps} onOpen={() => open({ kind: 'near-filter' })} />
   /** ชื่อจากอำเภอใกล้สุด โหลดรายชื่อไม่ได้ก็ยังใช้พิกัดได้ */
   const areaOf = (at: LngLat) =>
     loadPlaces().then(
@@ -346,7 +355,10 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
             car={car}
             startPercent={startPercent}
             now={now}
-            stations={stations}
+            stations={nearStations}
+            chips={chips}
+            onlyReachable={nearFilter.reachable}
+            filtered={activeFilters(nearFilter) > 0}
             reach={reach}
             findNear={nearby.findNear}
             notice={mapNotice}
@@ -515,6 +527,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
               </div>
             </div>
           )}
+          {tab === 'near' && picking === null && !wide && <div className="absolute inset-x-0 top-0 z-2 flex gap-2 overflow-x-auto px-3 py-2.5 [scrollbar-width:none]">{chips}</div>}
           {tab === 'near' && picking === null && !wide && (here !== null || locating.status === 'busy') && (
             <button type="button" onClick={findHere} disabled={locating.status === 'busy'} aria-label="หาตำแหน่งของฉันใหม่" className="button-round absolute right-3 bottom-8 z-2 bg-surface disabled:opacity-60">
               <LocateFixed aria-hidden size={26} />
@@ -523,7 +536,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
           <ErrorBoundary onError={failMap}>
             <Suspense>
               <TripMap
-                stations={stations}
+                stations={tab === 'near' ? nearShown : stations}
                 onOpenStation={openStation}
                 styleUrl={mapStyleUrl}
                 ends={shownEnds}
@@ -576,6 +589,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
           onClose={close}
         />
       )}
+      {top?.kind === 'near-filter' && <NearFilterSheet {...filterProps} brands={brands} left={nearShown.length} onClose={close} />}
       {top?.kind === 'about' && <AboutSheet reportUrl={reportUrl} onClose={close} />}
       {othersOf && view && (
         <OthersSheet

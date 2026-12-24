@@ -21,6 +21,8 @@ const DRIVE_MS = 1500
 const ZOOM_MS = 400
 /** เผื่อความสูงหมุดด้านบน และเครดิตกับคำอธิบายสีด้านล่าง */
 const PADDING = { top: 64, left: 40, right: 40, bottom: 112 }
+/** หน้าใกล้ฉันมีแถบตัวกรองลอยอยู่บนแผนที่ */
+const NEAR_PADDING = { ...PADDING, top: 84 }
 
 /** หน้าแผนเห็นทั้งเส้นทางก่อน หมุดทุกสถานีจึงขึ้นเมื่อซูมเข้าไปแล้ว */
 const PLAN_PINS_ZOOM = 8
@@ -133,8 +135,8 @@ export function TripMap({ stations, styleUrl, ends, me, nearby, reach, track, ch
     fitted.current = focusKey
     // เปิดจากที่ถูกบังอยู่ ขนาดเพิ่งเปลี่ยน
     map.current?.resize()
-    map.current?.fitBounds(focus, { padding: PADDING, maxZoom: 12, duration: reduced ? 0 : ZOOM_MS })
-  }, [ready, visible, focus, focusKey, reduced])
+    map.current?.fitBounds(focus, { padding: nearby ? NEAR_PADDING : PADDING, maxZoom: 12, duration: reduced ? 0 : ZOOM_MS })
+  }, [ready, visible, focus, focusKey, reduced, nearby])
 
   const car = planning && track && progress < 1 ? pointAtKm(track, shownKm) : null
   const legend = [
@@ -263,8 +265,8 @@ export function TripMap({ stations, styleUrl, ends, me, nearby, reach, track, ch
           </span>
         </Marker>
       )}
-      {!picking && !planning && (
-        <ul aria-label="ขอบหมุด" className="absolute top-2 left-2 rounded-control border-3 border-ink bg-surface px-3 py-1.5 text-note">
+      {!picking && nearby && (
+        <ul aria-label="ขอบหมุด" className="absolute bottom-7 left-2 rounded-control border-3 border-ink bg-surface px-3 py-1.5 text-note">
           <li className="flex items-center gap-2">
             <span aria-hidden className="size-4 rounded border-2 border-sign" />
             ยืนยันแล้ว

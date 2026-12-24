@@ -25,8 +25,8 @@ export type Reach = {
   km: number
   /** รัศมีเส้นตรงบนแผนที่ */
   radiusKm: number
-  /** จำนวนจุดในระยะ */
-  stations: number
+  /** จุดในระยะ */
+  inside: readonly MapStation[]
   /** ในนั้นมีกี่จุดที่รู้ว่าหัวตรงกับรถ */
   usable: number
 }
@@ -37,7 +37,7 @@ export function reachFrom(at: LngLat, stations: readonly MapStation[], connector
   const km = Math.max(0, (startPercent - reservePercent) * kmPerPercent)
   const radiusKm = straightKm(km)
   const inside = stations.filter((s) => distanceKm(at, placeOf(s)) <= radiusKm)
-  return { at, km, radiusKm, stations: inside.length, usable: inside.filter((s) => canUse(s, connector)).length }
+  return { at, km, radiusKm, inside, usable: inside.filter((s) => canUse(s, connector)).length }
 }
 
 export type Near = {

@@ -28,11 +28,12 @@ describe('แบตไปได้ถึงไหน', () => {
   const list = merged(at(10), at(60), at(61, { chargers: [] }), at(63))
   test('ระยะขับ 80 กม. เท่ากับเส้นตรงราว 61.5 กม. และนับเฉพาะจุดในนั้น', () => {
     const reach = reachFrom(HERE, list, 'CCS2', battery)
-    expect(reach).toMatchObject({ at: HERE, km: 80, stations: 3, usable: 2 })
+    expect(reach).toMatchObject({ at: HERE, km: 80, usable: 2 })
+    expect(keys(reach.inside)).toEqual(['k10', 'k60', 'k61'])
     expect(reach.radiusKm).toBeCloseTo(61.5, 1)
   })
   test('แบตเหลือไม่เกินที่อยากเผื่อไว้ ไปไหนไม่ได้โดยไม่ต่ำกว่านั้น', () => {
-    expect(reachFrom(HERE, list, 'CCS2', { ...battery, startPercent: 12 })).toMatchObject({ km: 0, radiusKm: 0, stations: 0 })
+    expect(reachFrom(HERE, list, 'CCS2', { ...battery, startPercent: 12 })).toMatchObject({ km: 0, radiusKm: 0, inside: [] })
   })
   test('วงบนแผนที่ห่างจากจุดกลางเท่ากันทุกทิศ เริ่มที่ทิศใต้ และปิดรูป', () => {
     const ring = circleAround(HERE, 62)

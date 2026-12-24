@@ -1,0 +1,77 @@
+import { brandOf, type BrandId } from '../../stations/domain/brand.ts'
+import type { MapStation } from '../../stations/domain/merge.ts'
+import type { Charger, Connector, Station } from '../../stations/domain/schema.ts'
+import { canUse, connectorUnknown, isOpen, matchingChargers } from '../../stations/domain/usable.ts'
+
+/** car = หัว DC ตรงกับรถ, unknown = ไม่รู้ชนิดหัว, ac = ชาร์จช้า */
+export type HeadKind = 'car' | 'unknown' | 'ac'
+export type PlaceKind = Extract<Station['placeType'], 'gas' | 'mall'>
+
+export type NearFilter = {
+  /** เฉพาะจุดที่แบตตอนนี้ไปถึง คิดแยกเพราะขึ้นกับตำแหน่งและแบต */
+  reachable: boolean
+  /** ว่าง = ทุกแบบ */
+  heads: readonly HeadKind[]
+  /** 0 = ไม่กรอง */
+  minKw: number
+  minHeads: number
+  brands: readonly BrandId[]
+  places: readonly PlaceKind[]
+  allDay: boolean
+  verified: boolean
+}
+
+export const NO_NEAR_FILTER: NearFilter = { reachable: false, heads: [], minKw: 0, minHeads: 0, brands: [], places: [], allDay: false, verified: false }
+
+/** จำนวนเรื่องที่กรองอยู่ */
+export const activeFilters = ({ reachable, heads, minKw, minHeads, brands, places, allDay, verified }: NearFilter) => [reachable, heads.length > 0, minKw > 0, minHeads > 0, brands.length > 0, places.length > 0, allDay, verified].filter(Boolean).length
+
+const isAc = (c: Charger) => c.type === 'AC'
+
+function hasKind(s: MapStation, kind: HeadKind, connector: Connector | null): boolean {
+  if (kind === 'car') return canUse(s, connector)
+  return isOpen(s) && (kind === 'unknown' ? connectorUnknown(s, connector) : s.chargers.some(isAc))
+}
+
+/** All the Places มีเฉพาะปั๊ม PTT และ Shell */
+const placeKind = (s: MapStation) => (s.verified ? s.station.placeType : s.from === 'alltheplaces' ? 'gas' : null)
+
+/** กรองทุกอย่างยกเว้น reachable ไม่รู้ค่าไหน = ไม่ผ่านตัวกรองของค่านั้น */
+export function filterStations(stations: readonly MapStation[], filter: NearFilter, connector: Connector | null): readonly MapStation[] {
+  const { heads, minKw, minHeads, brands, places, allDay, verified } = filter
+  if (activeFilters({ ...filter, reachable: false }) === 0) return stations
+  /** ความเร็วและจำนวนหัวดูจากหัวแบบที่เลือกไว้เท่านั้น */
+  const relevant = (s: MapStation) => (heads.length === 0 ? s.chargers : [...(heads.includes('car') ? matchingChargers(s, connector) : []), ...(heads.includes('ac') ? s.chargers.filter(isAc) : [])])
+  return stations.filter((s) => {
+    const place = placeKind(s)
+    return (
+      (heads.length === 0 || heads.some((kind) => hasKind(s, kind, connector))) &&
+      (minKw === 0 || relevant(s).some((c) => (c.kw ?? c.cabinetKw ?? 0) >= minKw)) &&
+      (minHeads === 0 || relevant(s).reduce((sum, c) => sum + (c.count ?? 0), 0) >= minHeads) &&
+      (brands.length === 0 || brands.includes(brandOf(s))) &&
+      (places.length === 0 || places.some((p) => p === place)) &&
+      (!allDay || (s.openHours?.includes('24/7') ?? false)) &&
+      (!verified || s.verified)
+    )
+  })
+}
+
+export type BrandChoice = { id: BrandId; name: string; stations: number }
+
+/** ผู้ให้บริการทุกเจ้าที่มีในข้อมูล เจ้าที่มีมากสุดก่อน ชื่อใช้คำที่พบบ่อยสุดของเจ้านั้น */
+export function brandChoices(stations: readonly MapStation[]): BrandChoice[] {
+  const brands = new Map<BrandId, Map<string, number>>()
+  for (const s of stations) {
+    const id = brandOf(s)
+    const names = brands.get(id) ?? new Map<string, number>()
+    const name = s.operator ?? ''
+    names.set(name, (names.get(name) ?? 0) + 1)
+    brands.set(id, names)
+  }
+  return [...brands]
+    .map(([id, names]) => {
+      const [common] = [...names].filter(([name]) => name !== '').toSorted((a, b) => b[1] - a[1])
+      return { id, name: id === 'other' ? 'เจ้าอื่นและไม่ทราบ' : (common?.[0] ?? id), stations: [...names.values()].reduce((a, b) => a + b, 0) }
+    })
+    .toSorted((a, b) => Number(a.id === 'other') - Number(b.id === 'other') || b.stations - a.stations)
+}

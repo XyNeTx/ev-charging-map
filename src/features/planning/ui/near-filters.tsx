@@ -1,0 +1,121 @@
+import { SlidersHorizontal } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { Sheet } from '../../../shared/ui/sheet.tsx'
+import type { Connector } from '../../stations/domain/schema.ts'
+import { connectorName } from '../../stations/ui/labels.ts'
+import { activeFilters, NO_NEAR_FILTER, type BrandChoice, type NearFilter } from '../application/near-filter.ts'
+import { FilterChoice, FilterToggle } from './station-filters.tsx'
+
+type Common = {
+  filter: NearFilter
+  /** null = ยังไม่ได้เลือกรถ */
+  connector: Connector | null
+  /** รู้ตำแหน่งและรถแล้ว จึงบอกได้ว่าไปถึงไหม */
+  canReach: boolean
+  onChange: (filter: NearFilter) => void
+}
+
+/** เพิ่มหรือเอาออกจากรายการที่เลือก */
+const toggle = <T,>(list: readonly T[], item: T, on: boolean) => (on ? [...list, item] : list.filter((x) => x !== item))
+
+const FAST_KW = 100
+
+/** ตัวกรองที่ใช้บ่อย กับปุ่มเปิดตัวกรองทั้งหมด */
+export function NearChips({ filter, connector, canReach, onChange, onOpen }: Common & { onOpen: () => void }) {
+  const active = activeFilters(filter)
+  return (
+    <>
+      <button type="button" onClick={onOpen} className={`button-soft shrink-0 ${active > 0 ? 'bg-caution!' : ''}`}>
+        <SlidersHorizontal aria-hidden size={20} />
+        {`ตัวกรอง${active > 0 ? ` ${active}` : ''}`}
+      </button>
+      {canReach && <FilterToggle label="ไปถึงได้" checked={filter.reachable} onChange={(reachable) => onChange({ ...filter, reachable })} />}
+      {connector !== null && <FilterToggle label="ใช้กับรถฉัน" checked={filter.heads.includes('car')} onChange={(on) => onChange({ ...filter, heads: toggle(filter.heads, 'car', on) })} />}
+      <FilterToggle label={`${FAST_KW} kW+`} checked={filter.minKw === FAST_KW} onChange={(on) => onChange({ ...filter, minKw: on ? FAST_KW : 0 })} />
+      <FilterToggle label="ยืนยันแล้ว" checked={filter.verified} onChange={(verified) => onChange({ ...filter, verified })} />
+    </>
+  )
+}
+
+const SPEEDS = [0, 50, 100, 150]
+const HEADS = [0, 2, 4]
+const FIRST_BRANDS = 6
+
+type SheetProps = Common & {
+  brands: readonly BrandChoice[]
+  /** จำนวนจุดที่เหลือหลังกรอง */
+  left: number
+  onClose: () => void
+}
+
+/** ทุกตัวกรองมีผลทันที ปุ่มล่างแค่ปิดแผ่น */
+export function NearFilterSheet({ filter, connector, canReach, brands, left, onChange, onClose }: SheetProps) {
+  const [allBrands, setAllBrands] = useState(false)
+  // เจ้าที่เลือกไว้ต้องเห็นเสมอ แม้อยู่ในส่วนที่ซ่อน
+  const shown = brands.filter((b, i) => allBrands || i < FIRST_BRANDS || filter.brands.includes(b.id))
+  const headToggle = (kind: NearFilter['heads'][number], label: string) => <FilterToggle label={label} checked={filter.heads.includes(kind)} onChange={(on) => onChange({ ...filter, heads: toggle(filter.heads, kind, on) })} />
+  const placeToggle = (kind: NearFilter['places'][number], label: string) => <FilterToggle label={label} checked={filter.places.includes(kind)} onChange={(on) => onChange({ ...filter, places: toggle(filter.places, kind, on) })} />
+  return (
+    <Sheet title="ตัวกรอง" onClose={onClose}>
+      <div className="grid gap-4">
+        {canReach && (
+          <Group name="แบต">
+            <FilterToggle label="ไปถึงได้ด้วยแบตตอนนี้" checked={filter.reachable} onChange={(reachable) => onChange({ ...filter, reachable })} />
+          </Group>
+        )}
+        <Group name="หัวชาร์จ" note={connector === null ? 'เลือกรถก่อน จึงกรองหัวที่ใช้กับรถได้' : 'เลือกได้หลายแบบ'}>
+          {connector !== null && headToggle('car', `ใช้กับรถฉันได้ (${connectorName(connector)})`)}
+          {connector !== null && headToggle('unknown', 'ไม่รู้ชนิดหัว')}
+          {headToggle('ac', 'AC ชาร์จค้างคืน')}
+        </Group>
+        <Group name="ความเร็ว">
+          {SPEEDS.map((kw) => (
+            <FilterChoice key={kw} group="speed" label={kw === 0 ? 'ทั้งหมด' : `${kw} kW+`} checked={filter.minKw === kw} onChoose={() => onChange({ ...filter, minKw: kw })} />
+          ))}
+        </Group>
+        <Group name="จำนวนหัว">
+          {HEADS.map((n) => (
+            <FilterChoice key={n} group="heads" label={n === 0 ? 'ทั้งหมด' : `${n} หัว+`} checked={filter.minHeads === n} onChoose={() => onChange({ ...filter, minHeads: n })} />
+          ))}
+        </Group>
+        <Group name="ผู้ให้บริการ" note="เลือกได้หลายเจ้า">
+          {shown.map(({ id, name, stations }) => (
+            <FilterToggle key={id} label={`${name} ${stations.toLocaleString('th-TH')}`} checked={filter.brands.includes(id)} onChange={(on) => onChange({ ...filter, brands: toggle(filter.brands, id, on) })} />
+          ))}
+          {!allBrands && brands.length > FIRST_BRANDS && (
+            <button type="button" onClick={() => setAllBrands(true)} className="button-soft">
+              {`ดูทั้งหมด ${brands.length} เจ้า`}
+            </button>
+          )}
+        </Group>
+        <Group name="สถานที่">
+          {placeToggle('gas', 'ปั๊มน้ำมัน')}
+          {placeToggle('mall', 'ห้าง')}
+          <FilterToggle label="เปิด 24 ชม." checked={filter.allDay} onChange={(allDay) => onChange({ ...filter, allDay })} />
+          <FilterToggle label="ยืนยันแล้ว" checked={filter.verified} onChange={(verified) => onChange({ ...filter, verified })} />
+        </Group>
+        <p className="text-note text-muted">จุดที่เราไม่รู้ข้อมูลเรื่องไหน จะไม่ขึ้นเมื่อกรองเรื่องนั้น</p>
+        <div className="sticky -bottom-7 -mx-4 -mb-7 grid gap-2 bg-linear-to-t from-surface from-85% px-4 pt-4 pb-6">
+          <button type="button" onClick={onClose} className="button-main">
+            {`ดู ${left.toLocaleString('th-TH')} จุด`}
+          </button>
+          {activeFilters(filter) > 0 && (
+            <button type="button" onClick={() => onChange(NO_NEAR_FILTER)} className="min-h-11 font-medium underline">
+              ล้างทั้งหมด
+            </button>
+          )}
+        </div>
+      </div>
+    </Sheet>
+  )
+}
+
+const Group = ({ name, note, children }: { name: string; note?: string; children: ReactNode }) => (
+  <fieldset className="min-w-0">
+    <legend className="mb-1.5 font-semibold">
+      {name}
+      {note !== undefined && <span className="ml-2 text-note font-normal text-muted">{note}</span>}
+    </legend>
+    <div className="flex flex-wrap gap-2">{children}</div>
+  </fieldset>
+)

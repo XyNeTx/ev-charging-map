@@ -1,7 +1,7 @@
-import { describe, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { emptyTripForm, isGps, storableForm, tripFormSchema } from '../src/features/planning/application/trip-form.ts'
 import type { Place } from '../src/features/places/domain/schema.ts'
-import { createLocator } from '../src/shared/browser/locate.ts'
+import { createLocator, locationGranted } from '../src/shared/browser/locate.ts'
 
 const now = Date.now()
 const position = (accuracy: number, ageMs = 0): GeolocationPosition => {
@@ -44,5 +44,21 @@ describe('ตำแหน่งจาก GPS ไม่ถูกเก็บล�
   })
   test('ถ้าหลุดไปเก็บ อ่านกลับมาใช้ไม่ได้', () => {
     expect(tripFormSchema.safeParse({ ...emptyTripForm, from: gps }).success).toBe(false)
+  })
+})
+
+const permission = (state: string) => vi.stubGlobal('window', { navigator: { permissions: { query: async () => ({ state }) } } })
+
+describe('หาตำแหน่งให้เองตอนเปิดเว็บ', () => {
+  afterEach(() => void vi.unstubAllGlobals())
+  test('เฉพาะเมื่อเคยอนุญาตไว้แล้ว', async () => {
+    permission('granted')
+    expect(await locationGranted()).toBe(true)
+    permission('prompt')
+    expect(await locationGranted()).toBe(false)
+  })
+  test('browser บอกไม่ได้ ถือว่ายังไม่อนุญาต', async () => {
+    vi.stubGlobal('window', { navigator: {} })
+    expect(await locationGranted()).toBe(false)
   })
 })
