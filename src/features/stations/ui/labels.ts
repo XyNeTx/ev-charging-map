@@ -107,7 +107,7 @@ export function staleNote(stations: readonly MapStation[], now: Date): string | 
   return dates.length === 0 ? null : `ข้อมูลจุดชาร์จตรวจไว้ตั้งแต่ ${thaiDate.format(Math.min(...dates))} เช็กในแอปผู้ให้บริการก่อนออก`
 }
 
-export const SOURCE_NAMES = { osm: 'OpenStreetMap', alltheplaces: 'All the Places', foursquare: 'Foursquare OS Places', overture: 'Overture Maps' }
+export const SOURCE_NAMES = { osm: 'OpenStreetMap', foursquare: 'Foursquare OS Places', overture: 'Overture Maps' }
 
 export function dataDate(s: MapStation): string {
   if (s.verified) return `ตรวจล่าสุด ${thaiDate.format(checkedOn(s.station))}`

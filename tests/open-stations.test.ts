@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import boundary from '../data/thailand-boundary.json'
 import { brandOf } from '../src/features/stations/domain/brand.ts'
 import { mergeStations } from '../src/features/stations/domain/merge.ts'
+import { canUse } from '../src/features/stations/domain/usable.ts'
 import type { OpenStation, Station } from '../src/features/stations/domain/schema.ts'
 import { CHAINS, convertPlaces, placesSchema } from '../src/features/stations/infrastructure/all-the-places.ts'
 import { dataDate, describeChargers, pinText, stationWarnings, usableHeads } from '../src/features/stations/ui/labels.ts'
@@ -50,11 +51,18 @@ describe('รวมชุดข้อมูลสถานที่แบบเ�
     expect(keys([station({ operator: 'PTT', status: 'closed', ...near })], [], none, [open()])).toEqual([])
     expect(keys([], [], none, [open(), open({ id: 'foursquare/x', source: 'foursquare', ...near })])).toEqual(['alltheplaces/ptt_th/1'])
   })
-  test('บอกว่ามาจากไหน และไม่เดาหัวชาร์จ', () => {
+  test('รายชื่อจากเว็บของเจ้าของนับเป็นยืนยันแล้ว แต่ไม่เดาหัวชาร์จ', () => {
     const [s] = mergeStations([], [], none, [open()])
-    expect(s).toMatchObject({ verified: false, chargers: [], access: null })
-    expect(s && dataDate(s)).toBe('จาก All the Places แก้ล่าสุด 12 ธ.ค. 2026')
+    expect(s).toMatchObject({ verified: true, chargers: [], access: null, station: { sources: [{ url: 'https://www.pttstation.com' }] } })
+    expect(s && dataDate(s)).toBe('ตรวจล่าสุด 12 ธ.ค. 2026')
     expect(s && usableHeads(s, 'CCS2')).toBe('ไม่ทราบชนิดหัว')
+    expect(s && canUse(s, 'CCS2')).toBe(false)
+    expect(s && stationWarnings(s, 'CCS2')).toContain('ไม่รู้ว่ามีหัว CCS2 ไหม เช็กในแอปก่อนไป')
+  })
+  test('แหล่งเปิดอื่นยังไม่ยืนยัน และบอกว่ามาจากไหน', () => {
+    const [s] = mergeStations([], [], none, [open({ id: 'foursquare/x', source: 'foursquare' })])
+    expect(s).toMatchObject({ verified: false, chargers: [], access: null })
+    expect(s && dataDate(s)).toBe('จาก Foursquare OS Places แก้ล่าสุด 12 ธ.ค. 2026')
   })
 })
 

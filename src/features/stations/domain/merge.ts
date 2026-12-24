@@ -10,7 +10,7 @@ export type MapStation = Shared &
   Surroundings &
   (
     | { verified: true; key: string; name: string; station: Station }
-    | { verified: false; key: string; name: string | null; from: 'osm' | OpenStation['source']; editedAt: string | null }
+    | { verified: false; key: string; name: string | null; from: 'osm' | Exclude<OpenStation['source'], 'alltheplaces'>; editedAt: string | null }
   )
 
 const UNKNOWN_PLACE: Surroundings = { place: null, nearby: [] }
@@ -21,6 +21,38 @@ const SAME_VENUE_KM = 0.3
 /** ไม่รู้ว่าเจ้าเดียวกันไหม ถือว่าซ้ำเมื่ออยู่ใกล้กว่านี้ */
 const UNKNOWN_BRAND_KM = 0.15
 const LAT_DEGREE_KM = 110
+
+/** เว็บที่ All the Places รวบรวมมา เป็นรายชื่อที่เจ้าของเผยแพร่เอง จึงนับเป็นยืนยันแล้ว */
+const OWN_SITES: Readonly<Record<string, { publisher: string; url: string }>> = {
+  ptt_th: { publisher: 'ปตท. ผ่าน All the Places', url: 'https://www.pttstation.com' },
+  shell: { publisher: 'Shell ผ่าน All the Places', url: 'https://www.shell.co.th' },
+}
+
+/** null = ไม่ใช่รายชื่อจากเว็บของเจ้าของ */
+function fromOwnSite({ id, name, operator, placeName, lat, lng, updatedAt }: OpenStation): Station | null {
+  const [source, chain = ''] = id.split('/')
+  const site = OWN_SITES[chain]
+  if (source !== 'alltheplaces' || !site) return null
+  return {
+    id,
+    osmId: null,
+    name,
+    operator,
+    placeName,
+    placeType: 'gas',
+    lat,
+    lng,
+    coordPrecision: 'venue',
+    access: null,
+    chargers: [],
+    openHours: null,
+    parkingNote: null,
+    note: 'เว็บของปั๊มบอกว่ามีที่ชาร์จ แต่ไม่บอกชนิดหัวและกำลัง',
+    status: 'active',
+    sources: [{ ...site, license: 'CC0-1.0', supports: ['name', 'operator', 'placeName', 'coordinates'], checkedAt: updatedAt }],
+    ownerVerifiedAt: null,
+  }
+}
 
 type Spot = { operator: string | null; name: string | null; lat: number; lng: number }
 
@@ -62,7 +94,12 @@ export function mergeStations(stations: readonly Station[], osm: readonly OsmSta
   return [
     ...stations.filter((s) => s.status !== 'closed').map((s): MapStation => ({ ...shared(s), ...UNKNOWN_PLACE, verified: true, key: s.id, name: s.name, station: s })),
     ...mapped.map((o): MapStation => ({ ...shared({ ...o, placeName: null }), ...UNKNOWN_PLACE, verified: false, key: o.osmId, name: o.name, from: 'osm', editedAt: o.osmEditedAt })),
-    ...added.map((o): MapStation => ({ ...shared({ ...o, access: null, chargers: [], openHours: null }), ...UNKNOWN_PLACE, verified: false, key: o.id, name: o.name, from: o.source, editedAt: o.updatedAt })),
+    ...added.flatMap((o): MapStation[] => {
+      const own = fromOwnSite(o)
+      if (own) return [{ ...shared(own), ...UNKNOWN_PLACE, verified: true, key: own.id, name: own.name, station: own }]
+      if (o.source === 'alltheplaces') return []
+      return [{ ...shared({ ...o, access: null, chargers: [], openHours: null }), ...UNKNOWN_PLACE, verified: false, key: o.id, name: o.name, from: o.source, editedAt: o.updatedAt }]
+    }),
   ]
 }
 
