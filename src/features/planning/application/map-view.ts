@@ -1,5 +1,5 @@
 import type { LngLat } from '../../../shared/geo/distance.ts'
-import { canUse } from '../../stations/domain/usable.ts'
+import { canUse, isConfirmed } from '../../stations/domain/usable.ts'
 import { evaluate, kmAtPercent, walk, type Stop, type Trip } from '../domain/trip.ts'
 
 /** route = ปกติ, low = ต่ำกว่าแบตสำรอง, after = หลังจากที่แผนไปต่อไม่ได้ */
@@ -30,7 +30,7 @@ export function stopPins(stops: readonly Stop[]): StopPin[] {
     const { station } = point
     const pin = pins.get(station.key)
     if (pin) pin.numbers.push(i + 1)
-    else pins.set(station.key, { key: station.key, at: [station.lng, station.lat], km: point.km, verified: station.verified, numbers: [i + 1] })
+    else pins.set(station.key, { key: station.key, at: [station.lng, station.lat], km: point.km, verified: isConfirmed(station), numbers: [i + 1] })
   }
   return [...pins.values()]
 }
@@ -42,7 +42,7 @@ export function stationDots(trip: Trip, stops: readonly Stop[]): StationDot[] {
   const used = new Set(stops.map((s) => s.point.station.key))
   const dots = new Map<string, StationDot>()
   for (const { station } of trip.points) {
-    if (!used.has(station.key) && canUse(station, trip.dcConnector)) dots.set(station.key, { at: [station.lng, station.lat], verified: station.verified })
+    if (!used.has(station.key) && canUse(station, trip.dcConnector)) dots.set(station.key, { at: [station.lng, station.lat], verified: isConfirmed(station) })
   }
   return [...dots.values()]
 }

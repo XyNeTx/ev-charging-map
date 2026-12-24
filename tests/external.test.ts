@@ -3,9 +3,9 @@ import { mergeStations } from '../src/features/stations/domain/merge.ts'
 import type { ExternalStation } from '../src/features/stations/domain/schema.ts'
 import { addExternal, replaceSource } from '../src/features/stations/domain/external.ts'
 import { parseExternal } from '../src/features/stations/infrastructure/external-file.ts'
-import { canAdd, canPlan, canUse } from '../src/features/stations/domain/usable.ts'
+import { canAdd, canPlan, canUse, isConfirmed, needsCheck } from '../src/features/stations/domain/usable.ts'
 import { feedSchema, convertFeed } from '../src/features/stations/infrastructure/station-feed.ts'
-import { dataDate, pinText } from '../src/features/stations/ui/labels.ts'
+import { dataDate, pinText, stationWarnings } from '../src/features/stations/ui/labels.ts'
 import { beside, candidate, osmStation, station, stationSets } from './builders.ts'
 
 const now = new Date('2026-12-24T05:00:00.000Z')
@@ -40,13 +40,18 @@ describe('รวมจุดภายนอก', () => {
   test('ที่เดียวกันใช้ข้อมูลเดิม ไม่ว่าจากจุดที่ตรวจแล้วหรือ OSM', () => {
     expect(merge([ext(beside(50.2)), ext({ id: 'feed/b', operator: null, name: 'ทดสอบ', ...beside(60.1) })]).map((s) => s.key)).toEqual(['test-a', 'node/1'])
   })
-  test('ผู้ใช้เพิ่มเองได้แต่แผนไม่เลือกให้ แม้เป็น PluZ หรือบอกว่ามี CCS2', () => {
+  test('นับเป็นยืนยันแล้วและแผนเลือกได้ แต่ชนิดหัวที่ไม่รู้ยังต้องเตือน', () => {
     const [unknown, ccs2] = [ext(), ext({ chargers: [{ type: 'DC', connector: 'CCS2', kw: 120, count: 2 }] })].map((s) => merge([s]).find((x) => x.key === 'feed/a')!)
     expect(unknown).toMatchObject({ verified: false, access: null })
     expect(pinText(unknown!)).toBe('ตู้ 180 kW · 6 หัว')
-    expect(dataDate(unknown!)).toBe('ยังไม่ยืนยัน อัปเดต 24 ธ.ค. 2026')
-    expect([canPlan(unknown!, 'CCS2'), canAdd(unknown!, 'CCS2')]).toEqual([false, true])
-    expect([canPlan(ccs2!, 'CCS2'), canUse(ccs2!, 'CCS2')]).toEqual([false, true])
+    expect(dataDate(unknown!)).toBe('จากแหล่งภายนอก อัปเดต 24 ธ.ค. 2026')
+    expect([isConfirmed(unknown!), canUse(unknown!, 'CCS2'), canPlan(unknown!, 'CCS2'), needsCheck(unknown!, 'CCS2')]).toEqual([true, false, true, true])
+    expect(stationWarnings(unknown!, 'CCS2')).toEqual(['ไม่แน่ใจว่าคนทั่วไปใช้ได้', 'หัว DC น่าจะเป็น CCS2 แต่ยังไม่ยืนยันรายสาขา เช็กในแอปก่อนไป'])
+    expect([canUse(ccs2!, 'CCS2'), needsCheck(ccs2!, 'CCS2')]).toEqual([true, false])
+  })
+  test('เจ้าที่ไม่มีสถิติชนิดหัว แผนไม่เลือกให้ แต่ผู้ใช้เพิ่มเองได้', () => {
+    const [s] = merge([ext({ operator: 'iGreen+', name: 'iGreen+ ทดสอบ' })]).filter((x) => x.key === 'feed/a')
+    expect([canPlan(s!, 'CCS2'), canAdd(s!, 'CCS2')]).toEqual([false, true])
   })
 })
 
@@ -54,10 +59,10 @@ const pluz = (id: string, km: number, over = {}) => station({ id, name: id, oper
 const find = (list: ReturnType<typeof merge>, key: string) => list.find((s) => s.key === key)!
 
 describe('ยืมกำลังไฟจากจุดภายนอกที่ซ้ำ', () => {
-  test('จุดที่ไม่มีข้อมูลหัวได้กำลังไฟพร้อมคำเตือน แต่ไม่ได้ชนิดหัว', () => {
+  test('จุดที่ไม่มีข้อมูลหัวได้กำลังไฟ แต่ไม่ได้ชนิดหัว', () => {
     const got = find(merge([ext({ ...beside(50), chargers: [{ type: 'DC', connector: 'CCS2', kw: null, cabinetKw: 180, count: 6 }, { type: 'AC', connector: 'Type2', kw: 22, count: 1 }] })], [pluz('test-a', 50)]), 'test-a')
     expect(got.chargers).toEqual(cabinet)
-    expect(got.caution).toContain('แหล่งภายนอก')
+    expect(got.caution).toBeNull()
     expect([canUse(got, 'CCS2'), canPlan(got, 'CCS2')]).toEqual([false, true])
   })
   test('ไม่ทับข้อมูลหัวเดิม และไม่ใส่ให้จุดที่คนทั่วไปใช้ไม่ได้', () => {

@@ -231,7 +231,7 @@ describe('เตือนช่วงเกิน 80 กม.', () => {
 const pluz = (id: string, spot: Spot, over: Partial<Station> = {}) => checked(id, spot, { operator: 'EV Station PluZ', chargers: [], ...over })
 const merged = (over: Partial<Station>) => mergeStations([pluz('p', { km: 100 }, over)], [], new Set())
 
-describe('PluZ ที่น่าจะมี CCS2', () => {
+describe('เจ้าที่น่าจะมี CCS2', () => {
   const unknownDc = { type: 'DC' as const, connector: null, kw: 120, count: 2 }
   const ac = { type: 'AC' as const, connector: 'Type2' as const, kw: 22, count: 1 }
 
@@ -242,6 +242,12 @@ describe('PluZ ที่น่าจะมี CCS2', () => {
     [{ status: 'unavailable' as const }, false],
     [{ access: 'restricted' as const }, false],
     [{ operator: 'PEA Volta' }, false],
+    [{ operator: 'PEA Volta', chargers: [unknownDc] }, true],
+    [{ operator: 'PEA Volta', chargers: [{ ...unknownDc, kw: 50 }] }, false],
+    [{ operator: 'EleX by EGAT' }, false],
+    [{ operator: 'EleX by EGAT', chargers: [unknownDc] }, true],
+    [{ operator: 'SPARK EV' }, true],
+    [{ operator: 'iGreen+', chargers: [unknownDc] }, false],
     [{ chargers: dc() }, false],
   ])('%j → %s', (over, likely) => {
     expect(merged(over).map((s) => likelyUse(s, 'CCS2'))).toEqual([likely])

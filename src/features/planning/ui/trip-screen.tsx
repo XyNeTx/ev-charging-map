@@ -250,7 +250,9 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
   const [nearFilter, setNearFilter] = useState(NO_NEAR_FILTER)
   const connector = car?.dcConnector ?? null
   const nearStations = useMemo(() => filterStations(stations, nearFilter, connector), [stations, nearFilter, connector])
-  const brands = useMemo(() => brandChoices(stations), [stations])
+  const dcStations = useMemo(() => filterStations(stations, NO_NEAR_FILTER, null), [stations])
+  const showAc = nearFilter.heads.includes('ac')
+  const brands = useMemo(() => brandChoices(showAc ? stations : dcStations), [showAc, stations, dcStations])
   const reach = useMemo(() => (here && car ? reachFrom(here.at, nearStations, car.dcConnector, { startPercent: nowPercent, reservePercent: car.reservePercent, kmPerPercent: car.kmPerPercent }) : null), [here, car, nearStations, nowPercent])
   const nearShown = nearFilter.reachable && reach ? reach.inside : nearStations
   const filterProps = { filter: nearFilter, connector, canReach: reach !== null, onChange: setNearFilter }
@@ -568,7 +570,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
           <ErrorBoundary onError={failMap}>
             <Suspense>
               <TripMap
-                stations={tab === 'near' ? nearShown : stations}
+                stations={tab === 'near' ? nearShown : dcStations}
                 connector={connector}
                 onOpenStation={openStation}
                 styleUrl={mapStyleUrl}

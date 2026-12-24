@@ -33,9 +33,11 @@ const stations = withPlaces(merged, {
 const left = (over: Partial<NearFilter>, connector: 'CCS2' | null = 'CCS2') => filterStations(stations, { ...NO_NEAR_FILTER, ...over }, connector).map((s) => s.key)
 
 describe('ตัวกรองหน้าใกล้ฉัน', () => {
-  test('ไม่กรองอะไรเห็นทุกจุด รวมจุดที่ใช้ไม่ได้', () => {
-    expect(left({})).toHaveLength(7)
-    expect(left({ reachable: true })).toHaveLength(7)
+  test('ปกติซ่อนเฉพาะจุดที่มีแต่ AC จุดที่ไม่รู้หัวยังเห็น', () => {
+    const shown = ['fast', 'slow', 'cabinet', 'unknown', 'closed', 'node/9']
+    expect(left({})).toEqual(shown)
+    expect(left({ reachable: true })).toEqual(shown)
+    expect(left({}, null)).toEqual(shown)
   })
   test('ชนิดหัวเลือกได้หลายแบบ เห็นจุดที่ตรงอย่างน้อยหนึ่งแบบ', () => {
     expect(left({ heads: ['car'] })).toEqual(['fast', 'slow', 'cabinet', 'node/9'])
@@ -45,14 +47,15 @@ describe('ตัวกรองหน้าใกล้ฉัน', () => {
   test('ความเร็วและจำนวนหัวดูจากหัวแบบที่เลือก ไม่รู้ค่าไม่ผ่าน', () => {
     expect(left({ minKw: 100 })).toEqual(['fast', 'cabinet', 'closed'])
     expect(left({ minKw: 100, heads: ['car'] })).toEqual(['fast', 'cabinet'])
-    expect(left({ minHeads: 4 })).toEqual(['fast', 'slow', 'closed'])
+    expect(left({ minHeads: 4 })).toEqual(['fast', 'closed'])
     expect(left({ minHeads: 4, heads: ['car'] })).toEqual(['fast'])
     expect(left({ minHeads: 4, heads: ['ac'] })).toEqual(['slow'])
   })
   test('ผู้ให้บริการ สถานที่ เวลา และการยืนยัน ใช้พร้อมกันได้', () => {
-    expect(left({ brands: ['pea', 'termfai'] })).toEqual(['slow', 'cabinet', 'hotel'])
+    expect(left({ brands: ['pea', 'termfai'] })).toEqual(['slow', 'cabinet'])
+    expect(left({ brands: ['pea', 'termfai'], heads: ['ac'] })).toEqual(['slow', 'hotel'])
     expect(left({ places: ['mall'] })).toEqual(['slow'])
-    expect(left({ places: ['gas', 'hotel'] })).toEqual(['fast', 'hotel'])
+    expect(left({ places: ['gas', 'hotel'] })).toEqual(['fast'])
     expect(left({ allDay: true })).toEqual(['fast'])
     expect(left({ verified: true })).not.toContain('node/9')
     expect(left({ brands: ['pea'], minKw: 100, verified: true })).toEqual(['cabinet'])

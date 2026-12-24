@@ -1,4 +1,5 @@
 import type { MapStation } from '../../stations/domain/merge.ts'
+import { isConfirmed } from '../../stations/domain/usable.ts'
 import { hoursText, shopHours, shortName, stationWarnings } from '../../stations/ui/labels.ts'
 import type { OnRoute } from '../domain/along.ts'
 import { shownPercent } from '../domain/battery.ts'
@@ -37,7 +38,7 @@ export const gapText = ({ driveKm }: Gap) => `ช่วง ${driveKm.toFixed(0)}
 export function fallbackText(next: ReturnType<typeof nextIfUnavailable>, reservePercent: number): { text: string; risky: boolean } {
   if (!next) return { text: 'เราไม่พบจุดถัดไป อาจมีจุดที่เรายังไม่รู้', risky: true }
   const { station } = next.point
-  const text = `ไปต่อที่ ${shortName(station)} อีก ${next.driveKm.toFixed(0)} กม. ${next.arrive > 0 ? `แบตจะเหลือ ${percentText(next.arrive)}` : 'แต่แบตไม่พอไปถึง'}${station.verified ? '' : ' (ยังไม่ยืนยันว่ามีจริง)'}${stationNotes(station)}`
+  const text = `ไปต่อที่ ${shortName(station)} อีก ${next.driveKm.toFixed(0)} กม. ${next.arrive > 0 ? `แบตจะเหลือ ${percentText(next.arrive)}` : 'แต่แบตไม่พอไปถึง'}${isConfirmed(station) ? '' : ' (ยังไม่ยืนยันว่ามีจริง)'}${stationNotes(station)}`
   return { text, risky: next.arrive < reservePercent }
 }
 

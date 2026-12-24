@@ -2,7 +2,7 @@ import { distanceKm, type LngLat } from '../../../shared/geo/distance.ts'
 import type { FindDistances } from '../../routing/domain/route.ts'
 import type { MapStation } from '../../stations/domain/merge.ts'
 import type { Connector } from '../../stations/domain/schema.ts'
-import { canUse } from '../../stations/domain/usable.ts'
+import { canUse, isConfirmed } from '../../stations/domain/usable.ts'
 import { detourKm, straightKm } from '../domain/battery.ts'
 
 const NEAR_LIMIT = 15
@@ -37,7 +37,7 @@ export function reachFrom(at: LngLat, stations: readonly MapStation[], connector
   const km = Math.max(0, (startPercent - reservePercent) * kmPerPercent)
   const radiusKm = straightKm(km)
   const inside = stations.filter((s) => distanceKm(at, placeOf(s)) <= radiusKm)
-  return { at, km, radiusKm, inside, usable: inside.filter((s) => s.verified && s.caution === null && canUse(s, connector)).length }
+  return { at, km, radiusKm, inside, usable: inside.filter((s) => isConfirmed(s) && s.caution === null && canUse(s, connector)).length }
 }
 
 export type Near = {

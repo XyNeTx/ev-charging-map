@@ -58,7 +58,7 @@ export function NearPage({ mode, here, locating, car, startPercent, now, station
     </p>
   ) : (
     <p className="min-w-0 flex-[1_1_10rem] leading-snug">
-      <strong className="text-title font-bold">{`${stations.length.toLocaleString('th-TH')} จุด`}</strong> {filtered ? 'ที่ตรงกับตัวกรอง' : 'ที่เรารู้จัก'}
+      <strong className="text-title font-bold">{`${stations.length.toLocaleString('th-TH')} จุด`}</strong> {filtered ? 'ที่ตรงกับตัวกรอง' : 'ไม่รวมจุดที่มีแต่ AC'}
       {(mode !== 'list' || onMap) && <span className="block text-note text-muted">แตะตัวเลขเพื่อซูม แตะหมุดเพื่อดูรายละเอียด</span>}
     </p>
   )

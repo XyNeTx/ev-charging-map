@@ -119,11 +119,9 @@ function teslaDoubt(s: Spot, stations: readonly Station[]): string | null {
   return beside ? 'อยู่ติดที่ชาร์จเฉพาะรถ Tesla น่าจะเป็นหัวเดียวกัน' : null
 }
 
-const OUTSIDE_POWER = 'กำลังไฟและจำนวนหัวมาจากแหล่งภายนอก ยังไม่ยืนยัน เช็กในแอปก่อนไป'
-
 /**
  * หัว DC ของจุดภายนอกที่ซ้ำกับจุดที่มีอยู่ ให้จุดที่ใกล้สุดจุดเดียว เพราะปั๊มขาเข้ากับขาออกอยู่ใกล้กัน
- * ไม่เอาชนิดหัวมาด้วย แผนจึงไม่เลือกจุดให้เองจากข้อมูลที่ยังไม่มีใครตรวจ
+ * ไม่เอาชนิดหัวมาด้วย เพราะจุดเดิมน่าเชื่อถือกว่าและไม่ได้บอกไว้
  */
 function outsideHeads(known: readonly Spot[], external: readonly Omit<ExternalStation, 'source'>[]): ReadonlyMap<Spot, Shared['chargers']> {
   const found = new Map<Spot, { km: number; chargers: Shared['chargers'] }>()
@@ -167,7 +165,7 @@ export function mergeStations(stations: readonly Station[], osm: readonly OsmSta
   const withPower = (spot: Spot, s: MapStation): MapStation => {
     const chargers = borrowed.get(spot)
     if (!chargers || s.chargers.length > 0 || s.access === 'restricted' || s.access === 'customer') return s
-    return { ...s, chargers, caution: s.caution === null ? OUTSIDE_POWER : `${s.caution} ${OUTSIDE_POWER}` }
+    return { ...s, chargers }
   }
   return [
     ...stations.filter((s) => s.status !== 'closed').map((s) => withPower(s, { ...shared(s), ...UNKNOWN_PLACE, caution: CHECKED_CAUTION.get(s.id) ?? null, verified: true, key: s.id, name: s.name, station: s })),
