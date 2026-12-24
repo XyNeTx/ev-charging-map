@@ -1,5 +1,9 @@
 import { X } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useDrag } from './use-drag.ts'
+
+/** ลากหัวแผ่นลงเกินนี้ = ปิด */
+const CLOSE_PX = 90
 
 type Props = {
   title: string
@@ -37,6 +41,16 @@ function followVisibleArea(dialog: HTMLElement): () => void {
 export function Sheet({ title, tone = 'sign', typing = false, onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
+  const move = (down: number) => {
+    if (ref.current) ref.current.style.translate = `0 ${Math.max(0, down)}px`
+  }
+  const { handlers } = useDrag({
+    onMove: move,
+    onEnd: (down) => {
+      if (down !== null && down > CLOSE_PX) onClose()
+      else move(0)
+    },
+  })
   useLayoutEffect(() => {
     const dialog = ref.current
     if (!dialog) return undefined
@@ -57,7 +71,8 @@ export function Sheet({ title, tone = 'sign', typing = false, onClose, children 
       }}
       className={`sheet ${typing ? 'sheet-typing' : 'top-auto bottom-0 h-[92dvh]'} fixed inset-x-0 mx-auto flex max-h-none w-full max-w-[37.5rem] flex-col overflow-hidden rounded-t-panel bg-surface text-ink lg:mr-0 lg:ml-26 lg:max-w-[420px]`}
     >
-      <header className={`flex items-center justify-between gap-3 py-3 pr-3 pl-5 text-surface [--focus:var(--color-surface)] ${tone === 'info' ? 'bg-info' : 'bg-sign'}`}>
+      <header {...handlers} className={`relative flex touch-none items-center justify-between gap-3 py-2 pr-2 pl-4 text-surface select-none [--focus:var(--color-surface)] ${tone === 'info' ? 'bg-info' : 'bg-sign'}`}>
+        <span aria-hidden className="grip absolute inset-x-0 top-1.5 lg:hidden" />
         <h2 id={titleId} className="text-title font-semibold">
           {title}
         </h2>
@@ -70,3 +85,6 @@ export function Sheet({ title, tone = 'sign', typing = false, onClose, children 
     </dialog>
   )
 }
+
+/** ปุ่มหลักติดล่างแผ่น ต้องเป็นลูกตัวสุดท้ายของเนื้อหา */
+export const SheetFooter = ({ children }: { children: ReactNode }) => <div className="sticky -bottom-7 -mx-4 -mb-7 grid gap-1 bg-linear-to-t from-surface from-85% px-4 pt-4 pb-5">{children}</div>

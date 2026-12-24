@@ -134,6 +134,20 @@
     border-color: var(--color-danger);
   }
 
+  .fold[open] > summary > .fold-arrow {
+    rotate: 180deg;
+  }
+  /* ขีดจับบอกว่าลากได้ มีเฉพาะจอเล็ก */
+  .grip {
+    display: block;
+    width: 36px;
+    height: 4px;
+    margin: 0 auto;
+    border-radius: 2px;
+    background: currentColor;
+    opacity: 0.5;
+  }
+
   /* ป้ายสะท้อนแสง ตั้งสีด้วย --board */
   .sign {
     --focus: var(--color-surface);

@@ -1,6 +1,6 @@
 import { SlidersHorizontal } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { Sheet } from '../../../shared/ui/sheet.tsx'
+import { Sheet, SheetFooter } from '../../../shared/ui/sheet.tsx'
 import type { Connector } from '../../stations/domain/schema.ts'
 import { connectorName } from '../../stations/ui/labels.ts'
 import { activeFilters, NO_NEAR_FILTER, type BrandChoice, type NearFilter } from '../application/near-filter.ts'
@@ -101,7 +101,7 @@ export function NearFilterSheet({ filter, connector, canReach, brands, left, onC
           <FilterToggle label="ยืนยันแล้ว" checked={filter.verified} onChange={(verified) => onChange({ ...filter, verified })} />
         </Group>
         <p className="text-note text-muted">จุดที่เราไม่รู้ข้อมูลเรื่องไหน จะไม่ขึ้นเมื่อกรองเรื่องนั้น</p>
-        <div className="sticky -bottom-7 -mx-4 -mb-7 grid gap-2 bg-linear-to-t from-surface from-85% px-4 pt-4 pb-6">
+        <SheetFooter>
           <button type="button" onClick={onClose} className="button-main">
             {`ดู ${left.toLocaleString('th-TH')} จุด`}
           </button>
@@ -110,7 +110,7 @@ export function NearFilterSheet({ filter, connector, canReach, brands, left, onC
               ล้างทั้งหมด
             </button>
           )}
-        </div>
+        </SheetFooter>
       </div>
     </Sheet>
   )
