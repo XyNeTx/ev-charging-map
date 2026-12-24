@@ -4,7 +4,7 @@ import type { Locate, Located } from '../../../shared/browser/locate.ts'
 import { readStored, writeStored } from '../../../shared/browser/storage.ts'
 import { createTrack } from '../../../shared/geo/track.ts'
 import type { LngLat } from '../../../shared/geo/distance.ts'
-import { Caution, Diamond } from '../../../shared/ui/caution.tsx'
+import { Caution } from '../../../shared/ui/caution.tsx'
 import { ErrorBoundary } from '../../../shared/ui/error-boundary.tsx'
 import { Hanging } from '../../../shared/ui/hanging.tsx'
 import { useMedia } from '../../../shared/ui/use-media.ts'
@@ -41,7 +41,7 @@ import { OthersSheet } from './others-sheet.tsx'
 import { PlanScreen } from './plan-screen.tsx'
 import { ReplanSheet, type ReplanAsk } from './replan-sheet.tsx'
 import { StopSheet } from './stop-sheet.tsx'
-import { answerText, ClimbNotice, Credits, LookupBusy, LookupFailed, RouteNotices, StaleNotice, UnverifiedNotice } from './trip-answer.tsx'
+import { answerBoard, AnswerMark, answerText, ClimbNotice, Credits, LookupBusy, LookupFailed, RouteNotices, StaleNotice, UnverifiedNotice } from './trip-answer.tsx'
 import { CarButton, PlaceField, RoundTripSwitch, RouteChoice, StartPercentSlider } from './trip-fields.tsx'
 import { UndoToast } from './undo-toast.tsx'
 import { useClimbs } from './use-climbs.ts'
@@ -410,22 +410,17 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
               {legs && (
                 <>
                   {notices}
-                  <output className="flex items-center gap-4">
-                    {text && (
-                      <span className="text-[1.75rem]">
-                        <Diamond tone={text.tone}>{text.mark}</Diamond>
+                  {text && (
+                    <output className={`sign m-1 flex items-center gap-3 p-3 leading-snug ${answerBoard(text.tone)}`}>
+                      <AnswerMark tone={text.tone} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-title font-semibold">{text.title}</span>
+                        {text.why !== null && <span className="block">{text.why}</span>}
+                        <span className="block">{text.note}</span>
                       </span>
-                    )}
-                    <span className="min-w-0 flex-1">
-                      {text && (
-                        <>
-                          <span className={`block text-title font-semibold ${text.tone === 'danger' ? 'text-danger' : ''}`}>{text.title}</span>
-                          <span className="block">{text.note}</span>
-                        </>
-                      )}
-                      <span className="block text-muted">{`รวม ${totalKm(legs)} กม.`}</span>
-                    </span>
-                  </output>
+                    </output>
+                  )}
+                  <p className="text-muted">{`รวม ${totalKm(legs)} กม.`}</p>
                   <Credits battery={view !== null} climbM={climbM} />
                 </>
               )}
@@ -436,7 +431,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
               {nextStep && (
                 <div className="sticky bottom-0 -mx-4 mt-auto bg-linear-to-t from-surface from-80% px-4 pt-4 pb-5">
                   <button ref={planButton} type="button" onClick={() => (nextStep === 'plan' ? openPlan() : open({ kind: nextStep }))} className="button-main">
-                    {NEXT_LABELS[nextStep]}
+                    {nextStep === 'plan' && view?.stops.length === 0 ? 'ดูแผนการเดินทาง' : NEXT_LABELS[nextStep]}
                     {nextStep === 'plan' && <ArrowRight aria-hidden size={24} strokeWidth={3} />}
                   </button>
                 </div>

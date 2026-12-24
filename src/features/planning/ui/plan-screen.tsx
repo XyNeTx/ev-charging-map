@@ -11,7 +11,7 @@ import { shownPercent } from '../domain/battery.ts'
 import type { Evaluation, Trip } from '../domain/trip.ts'
 import { driveTo, DriveScene } from './drive-scene.tsx'
 import { percentText, pointWarnings, whereText } from './point-text.ts'
-import { Credits, type AnswerText } from './trip-answer.tsx'
+import { answerBoard, AnswerMark, Credits, type AnswerText } from './trip-answer.tsx'
 
 const SPEAK_AFTER_MS = 500
 /** ปัดเลยจุดพอดีไม่เกินนี้ ถือว่าจอดแล้ว */
@@ -62,7 +62,7 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
   const scene = useRef<HTMLDivElement>(null)
   const reduced = useReducedMotion()
   const [spoken, setSpoken] = useState('')
-  const sentence = `${text.title} ${text.note}`
+  const sentence = [text.title, text.why, text.note].filter((t) => t !== null).join(' ')
   useEffect(() => heading.current?.focus(), [])
   useEffect(() => {
     const timer = setTimeout(() => setSpoken(sentence), SPEAK_AFTER_MS)
@@ -122,14 +122,16 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
       <div className="sticky top-0 z-3 bg-sky pb-1 [@media(max-height:30rem)]:static">
         <div aria-hidden className="gantry" />
         <div className="mx-auto max-w-[37.5rem]">
-          <Hanging swing={sentence} className={`flex items-center gap-3 p-2.5 ${text.tone === 'danger' ? '[--board:var(--color-danger)]' : ''}`}>
+          <Hanging swing={sentence} className={`flex items-center gap-2.5 p-2.5 ${answerBoard(text.tone)}`}>
             <button type="button" onClick={onBack} aria-label="กลับไปแก้ทริป" className="button-round">
               <ChevronLeft aria-hidden size={26} />
             </button>
+            <AnswerMark tone={text.tone} />
             <div className="min-w-0 flex-1 leading-snug">
-              <h1 ref={heading} tabIndex={-1} className="text-answer font-semibold outline-none">
+              <h1 ref={heading} tabIndex={-1} className="text-title font-semibold outline-none">
                 {text.title}
               </h1>
+              {text.why !== null && <p>{text.why}</p>}
               <p>{text.note}</p>
             </div>
           </Hanging>

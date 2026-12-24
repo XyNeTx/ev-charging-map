@@ -21,8 +21,6 @@
   --spacing: 4px;
   --font-sans: var(--font-kanit), sans-serif;
   --text-city: min(1.8125rem, 11vw);
-  --text-answer: min(1.6875rem, 11vw);
-  --text-answer--line-height: 1.25;
   --text-city--line-height: 1.2;
   --text-title: min(1.4375rem, 9vw);
   --text-title--line-height: 1.25;
@@ -156,6 +154,13 @@
   .sign > * {
     position: relative;
     z-index: 1;
+  }
+  /* ป้ายเตือนเหลืองดำแบบทางหลวง = ต้องแวะชาร์จ */
+  .sign-caution {
+    --board: var(--color-caution);
+    --focus: var(--color-ink);
+    border-color: var(--color-ink);
+    color: var(--color-ink);
   }
   /* คานเหล็กกับป้ายที่แขวนอยู่ */
   .gantry {

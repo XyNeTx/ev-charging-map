@@ -5,11 +5,12 @@ import type { OnRoute } from '../domain/along.ts'
 import { batteryStatus, detourKm, drivenKm } from '../domain/battery.ts'
 import { autoPlan } from '../domain/auto-plan.ts'
 import { longGaps, type Gap } from '../domain/gaps.ts'
-import { arrive, drive, evaluate, walk, type Stop, type Trip } from '../domain/trip.ts'
+import { arrive, drive, evaluate, walk, type Evaluation, type Stop, type Trip } from '../domain/trip.ts'
 import { replanRest } from './plan-edit.ts'
 
 export type Answer =
-  | { kind: 'ok'; stops: number; arrive: number }
+  /** alone = ถ้าไม่ชาร์จเลย */
+  | { kind: 'ok'; stops: number; arrive: number; alone: Pick<Evaluation, 'end' | 'emptyKm'> }
   /** หมดกลางทาง จัดจุดที่เหลือใหม่ช่วยได้ */
   | { kind: 'empty'; km: number }
   /** ต่ำกว่าแบตสำรอง จัดจุดที่เหลือใหม่ช่วยได้ */
@@ -22,7 +23,7 @@ export type Answer =
 /** บรรทัดบนสุดของแผน */
 export function answerOf(trip: Trip, stops: readonly Stop[]): Answer {
   const { end, emptyKm, stops: arrivals } = evaluate(trip, stops)
-  if (end.arrive !== null && end.status === 'ok' && arrivals.every((s) => s.status === 'ok')) return { kind: 'ok', stops: stops.length, arrive: end.arrive }
+  if (end.arrive !== null && end.status === 'ok' && arrivals.every((s) => s.status === 'ok')) return { kind: 'ok', stops: stops.length, arrive: end.arrive, alone: evaluate(trip, []) }
   const rest = replanRest(trip, stops)
   if (!rest.helps) {
     const full = stops.length === 0 ? autoPlan({ ...trip, startPercent: 100 }) : null
