@@ -1,5 +1,6 @@
 import { ChevronDown } from 'lucide-react'
-import { useState, type ReactNode, type SubmitEvent } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from 'react'
+import { Caution } from '../../../shared/ui/caution.tsx'
 import { Sheet } from '../../../shared/ui/sheet.tsx'
 import { CAR_FIELDS, parseCarInput, toCarInput, type CarErrors, type CarField, type CarInput, type CarSettings } from '../application/car-settings.ts'
 import type { Vehicle } from '../domain/vehicle.ts'
@@ -14,20 +15,48 @@ type Props = { car: CarSettings | null; vehicles: readonly Vehicle[]; onSave: (c
 
 /** ค่ามีผลเมื่อกด "ใช้รถคันนี้" ปิดแผ่น = ไม่บันทึก */
 export function CarSheet({ car, vehicles, onSave, onAbout, onClose }: Props) {
-  const [choice, setChoice] = useState(car ? (car.id ?? OTHER) : (vehicles[0]?.id ?? OTHER))
+  const firstChoice = car ? (car.id ?? OTHER) : (vehicles[0]?.id ?? OTHER)
+  const [choice, setChoice] = useState(firstChoice)
+  const formRef = useRef<HTMLFormElement>(null)
+  const question = useRef<HTMLDivElement>(null)
+  /** กดปิดทั้งที่แก้ค่าไว้ ถามก่อนทิ้ง */
+  const [leaving, setLeaving] = useState(false)
+  useEffect(() => {
+    if (leaving) question.current?.focus()
+  }, [leaving])
   const [errors, setErrors] = useState<CarErrors>({})
   const vehicle = vehicles.find((v) => v.id === choice)
   // ค่าที่ผู้ใช้เคยแก้มาก่อนค่าตั้งต้นของรุ่นนั้น
   const initial = toCarInput(car && (car.id ?? OTHER) === choice ? car : (vehicle ?? {}))
 
-  function submit(e: SubmitEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const data = new FormData(e.currentTarget)
+  function read(form: HTMLFormElement): CarInput {
+    const data = new FormData(form)
     const input: CarInput = { ...initial }
     for (const f of CAR_FIELDS) {
       const value = data.get(f)
       if (typeof value === 'string') input[f] = value
     }
+    return input
+  }
+
+  /** ช่องที่แก้ถูกแล้วต้องหายแดงทันที แต่ไม่เตือนช่องใหม่ระหว่างพิมพ์ */
+  function recheck(form: HTMLFormElement) {
+    if (Object.keys(errors).length === 0) return
+    const result = parseCarInput(vehicle?.id ?? null, read(form))
+    const left = result.ok ? {} : result.errors
+    setErrors(Object.fromEntries(Object.entries(errors).filter(([field]) => field in left)))
+  }
+
+  function requestClose() {
+    const input = formRef.current && read(formRef.current)
+    const changed = choice !== firstChoice || (input !== null && CAR_FIELDS.some((f) => input[f] !== initial[f]))
+    if (changed && !leaving) setLeaving(true)
+    else onClose()
+  }
+
+  function submit(e: SubmitEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const input = read(e.currentTarget)
     const result = parseCarInput(vehicle?.id ?? null, input)
     if (result.ok) {
       onSave(result.car)
@@ -61,8 +90,23 @@ export function CarSheet({ car, vehicles, onSave, onAbout, onClose }: Props) {
   )
 
   return (
-    <Sheet title="รถของคุณ" tone="info" onClose={onClose}>
-      <form onSubmit={submit} noValidate className="grid gap-4">
+    <Sheet title="รถของคุณ" tone="info" onClose={requestClose}>
+      <form ref={formRef} onSubmit={submit} onChange={(e) => recheck(e.currentTarget)} noValidate className="grid gap-4">
+        {leaving && (
+          <div ref={question} tabIndex={-1} className="outline-none">
+            <Caution alert>
+              <p className="font-semibold">ยังไม่ได้บันทึกค่าที่แก้</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" onClick={onClose} className="button-soft flex-1">
+                  ไม่บันทึก
+                </button>
+                <button type="button" onClick={() => setLeaving(false)} className="button-soft flex-1">
+                  แก้ต่อ
+                </button>
+              </div>
+            </Caution>
+          </div>
+        )}
         <fieldset>
           <legend className="sr-only">เลือกรถ</legend>
           {[...vehicles.map((v) => ({ id: v.id, name: v.name })), { id: OTHER, name: 'รถรุ่นอื่น' }].map(({ id, name }) => (
