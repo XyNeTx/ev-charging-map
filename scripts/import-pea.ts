@@ -41,6 +41,8 @@ console.log(`แผนที่ PEA ${rows.length} แถว เติมเว�
 console.log(`added ${added.length}:\n${added.map((s) => `  ${s.id} ${s.name} | ${s.placeName ?? ''}`).join('\n')}`)
 console.log(`missing ${result.missing.length}:\n${result.missing.map((id) => `  ${id}`).join('\n')}`)
 console.log(`ห่าง 150-300 ม. ไม่จับคู่และไม่เพิ่ม ${result.unsure.length}:\n${result.unsure.map((n) => `  ${n}`).join('\n')}`)
+const conflicts = result.conflicts.filter((c) => !held.has(c.split(':')[0] ?? ''))
+console.log(`เวลาขัดกัน ไม่ใส่ ${conflicts.length}:\n${conflicts.map((c) => `  ${c}`).join('\n')}`)
 for (const s of added) {
   const { province } = nearestArea(places, [s.lng, s.lat])
   if (!s.placeName?.includes(province.replace(/^กรุงเทพมหานคร$/, 'กรุงเทพ'))) console.warn(`ตรวจพิกัด ${s.id} อยู่แถว ${province} แต่ที่อยู่คือ ${s.placeName ?? 'ไม่มี'}`)

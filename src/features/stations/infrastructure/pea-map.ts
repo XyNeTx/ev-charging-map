@@ -48,8 +48,15 @@ const km = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) =>
 
 const source = (supports: Station['sources'][number]['supports'], checkedAt: string) => ({ url: PAGE, publisher: 'การไฟฟ้าส่วนภูมิภาค (PEA)', license: 'ไม่พบเงื่อนไขการนำไปใช้ซ้ำ', supports, checkedAt })
 
-function newStation({ name, layer, address, lat, lng, openHours }: PeaRow, checkedAt: string): Station {
+const layerKw = (layer: string) => {
   const kw = /(\d+)\s*kW/i.exec(layer)?.[1]
+  return kw === undefined ? undefined : Number(kw)
+}
+
+const hoursOf = (rows: readonly PeaRow[]) => [...new Set(rows.flatMap((r) => r.openHours ?? []))]
+
+function newStation({ name, layer, address, lat, lng }: PeaRow, openHours: string | null, checkedAt: string): Station {
+  const kw = layerKw(layer)
   const supports: Station['sources'][number]['supports'] = ['name', 'operator', 'coordinates']
   if (address !== null) supports.push('placeName')
   if (kw !== undefined) supports.push('chargers')
@@ -66,7 +73,7 @@ function newStation({ name, layer, address, lat, lng, openHours }: PeaRow, check
     lng,
     coordPrecision: 'venue',
     access: null,
-    chargers: kw === undefined ? [] : [{ type: 'DC', connector: null, kw: null, cabinetKw: Number(kw), count: null }],
+    chargers: kw === undefined ? [] : [{ type: 'DC', connector: null, kw: null, cabinetKw: kw, count: null }],
     openHours,
     parkingNote: null,
     note: 'อ้างอิงแผนที่สถานีของ PEA ซึ่งไม่บอกชนิดหัว เช็กในแอป PEA VOLTA ก่อนไป',
@@ -77,22 +84,40 @@ function newStation({ name, layer, address, lat, lng, openHours }: PeaRow, check
 }
 
 /** จุดที่ไม่เปลี่ยนคืนตัวเดิม สคริปต์จึงรู้ว่าบรรทัดไหนต้องเขียนใหม่ */
-export function applyPeaMap(stations: readonly Station[], rows: readonly PeaRow[], checkedAt: string): { stations: Station[]; added: string[]; missing: string[]; unsure: string[] } {
+export function applyPeaMap(stations: readonly Station[], rows: readonly PeaRow[], checkedAt: string): { stations: Station[]; added: string[]; missing: string[]; unsure: string[]; conflicts: string[] } {
   const missing: string[] = []
+  const conflicts: string[] = []
   const updated = stations.map((s) => {
     if (!s.id.startsWith('pea-volta')) return s
     const near = rows.filter((r) => km(r, s) <= SAME_KM).toSorted((a, b) => km(a, s) - km(b, s))
     if (near.length === 0) missing.push(s.id)
-    const openHours = near.find((r) => r.openHours !== null)?.openHours
-    return s.openHours !== null || !openHours ? s : { ...s, openHours, sources: [...s.sources, source(['openHours'], checkedAt)] }
+    if (s.openHours !== null) return s
+    let found = hoursOf(near)
+    if (found.length > 1) {
+      // แผนที่มีหนึ่งแถวต่อกำลังตู้ แถวที่ขัดกันเชื่อเฉพาะแถวของตู้ที่สถานีมี
+      const heads = new Set(s.chargers.flatMap((c) => [c.kw, c.cabinetKw]))
+      const own = hoursOf(near.filter((r) => heads.has(layerKw(r.layer))))
+      if (own.length === 1) found = own
+    }
+    const [openHours, other] = found
+    if (other !== undefined) conflicts.push(`${s.id}: ${found.join(', ')}`)
+    return openHours === undefined || other !== undefined ? s : { ...s, openHours, sources: [...s.sources, source(['openHours'], checkedAt)] }
   })
-  const fresh: Station[] = []
+  const groups: [PeaRow, ...PeaRow[]][] = []
   const unsure: string[] = []
   for (const row of rows) {
     const closest = Math.min(...stations.map((s) => km(s, row)))
     if (closest > NEW_KM) {
-      if (!fresh.some((s) => km(s, row) <= SAME_NEW_KM)) fresh.push(newStation(row, checkedAt))
+      const group = groups.find(([first]) => km(first, row) <= SAME_NEW_KM)
+      if (group) group.push(row)
+      else groups.push([row])
     } else if (closest > SAME_KM) unsure.push(row.name)
   }
-  return { stations: [...updated, ...fresh], added: fresh.map((s) => s.id), missing, unsure }
+  const fresh = groups.map((group) => {
+    const found = hoursOf(group)
+    const station = newStation(group[0], found.length === 1 ? (found[0] ?? null) : null, checkedAt)
+    if (found.length > 1) conflicts.push(`${station.id}: ${found.join(', ')}`)
+    return station
+  })
+  return { stations: [...updated, ...fresh], added: fresh.map((s) => s.id), missing, unsure, conflicts }
 }

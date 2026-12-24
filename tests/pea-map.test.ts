@@ -52,6 +52,32 @@ describe('applyPeaMap', () => {
     expect(applyPeaMap(list, [row()], CHECKED).stations).toEqual(list)
   })
 
+  const short = row({ layer: '50 kW (1)', openHours: '06:00-20:00' })
+
+  test('แถวขัดกันใช้แถวที่กำลังตรงกับตู้ของสถานี', () => {
+    const old = pea({ chargers: [{ type: 'DC', connector: 'CCS2', kw: null, cabinetKw: 120, count: 1 }] })
+    const { stations, conflicts } = applyPeaMap([old], [short, row({ ...beside(0.01) })], CHECKED)
+    expect(stations[0]?.openHours).toBe('24/7')
+    expect(conflicts).toEqual([])
+  })
+
+  test('ขัดกันและตัดสินไม่ได้ ไม่ใส่เวลาและรายงาน', () => {
+    const old = pea({ chargers: [{ type: 'DC', connector: 'CCS2', kw: 25, count: 1 }] })
+    expect(applyPeaMap([old], [short, row()], CHECKED)).toMatchObject({ stations: [old], conflicts: ['pea-volta-test: 06:00-20:00, 24/7'] })
+  })
+
+  test('แถวที่ตรงกันใช้ได้แม้กำลังไม่ตรงกับตู้', () => {
+    expect(applyPeaMap([pea({ chargers: [] })], [short, { ...short, layer: '120 kW' }], CHECKED).stations[0]?.openHours).toBe('06:00-20:00')
+  })
+
+  test('จุดใหม่ที่แถวรวมกันแล้วเวลาขัดกันไม่มีเวลา', () => {
+    const { stations, added, conflicts } = applyPeaMap([], [short, row()], CHECKED)
+    expect(stations).toHaveLength(1)
+    expect(stations[0]?.openHours).toBeNull()
+    expect(stations[0]?.sources[0]?.supports).not.toContain('openHours')
+    expect(conflicts).toEqual([`${added[0]}: 06:00-20:00, 24/7`])
+  })
+
   test('จุดที่ห่างทุกจุดเกิน 300 ม. ถูกเพิ่มครั้งเดียว', () => {
     const far = row({ ...beside(5), address: 'ที่อยู่ทดสอบ' })
     const { stations, added } = applyPeaMap([pea()], [row(), far, { ...far, ...beside(5.05) }], CHECKED)
@@ -68,6 +94,6 @@ describe('applyPeaMap', () => {
 
   test('ห่าง 150 ถึง 300 ม. ไม่จับคู่และไม่เพิ่ม ส่วนจุดเดิมที่ไม่มีในแผนที่ยังอยู่', () => {
     const list = [pea()]
-    expect(applyPeaMap(list, [row({ name: 'ใกล้ๆ', ...beside(0.2) })], CHECKED)).toEqual({ stations: list, added: [], missing: ['pea-volta-test'], unsure: ['ใกล้ๆ'] })
+    expect(applyPeaMap(list, [row({ name: 'ใกล้ๆ', ...beside(0.2) })], CHECKED)).toEqual({ stations: list, added: [], missing: ['pea-volta-test'], unsure: ['ใกล้ๆ'], conflicts: [] })
   })
 })
