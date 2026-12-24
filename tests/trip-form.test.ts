@@ -30,15 +30,15 @@ describe('ฟอร์มจะไปไหน', () => {
 })
 
 describe('ค่ารถ', () => {
-  const full = { name: 'รถทดสอบ', dcConnector: 'CHAdeMO', kmPerPercent: '3.5', reservePercent: '20', acConnector: '', batteryKwh: '', maxDcKw: '', maxAcKw: '' }
+  const full = { name: 'รถทดสอบ', dcConnector: 'CHAdeMO', fullRangeKm: '350', reservePercent: '20', acConnector: '', batteryKwh: '', maxDcKw: '', maxAcKw: '' }
   test('ช่องว่างเป็นไม่ทราบ และแปลงกลับไปแก้ได้เหมือนเดิม', () => {
     const result = parseCarInput(null, full)
     expect(result).toEqual({ ok: true, car: { id: null, name: 'รถทดสอบ', dcConnector: 'CHAdeMO', acConnector: null, kmPerPercent: 3.5, reservePercent: 20, batteryKwh: null, maxDcKw: null, maxAcKw: null } })
     expect(result.ok && toCarInput(result.car)).toEqual(full)
   })
   test('บอกช่องที่ผิด', () => {
-    const result = parseCarInput(null, { ...full, name: ' ', dcConnector: '', kmPerPercent: '', batteryKwh: '3', maxDcKw: '501', maxAcKw: 'abc' })
-    expect(!result.ok && Object.keys(result.errors)).toEqual(['name', 'dcConnector', 'kmPerPercent', 'batteryKwh', 'maxDcKw', 'maxAcKw'])
+    const result = parseCarInput(null, { ...full, name: ' ', dcConnector: '', fullRangeKm: '49', batteryKwh: '3', maxDcKw: '501', maxAcKw: 'abc' })
+    expect(!result.ok && Object.keys(result.errors)).toEqual(['name', 'dcConnector', 'fullRangeKm', 'batteryKwh', 'maxDcKw', 'maxAcKw'])
   })
   test('รถใหม่ได้แบตสำรองตั้งต้น 15', () => {
     expect(toCarInput({}).reservePercent).toBe('15')
