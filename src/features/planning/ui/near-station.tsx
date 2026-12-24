@@ -52,12 +52,12 @@ export function NearStation({ near, here, car, startPercent, now, findRoutes, fi
         <p className="text-note">มาถึงแบตเหลือ</p>
         {known ? (
           <>
-            <p className={`text-[1.875rem] leading-tight font-bold ${arrive !== null && arrive >= reservePercent ? '' : 'text-danger'}`}>{percentText(arrive)}</p>
+            <p className={`text-[1.5rem] leading-tight font-bold ${arrive !== null && arrive >= reservePercent ? '' : 'text-danger'}`}>{percentText(arrive)}</p>
             <p className="font-medium">{driveText({ ...near, km: roadKm }, false)}</p>
           </>
         ) : (
           <>
-            <p className="text-[1.5rem] leading-tight font-bold text-muted">{busy ? '…' : 'ไม่รู้'}</p>
+            <p className="text-[1.25rem] leading-tight font-bold text-muted">{busy ? '…' : 'ไม่รู้'}</p>
             <p className="font-medium">{`เส้นตรง ${straightKm(near.km).toFixed(near.km < 13 ? 1 : 0)} กม.`}</p>
           </>
         )}

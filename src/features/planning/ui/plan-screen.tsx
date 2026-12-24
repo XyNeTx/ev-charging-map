@@ -132,7 +132,7 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
         <div className="mx-auto max-w-[37.5rem]">
           <Hanging swing={sentence} className={`flex items-center gap-2.5 px-2.5 py-1.5 ${answerBoard(text.tone)}`}>
             <button type="button" onClick={onBack} aria-label="กลับไปแก้ทริป" className="button-round">
-              <ChevronLeft aria-hidden size={22} />
+              <ChevronLeft aria-hidden size={20} />
             </button>
             <AnswerMark tone={text.tone} />
             <div className="min-w-0 flex-1 leading-snug">
@@ -143,7 +143,7 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
             </div>
           </Hanging>
           {view && (
-            <div className="mx-4 mt-2.5 grid grid-cols-2 rounded-control bg-surface p-1">
+            <div className="mx-4 mt-2.5 grid grid-cols-2 rounded-control bg-surface p-0.5">
               {[
                 { label: 'จุดแวะ', Icon: List, on: !view.map, go: view.onList },
                 { label: 'แผนที่', Icon: MapIcon, on: view.map, go: view.onMap },
@@ -164,10 +164,10 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
         <div className="relative flex min-h-18 flex-1 flex-col">
           <DriveScene ref={scene} stops={stops.map(({ point }) => ({ key: `${point.station.key} ${point.leg}`, verified: isConfirmed(point.station) }))} />
           <button type="button" aria-label="การ์ดก่อนหน้า" disabled={card === 0} onClick={() => goTo(card - 1)} className="button-round absolute bottom-3.5 left-3 bg-surface disabled:opacity-40">
-            <ChevronLeft aria-hidden size={22} />
+            <ChevronLeft aria-hidden size={20} />
           </button>
           <button type="button" aria-label="การ์ดถัดไป" disabled={card >= last} onClick={() => goTo(card + 1)} className="button-round absolute right-3 bottom-3.5 bg-surface disabled:opacity-40">
-            <ChevronRight aria-hidden size={22} />
+            <ChevronRight aria-hidden size={20} />
           </button>
         </div>
         <ol ref={reel} onScroll={onScroll} aria-label="แผนการเดินทาง" className="reel mx-auto w-full max-w-[37.5rem]">
@@ -182,7 +182,7 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
                 <ul className="mt-2">
                   {stops.map(({ point, arrive, status }, i) => (
                     <li key={`${point.station.key} ${point.leg}`} className="border-t-2 border-surface/50">
-                      <button type="button" onClick={() => goTo(i + 1)} className="flex min-h-12 w-full flex-wrap items-center gap-x-2.5 py-2 text-left leading-tight">
+                      <button type="button" onClick={() => goTo(i + 1)} className="flex min-h-11 w-full flex-wrap items-center gap-x-2.5 py-1.5 text-left leading-tight">
                         <Badge>{i + 1}</Badge>
                         <span className="min-w-0 flex-[1_1_7rem]">
                           <span className="block font-medium">{shortName(point.station)}</span>
@@ -198,7 +198,7 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
               )}
               <button type="button" onClick={replan ? onReplan : first ? () => onOpen(first.point) : () => goTo(1)} className="button-main mt-3 mb-1.5">
                 {replan ? 'จัดจุดแวะให้ใหม่' : first ? 'ดูจุดชาร์จที่ใกล้สุด' : 'ออกเดินทาง'}
-                {!replan && !first && <ArrowRight aria-hidden size={24} strokeWidth={3} />}
+                {!replan && !first && <ArrowRight aria-hidden size={20} strokeWidth={3} />}
               </button>
             </div>
             {footnote}
@@ -248,11 +248,11 @@ function Strip({ kms, stops, names, card, onPick }: StripProps) {
       {kms.map((km, i) => {
         const stop = stops[i - 1]
         const name = stop ? `จุดแวะที่ ${i} ${shortName(stop.point.station)}` : i === 0 ? `ต้นทาง ${names.from}` : `ปลายทาง ${names.end}`
-        const color = !stop ? 'size-5 rounded-full border-ink bg-surface' : `h-8 min-w-8 rounded-lg border-surface px-1 text-surface ${isConfirmed(stop.point.station) ? 'bg-sign' : 'border-dashed bg-unsure'}`
+        const color = !stop ? 'size-4.5 rounded-full border-ink bg-surface' : `h-7 min-w-7 rounded-lg border-surface px-1 text-surface ${isConfirmed(stop.point.station) ? 'bg-sign' : 'border-dashed bg-unsure'}`
         return [
           i > 0 && <span key={`line-${i}`} aria-hidden style={{ flexGrow: Math.max(1, km - (kms[i - 1] ?? 0)) }} className={`-mx-2 h-1.5 min-w-3 basis-0 ${i <= card ? 'bg-caution' : 'bg-surface'}`} />,
           <button key={`card-${i}`} data-card={i} type="button" aria-label={name} aria-current={i === card ? 'step' : undefined} onClick={() => onPick(i)} className="relative grid size-11 shrink-0 place-items-center outline-offset-0!">
-            <span className={`grid place-items-center border-2 text-[min(1rem,20px)] leading-none font-bold ${color} ${i === card ? 'ring-4 ring-ink' : ''}`}>{stop && i}</span>
+            <span className={`grid place-items-center border-2 text-[min(0.875rem,18px)] leading-none font-bold ${color} ${i === card ? 'ring-4 ring-ink' : ''}`}>{stop && i}</span>
           </button>,
         ]
       })}
@@ -260,11 +260,11 @@ function Strip({ kms, stops, names, card, onPick }: StripProps) {
   )
 }
 
-const Badge = ({ children }: { children: number }) => <span className="grid size-6 shrink-0 place-items-center rounded-full bg-surface text-note font-bold text-ink">{children}</span>
+const Badge = ({ children }: { children: number }) => <span className="grid size-5.5 shrink-0 place-items-center rounded-full bg-surface text-note font-bold text-ink">{children}</span>
 
 const Milestone = ({ km }: { km: number }) => (
   <p className="milestone text-ink">
-    ขับ <span className="block text-[1.25rem] font-bold">{km.toFixed(0)}</span> กม.
+    ขับ <span className="block text-[1.125rem] font-bold">{km.toFixed(0)}</span> กม.
   </p>
 )
 
@@ -292,7 +292,7 @@ function StopCard({ trip, number, stop: { point, arrive, chargeTo, status }, km,
         <p>
           มาถึงแบตเหลือ <Flap low={status !== 'ok'}>{percentText(arrive)}</Flap>
         </p>
-        <ArrowRight aria-hidden size={22} className="mb-3" />
+        <ArrowRight aria-hidden size={20} className="mb-3" />
         <p>
           ชาร์จให้ถึง <Flap>{chargeTo === null ? '–' : `${shownPercent(chargeTo)}%`}</Flap>
         </p>
@@ -319,7 +319,7 @@ function StopCard({ trip, number, stop: { point, arrive, chargeTo, status }, km,
 
 /** ตัวเลขพลิกเมื่อค่าเปลี่ยน */
 const Flap = ({ low = false, children }: { low?: boolean; children: string }) => (
-  <span key={children} className={`flap mt-0.5 ${low ? 'text-caution' : ''} ${children.length > 4 ? 'text-[min(1.25rem,5.5vw)]' : ''}`}>
+  <span key={children} className={`flap mt-0.5 ${low ? 'text-caution' : ''} ${children.length > 4 ? 'text-[min(1.125rem,5.5vw)]' : ''}`}>
     {children}
   </span>
 )

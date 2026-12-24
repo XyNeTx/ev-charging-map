@@ -74,16 +74,16 @@ export function NearPage({ mode, here, locating, car, startPercent, now, station
       {mode === 'map' ? (
         <h1 className="sr-only">จุดชาร์จใกล้ฉัน</h1>
       ) : (
-        <div className="flex items-center gap-3 min-h-15 bg-sign px-4 py-2 text-surface [--focus:var(--color-surface)]">
+        <div className="flex items-center gap-3 min-h-13 bg-sign px-4 py-2 text-surface [--focus:var(--color-surface)]">
           {mode === 'list' && onMap && (
             <button type="button" onClick={onMap} aria-label="กลับไปแผนที่" className="button-round">
-              <ChevronLeft aria-hidden size={22} />
+              <ChevronLeft aria-hidden size={20} />
             </button>
           )}
           <h1 className="min-w-0 flex-1 text-title font-semibold">จุดชาร์จใกล้ฉัน</h1>
           {here && (
             <button type="button" onClick={onLocate} disabled={locating.status === 'busy'} aria-label="หาตำแหน่งของฉันใหม่" className="button-round disabled:opacity-60">
-              <LocateFixed aria-hidden size={22} />
+              <LocateFixed aria-hidden size={20} />
             </button>
           )}
         </div>
@@ -115,7 +115,7 @@ export function NearPage({ mode, here, locating, car, startPercent, now, station
           {count}
           {here && mode === 'map' && (
             <button type="button" onClick={onList} className="button-soft bg-caution!">
-              <List aria-hidden size={22} />
+              <List aria-hidden size={20} />
               ดูรายการ
             </button>
           )}
@@ -135,7 +135,7 @@ export function NearPage({ mode, here, locating, car, startPercent, now, station
         {!here && locating.status === 'idle' && (
           <>
             <button type="button" onClick={onLocate} className="button-main mb-1.5">
-              <LocateFixed aria-hidden size={24} />
+              <LocateFixed aria-hidden size={20} />
               หาจุดชาร์จใกล้ฉัน
             </button>
             <LocatePrivacy />

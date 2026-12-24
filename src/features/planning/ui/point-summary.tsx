@@ -26,7 +26,7 @@ export function ArriveNumber({ trip, arrive }: { trip: Pick<Trip, 'reservePercen
   const low = arrive === null || arrive < trip.reservePercent
   return (
     <span className="shrink-0 text-right text-note leading-tight">
-      ถึงเหลือ <span className={`block font-semibold ${arrive !== null && arrive > 0 ? 'text-xl' : 'text-lead'} ${low ? 'text-danger' : ''}`}>{percentText(arrive)}</span>
+      ถึงเหลือ <span className={`block font-semibold ${arrive !== null && arrive > 0 ? 'text-title' : 'text-lead'} ${low ? 'text-danger' : ''}`}>{percentText(arrive)}</span>
     </span>
   )
 }

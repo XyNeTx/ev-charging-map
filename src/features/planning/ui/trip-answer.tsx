@@ -77,8 +77,8 @@ export const answerBoard = (tone: AnswerText['tone']) => SIGNS[tone].board
 export function AnswerMark({ tone }: Pick<AnswerText, 'tone'>) {
   const { mark, Icon } = SIGNS[tone]
   return (
-    <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-full ${mark}`}>
-      <Icon size={20} strokeWidth={3} />
+    <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-full ${mark}`}>
+      <Icon size={18} strokeWidth={3} />
     </span>
   )
 }

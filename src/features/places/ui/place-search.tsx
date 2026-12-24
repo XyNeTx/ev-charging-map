@@ -39,7 +39,7 @@ const ICONS: readonly (readonly [RegExp, LucideIcon])[] = [
 function PlaceIcon({ detail }: { detail: string }) {
   const Icon = ICONS.find(([kind]) => kind.test(detail))?.[1] ?? MapPin
   return (
-    <span aria-hidden className="m-0.5 grid size-9 shrink-0 place-items-center rounded-lg border-2 border-surface bg-info text-title font-bold text-surface outline-2 outline-info">
+    <span aria-hidden className="m-0.5 grid size-8 shrink-0 place-items-center rounded-lg border-2 border-surface bg-info text-title font-bold text-surface outline-2 outline-info">
       {detail.startsWith('โรงพยาบาล') ? 'H' : <Icon size={19} />}
     </span>
   )
@@ -106,7 +106,7 @@ export function PlaceSearch({ title, loadIndex, searchElsewhere, onPick, onPickO
   return (
     <Sheet title={title} typing onClose={onClose}>
       <label className="field flex items-center gap-3 focus-within:outline-4 focus-within:outline-ink">
-        <Search aria-hidden size={24} className="shrink-0" />
+        <Search aria-hidden size={20} className="shrink-0" />
         <span className="sr-only">ชื่อสถานที่ อำเภอ จังหวัด หรือตำบล</span>
         <input
           ref={input}
@@ -128,7 +128,7 @@ export function PlaceSearch({ title, loadIndex, searchElsewhere, onPick, onPickO
           {gps && <MyLocation {...gps} />}
           {onPickOnMap && (
             <button type="button" onClick={onPickOnMap} className="button-soft">
-              <MapPin aria-hidden size={22} />
+              <MapPin aria-hidden size={20} />
               แตะเลือกบนแผนที่
             </button>
           )}
@@ -171,7 +171,7 @@ function MyLocation({ locate, onLocated }: { locate: Locate; onLocated: (located
   return (
     <>
       <button type="button" onClick={start} disabled={state.status === 'busy'} className="button-soft">
-        <LocateFixed aria-hidden size={22} />
+        <LocateFixed aria-hidden size={20} />
         ตำแหน่งของฉัน
       </button>
       <LocatePrivacy />

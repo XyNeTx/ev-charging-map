@@ -7,8 +7,8 @@ import { CarTop } from './car-top.tsx'
 export function PlaceField({ end, place, onOpen }: { end: 'from' | 'to'; place: Place | null; onOpen: () => void }) {
   const Icon = end === 'from' ? Circle : ArrowUp
   return (
-    <button type="button" onClick={onOpen} className="flex min-h-13 w-full items-center gap-3 py-1.5 pr-16 pl-3 text-left -outline-offset-4">
-      <Icon aria-hidden size={24} strokeWidth={end === 'from' ? 5 : 3.5} className={`shrink-0 ${end === 'from' ? 'p-0.5' : ''}`} />
+    <button type="button" onClick={onOpen} className="flex min-h-12 w-full items-center gap-3 py-1.5 pr-16 pl-3 text-left -outline-offset-4">
+      <Icon aria-hidden size={20} strokeWidth={end === 'from' ? 5 : 3.5} className={`shrink-0 ${end === 'from' ? 'p-0.5' : ''}`} />
       <span className="min-w-0">
         <span className="block text-note">{end === 'from' ? 'ออกจาก' : 'ไปที่'}</span>
         <span className="block text-city font-semibold">{place?.name ?? 'แตะเพื่อเลือก'}</span>
@@ -35,7 +35,7 @@ export function StartPercentSlider({ value, reserve, onChange }: SliderProps) {
         </div>
         <div className="flex items-center gap-2">
           <Step label="ลด 1%" Icon={Minus} disabled={value <= MIN_START_PERCENT} onClick={() => onChange(value - 1)} />
-          <span className="min-w-[2.1em] text-center text-[2rem] leading-none font-bold tabular-nums">
+          <span className="min-w-[2.1em] text-center text-[1.625rem] leading-none font-bold tabular-nums">
             {value}
             <span className="text-lead">%</span>
           </span>
@@ -61,14 +61,14 @@ const Step = ({ label, Icon, disabled, onClick }: StepProps) => (
   </button>
 )
 
-const TILE = 'flex min-h-12 items-center gap-2.5 rounded-[0.875rem] border-[1.5px] px-3 py-1.5 text-left leading-tight'
+const TILE = 'flex min-h-11 items-center gap-2.5 rounded-[0.875rem] border-[1.5px] px-3 py-1.5 text-left leading-tight'
 
 export function RoundTripSwitch({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
   return (
     <label className={`${TILE} cursor-pointer has-focus-visible:outline-4 has-focus-visible:outline-offset-3 ${checked ? 'border-info bg-info/10' : 'border-ink'}`}>
       <input type="checkbox" role="switch" checked={checked} aria-checked={checked} onChange={(e) => onChange(e.target.checked)} className="sr-only" />
-      <span aria-hidden className={`grid size-7 shrink-0 place-items-center rounded-full text-surface ${checked ? 'bg-info' : 'bg-control'}`}>
-        <Undo2 size={16} strokeWidth={3} className="-rotate-90" />
+      <span aria-hidden className={`grid size-6 shrink-0 place-items-center rounded-full text-surface ${checked ? 'bg-info' : 'bg-control'}`}>
+        <Undo2 size={14} strokeWidth={3} className="-rotate-90" />
       </span>
       <span className="min-w-0 flex-1 font-semibold">ไป-กลับ</span>
       <span aria-hidden className={`w-9 shrink-0 rounded-full p-0.5 ${checked ? 'bg-info' : 'bg-control'}`}>
@@ -81,7 +81,7 @@ export function RoundTripSwitch({ checked, onChange }: { checked: boolean; onCha
 export function CarButton({ name, onOpen }: { name: string | null; onOpen: () => void }) {
   return (
     <button type="button" onClick={onOpen} className={`${TILE} border-ink`}>
-      <Car aria-hidden size={24} className="shrink-0" />
+      <Car aria-hidden size={20} className="shrink-0" />
       <span className="min-w-0">
         <span className="sr-only">รถของคุณ </span>
         <span className="block font-semibold">{name ?? 'เลือกรถ'}</span>

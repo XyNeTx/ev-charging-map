@@ -438,7 +438,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
               <PlaceField end="from" place={from} onOpen={() => open({ kind: 'from' })} />
               <PlaceField end="to" place={to} onOpen={() => open({ kind: 'to' })} />
               <button type="button" aria-label="สลับต้นทางกับปลายทาง" disabled={from === null && to === null} onClick={() => dispatch({ type: 'swap' })} className="button-round absolute top-1/2 right-2.5 -translate-y-1/2 border-surface! bg-surface text-sign disabled:opacity-60">
-                <ArrowUpDown aria-hidden size={22} strokeWidth={3} />
+                <ArrowUpDown aria-hidden size={20} strokeWidth={3} />
               </button>
             </Hanging>
           </div>
@@ -500,7 +500,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
                 <div className="sticky bottom-0 -mx-4 mt-auto bg-linear-to-t from-surface from-80% px-4 pt-3 pb-4">
                   <button ref={planButton} type="button" onClick={() => (nextStep === 'plan' ? openPlan() : nextStep === 'car' ? goTab('car') : open({ kind: nextStep }))} className="button-main">
                     {nextStep === 'plan' && view?.stops.length === 0 ? 'ดูแผนการเดินทาง' : NEXT_LABELS[nextStep]}
-                    {nextStep === 'plan' && <ArrowRight aria-hidden size={24} strokeWidth={3} />}
+                    {nextStep === 'plan' && <ArrowRight aria-hidden size={20} strokeWidth={3} />}
                   </button>
                 </div>
               )}
@@ -573,7 +573,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
           {tab === 'near' && picking === null && !wide && <div className="absolute inset-x-0 top-0 z-2 flex gap-2 overflow-x-auto px-3 py-2.5 [scrollbar-width:none]">{chips}</div>}
           {tab === 'near' && picking === null && !wide && (here !== null || locating.status === 'busy') && (
             <button type="button" onClick={findHere} disabled={locating.status === 'busy'} aria-label="หาตำแหน่งของฉันใหม่" className="button-round absolute right-3 bottom-8 z-2 bg-surface disabled:opacity-60">
-              <LocateFixed aria-hidden size={22} />
+              <LocateFixed aria-hidden size={20} />
             </button>
           )}
           <ErrorBoundary onError={failMap}>

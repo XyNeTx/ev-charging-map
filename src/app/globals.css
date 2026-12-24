@@ -20,23 +20,23 @@
   /* ระยะห่างเป็น px เพื่อให้ขยายเฉพาะตัวอักษร ตัวใหญ่บนป้ายมีเพดานตามความกว้างจอ ไม่ให้คำแตก */
   --spacing: 4px;
   --font-sans: var(--font-kanit), sans-serif;
-  --text-city: min(1.375rem, 9vw);
+  --text-city: min(1.1875rem, 9vw);
   --text-city--line-height: 1.2;
-  --text-title: min(1.1875rem, 8vw);
+  --text-title: min(1.0625rem, 8vw);
   --text-title--line-height: 1.25;
-  --text-lead: 1rem;
+  --text-lead: 0.9375rem;
   --text-lead--line-height: 1.35;
-  --text-note: 0.8125rem;
+  --text-note: 0.75rem;
   --text-note--line-height: 1.4;
-  --radius-panel: 1.5rem;
-  --radius-sign: 1rem;
+  --radius-panel: 1.25rem;
+  --radius-sign: 0.875rem;
   --radius-control: 0.75rem;
   --ease-main: cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
 @layer base {
   body {
-    font-size: 0.9375rem;
+    font-size: 0.875rem;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
@@ -57,14 +57,14 @@
     justify-content: center;
     gap: 10px;
     width: 100%;
-    min-height: 52px;
-    padding: 6px 16px;
+    min-height: 46px;
+    padding: 4px 16px;
     border: 3px solid var(--color-ink);
     border-radius: 0.875rem;
     background: var(--color-caution);
     color: var(--color-ink);
-    box-shadow: 0 4px 0 var(--color-ink);
-    font-size: 1.0625rem;
+    box-shadow: 0 3px 0 var(--color-ink);
+    font-size: 1rem;
     font-weight: 700;
     line-height: 1.3;
     text-align: center;
@@ -74,16 +74,18 @@
       filter 120ms var(--ease-main);
   }
   .button-main:active {
-    translate: 0 3px;
+    translate: 0 2px;
     box-shadow: 0 1px 0 var(--color-ink);
   }
+  /* เห็นสูง 38 แต่ ::after ขยายให้แตะได้ 44 */
   .button-soft {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    min-height: 44px;
-    padding: 4px 14px;
+    min-height: 38px;
+    padding: 3px 12px;
     border: 1.5px solid;
     border-radius: var(--radius-control);
     font-weight: 500;
@@ -91,26 +93,33 @@
     text-align: center;
     transition: filter 120ms var(--ease-main);
   }
+  .button-soft::after,
+  .button-round::after {
+    content: "";
+    position: absolute;
+    inset: -4.5px 0;
+  }
+  .button-round::after {
+    inset: -4.5px;
+  }
   .button-soft:not(.sign *) {
     background: var(--color-surface);
   }
-  /* ชิปตัวกรอง เห็นสูง 36 แต่แตะได้ 44 */
+  /* ชิปตัวกรอง เห็นสูง 32 แต่แตะได้ 44 */
   .chip {
-    position: relative;
-    min-height: 36px;
-    padding: 2px 12px;
+    min-height: 32px;
+    padding: 1px 11px;
   }
   .chip::after {
-    content: "";
-    position: absolute;
-    inset: -5.5px 0;
+    inset: -7.5px 0;
   }
   .button-round {
+    position: relative;
     display: grid;
     flex: none;
     place-items: center;
-    width: 44px;
-    height: 44px;
+    width: 38px;
+    height: 38px;
     border: 1.5px solid;
     border-radius: 50%;
   }
@@ -122,7 +131,7 @@
   .field {
     display: block;
     width: 100%;
-    min-height: 48px;
+    min-height: 44px;
     padding: 0 12px;
     border: 1.5px solid var(--color-ink);
     border-radius: var(--radius-control);
@@ -222,9 +231,9 @@
 
   /* เลนสำหรับตั้งแบต ปุ่มลากของ browser กว้างเท่ารถ เพื่อให้รถอยู่ใต้นิ้วพอดี */
   .lane {
-    --car: 58px;
+    --car: 52px;
     position: relative;
-    height: 48px;
+    height: 44px;
     overflow: hidden;
     border-radius: var(--radius-control);
     background:
@@ -248,12 +257,12 @@
   }
   .lane input::-webkit-slider-thumb {
     width: var(--car);
-    height: 48px;
+    height: 44px;
     appearance: none;
   }
   .lane input::-moz-range-thumb {
     width: var(--car);
-    height: 48px;
+    height: 44px;
     border: 0;
   }
   .hazard {
@@ -280,9 +289,9 @@
 
   .milestone {
     flex: none;
-    width: 4rem;
+    width: 3.5rem;
     overflow: hidden;
-    border-radius: 2rem 2rem 5px 5px;
+    border-radius: 1.75rem 1.75rem 5px 5px;
     padding-bottom: 4px;
     background: linear-gradient(100deg, #fff 70%, #d9dcdf 70%);
     box-shadow: 0 5px 0 #8d9297;
@@ -301,7 +310,7 @@
     border-radius: 8px;
     background: linear-gradient(#23272c 49%, #0c0e10 49% 51%, #1b1f23 51%);
     color: #fff;
-    font-size: min(1.625rem, 8vw);
+    font-size: min(1.375rem, 8vw);
     font-weight: 600;
     line-height: 1.5;
     animation: flap 320ms;

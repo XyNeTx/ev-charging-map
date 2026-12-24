@@ -54,12 +54,12 @@ export function StopSheet({ trip, point, arrive, chargeTo, maxDcKw, apps, onChar
         <dl className="flex flex-wrap gap-2.5 text-center">
           <div className="flex-[1_1_8rem] rounded-control bg-ground px-2.5 py-1.5">
             <dt className="text-note">มาถึงแบตเหลือ</dt>
-            <dd className={`text-[1.875rem] leading-tight font-bold ${reachable && arrive >= trip.reservePercent ? '' : 'text-danger'}`}>{percentText(arrive)}</dd>
+            <dd className={`text-[1.5rem] leading-tight font-bold ${reachable && arrive >= trip.reservePercent ? '' : 'text-danger'}`}>{percentText(arrive)}</dd>
           </div>
           {chargeTo !== null && reachable && (
             <div className="flex-[1_1_8rem] rounded-control bg-ground px-2.5 py-1.5">
               <dt className="text-note">ชาร์จให้ถึง</dt>
-              <dd className="text-[1.875rem] leading-tight font-bold">{shownPercent(Math.max(chargeTo, arrive))}%</dd>
+              <dd className="text-[1.5rem] leading-tight font-bold">{shownPercent(Math.max(chargeTo, arrive))}%</dd>
             </div>
           )}
         </dl>

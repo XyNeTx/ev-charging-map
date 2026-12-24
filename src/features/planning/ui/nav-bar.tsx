@@ -27,8 +27,8 @@ export function NavBar({ tab, onTab, onAbout }: { tab: Tab; onTab: (tab: Tab) =>
 }
 
 const Item = ({ label, Icon, current, onClick }: { label: string; Icon: LucideIcon; current: boolean; onClick: () => void }) => (
-  <button type="button" onClick={onClick} aria-current={current ? 'page' : undefined} className="group grid w-full justify-items-center gap-0.5 rounded-control py-1 text-note leading-tight font-medium aria-[current=page]:font-bold">
-    <span className="grid h-7.5 w-14 max-w-full place-items-center rounded-xl group-aria-[current=page]:bg-ink group-aria-[current=page]:text-surface">
+  <button type="button" onClick={onClick} aria-current={current ? 'page' : undefined} className="group grid w-full justify-items-center gap-0.5 rounded-control py-0.5 text-note leading-tight font-medium aria-[current=page]:font-bold">
+    <span className="grid h-7 w-14 max-w-full place-items-center rounded-xl group-aria-[current=page]:bg-ink group-aria-[current=page]:text-surface">
       <Icon aria-hidden size={20} strokeWidth={2.25} />
     </span>
     {label}

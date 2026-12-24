@@ -48,7 +48,7 @@ function StationRow({ trip, point, arrive, onOpen, onAdd }: StationRowProps) {
       <ArriveNumber trip={trip} arrive={arrive} />
       {arrive !== null && arrive > 0 && (
         <button type="button" onClick={() => onAdd(point)} aria-label={`แวะ ${name}`} className="button-round border-sign bg-sign text-surface">
-          <Plus aria-hidden size={24} strokeWidth={3} />
+          <Plus aria-hidden size={20} strokeWidth={3} />
         </button>
       )}
     </div>

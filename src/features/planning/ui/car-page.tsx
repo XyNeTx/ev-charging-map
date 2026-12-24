@@ -92,7 +92,7 @@ export function CarPage({ car, vehicles, onSave }: Props) {
         <fieldset>
           <legend className="sr-only">เลือกรถ</legend>
           {[...vehicles.map((v) => ({ id: v.id, name: v.name })), { id: OTHER, name: 'รถรุ่นอื่น' }].map(({ id, name }) => (
-            <label key={id} className="mb-2 flex min-h-12 cursor-pointer items-center gap-3 rounded-control border-[1.5px] border-line px-4 py-2 has-checked:border-sign has-checked:bg-sign/10">
+            <label key={id} className="mb-2 flex min-h-11 cursor-pointer items-center gap-3 rounded-control border-[1.5px] border-line px-4 py-2 has-checked:border-sign has-checked:bg-sign/10">
               <input
                 type="radio"
                 name="choice"

@@ -44,7 +44,7 @@ export function StationFilters({ filter, operators, onChange }: Props) {
         <FilterToggle key={key} label={label} checked={filter[key]} onChange={(checked) => onChange({ ...filter, [key]: checked })} />
       ))}
       {operators.length > 1 && (
-        <select aria-label="ผู้ให้บริการ" value={filter.operator ?? ''} onChange={(e) => onChange({ ...filter, operator: e.target.value === '' ? null : e.target.value })} className="button-soft shrink-0">
+        <select aria-label="ผู้ให้บริการ" value={filter.operator ?? ''} onChange={(e) => onChange({ ...filter, operator: e.target.value === '' ? null : e.target.value })} className="button-soft min-h-11! shrink-0">
           <option value="">ผู้ให้บริการทั้งหมด</option>
           {operators.map((name) => (
             <option key={name} value={name}>
