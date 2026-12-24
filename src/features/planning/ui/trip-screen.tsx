@@ -241,9 +241,13 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
   }
   const pickOnMap = (end: PickEnd) => () => startPick({ kind: 'pick', end })
   async function pickExample(name: string) {
-    const { index } = await loadPlaces()
-    const place = exactPlaces(index, `${name} ตัวเมือง${name}`)[0]
+    const place = await loadPlaces().then(
+      ({ index }) => exactPlaces(index, `${name} ตัวเมือง${name}`)[0],
+      () => undefined,
+    )
     if (place) dispatch({ type: 'place', end: 'to', place })
+    // แผ่นค้นหาบอกเองว่าโหลดรายชื่อไม่ได้ และเลือกวิธีอื่นได้
+    else open({ kind: 'to' })
   }
 
   const { here, locating, find: findHere, pick: pickHere } = useHere(locate, locationGranted)
