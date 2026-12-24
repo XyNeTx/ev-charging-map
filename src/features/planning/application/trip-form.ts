@@ -4,12 +4,14 @@ import { placeSchema, type Place } from '../../places/domain/schema.ts'
 
 export const MIN_START_PERCENT = 5
 
+export const startPercentSchema = z.int().min(MIN_START_PERCENT).max(100)
+
 /** ค่าที่กรอกในหน้าจะไปไหน เก็บใน sessionStorage เพราะต้นทางอาจเป็นบ้าน */
 export const tripFormSchema = z.strictObject({
   from: placeSchema.nullable(),
   to: placeSchema.nullable(),
   round: z.boolean(),
-  startPercent: z.int().min(MIN_START_PERCENT).max(100),
+  startPercent: startPercentSchema,
   /** ลำดับเส้นทางที่เลือก เรียงจากสั้นไปยาว */
   routeIndex: z.int().min(0).max(1),
 })

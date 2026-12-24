@@ -27,7 +27,7 @@ import { routeParts, stationDots, stopPins } from '../application/map-view.ts'
 import { answerOf, segmentsOf, type Segment } from '../application/plan-view.ts'
 import type { FindClimbs } from '../application/route-climbs.ts'
 import { compareRoutes, type RouteView } from '../application/route-compare.ts'
-import { emptyTripForm, isGps, isSamePlace, storableForm, tripFormReducer, tripFormSchema } from '../application/trip-form.ts'
+import { emptyTripForm, isGps, isSamePlace, startPercentSchema, storableForm, tripFormReducer, tripFormSchema } from '../application/trip-form.ts'
 import type { OnRoute } from '../domain/along.ts'
 import { autoPlan } from '../domain/auto-plan.ts'
 import { DEFAULT_RESERVE_PERCENT, shownPercent } from '../domain/battery.ts'
@@ -80,6 +80,7 @@ type Overlay = { kind: 'trip' | 'car' | 'near-list' | 'near-filter' | 'from' | '
 
 const FORM_KEY = 'trip'
 const CAR_KEY = 'car'
+const NOW_KEY = 'now'
 const session = () => window.sessionStorage
 const local = () => window.localStorage
 /** ตรงกับ .shell ใน globals.css */
@@ -119,6 +120,14 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
   useEffect(() => writeStored(session, FORM_KEY, storableForm(form)), [form])
 
   const { from, to, round, startPercent } = form
+  /** แบตตอนนี้ในใกล้ฉัน แยกจากแบตตอนออกเดินทาง ไม่งั้นปรับแล้วจุดแวะที่เลือกเองหาย */
+  const [nowPercent, setNowPercent] = useState(() => readStored(session, NOW_KEY, startPercentSchema) ?? startPercent)
+  useEffect(() => writeStored(session, NOW_KEY, nowPercent), [nowPercent])
+  /** ยังไม่ได้วางแผน ใช้เลขเดียวกันไปก่อน จะได้ไม่ต้องกรอกซ้ำ */
+  function setNow(value: number) {
+    setNowPercent(value)
+    if (from === null || to === null) dispatch({ type: 'startPercent', startPercent: value })
+  }
   const samePlace = from !== null && to !== null && isSamePlace(from, to)
   const outbound = useRoutes(findRoutes, samePlace ? null : from, to, attempt)
   const options = outbound.status === 'ok' ? outbound.routes : null
@@ -238,7 +247,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
   const connector = car?.dcConnector ?? null
   const nearStations = useMemo(() => filterStations(stations, nearFilter, connector), [stations, nearFilter, connector])
   const brands = useMemo(() => brandChoices(stations), [stations])
-  const reach = useMemo(() => (here && car ? reachFrom(here.at, nearStations, car.dcConnector, { startPercent, reservePercent: car.reservePercent, kmPerPercent: car.kmPerPercent }) : null), [here, car, nearStations, startPercent])
+  const reach = useMemo(() => (here && car ? reachFrom(here.at, nearStations, car.dcConnector, { startPercent: nowPercent, reservePercent: car.reservePercent, kmPerPercent: car.kmPerPercent }) : null), [here, car, nearStations, nowPercent])
   const nearShown = nearFilter.reachable && reach ? reach.inside : nearStations
   const filterProps = { filter: nearFilter, connector, canReach: reach !== null, onChange: setNearFilter }
   const chips = <NearChips {...filterProps} onOpen={() => open({ kind: 'near-filter' })} />
@@ -251,6 +260,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
   function replanFrom(place: Place, { startPercent: percent, back: backHome }: ReplanAsk) {
     setCard(0)
     setChosen(null)
+    setNowPercent(percent)
     dispatch({ type: 'replan', here: place, startPercent: percent, back: backHome })
   }
   async function pickAt(target: PickOverlay, at: LngLat) {
@@ -353,7 +363,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
             here={here}
             locating={locating}
             car={car}
-            startPercent={startPercent}
+            startPercent={nowPercent}
             now={now}
             stations={nearStations}
             chips={chips}
@@ -362,7 +372,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
             reach={reach}
             findNear={nearby.findNear}
             notice={mapNotice}
-            onPercent={(value) => dispatch({ type: 'startPercent', startPercent: value })}
+            onPercent={setNow}
             onLocate={findHere}
             onPickOnMap={
               mapFailed
@@ -572,13 +582,13 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
       {(top?.kind === 'from' || top?.kind === 'to') && (
         <PlaceSearch key={top.kind} title={top.kind === 'from' ? 'ออกจากที่ไหน' : 'จะไปที่ไหน'} loadIndex={loadIndex} searchElsewhere={searchElsewhere} onPick={pick(top.kind)} onPickOnMap={mapFailed ? null : pickOnMap(top.kind)} gps={top.kind === 'from' ? { locate, onLocated: (located) => void startHere(located) } : null} onClose={close} />
       )}
-      {top?.kind === 'near-station' && here && car && <NearStation near={top.near} here={here} car={car} startPercent={startPercent} now={now} findRoutes={nearby.findRoutes} findClimbs={nearby.findClimbs} apps={operatorApps} onClose={close} />}
+      {top?.kind === 'near-station' && here && car && <NearStation near={top.near} here={here} car={car} startPercent={nowPercent} now={now} findRoutes={nearby.findRoutes} findClimbs={nearby.findClimbs} apps={operatorApps} onClose={close} />}
       {top?.kind === 'info' && <StationSheet station={top.station} connector={car?.dcConnector ?? null} maxDcKw={car?.maxDcKw ?? null} apps={operatorApps} onClose={close} />}
       {top?.kind === 'replan' && view && (
         <ReplanSheet
           names={names}
           round={round}
-          startPercent={startPercent}
+          startPercent={nowPercent}
           reserve={view.trip.reservePercent}
           locate={locate}
           onReplan={(located, ask) => {

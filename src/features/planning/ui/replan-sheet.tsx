@@ -1,6 +1,7 @@
 import { LocateFixed } from 'lucide-react'
 import { useState } from 'react'
 import type { Locate, Located } from '../../../shared/browser/locate.ts'
+import { Caution } from '../../../shared/ui/caution.tsx'
 import { LocateNotice, LocatePrivacy } from '../../../shared/ui/locate-notice.tsx'
 import { Sheet } from '../../../shared/ui/sheet.tsx'
 import { useLocate } from '../../../shared/ui/use-locate.ts'
@@ -24,15 +25,18 @@ type Props = {
 }
 
 /** ระหว่างทาง: จัดแผนใหม่จากตำแหน่งและแบตตอนนี้ */
-export function ReplanSheet({ names, round, startPercent: planned, reserve, locate, onReplan, onPickOnMap, onClose }: Props) {
-  const [startPercent, setStartPercent] = useState(planned)
+export function ReplanSheet({ names, round, startPercent: last, reserve, locate, onReplan, onPickOnMap, onClose }: Props) {
+  const [startPercent, setStartPercent] = useState(last)
+  /** เลขที่ตั้งมาให้เป็นของเก่า ต้องให้คนขับบอกแบตตอนนี้เองก่อน ไม่งั้นแผนจะคิดว่าแบตมากกว่าจริง */
+  const [told, setTold] = useState(false)
   const [back, setBack] = useState(false)
   const ask = { startPercent, back }
   const { state, start } = useLocate(locate, (located) => onReplan(located, ask))
   return (
     <Sheet title="วางแผนใหม่จากตรงนี้" onClose={onClose}>
       <div className="grid gap-5">
-        <StartPercentSlider value={startPercent} reserve={reserve} onChange={setStartPercent} />
+        <StartPercentSlider value={startPercent} reserve={reserve} onChange={(value) => { setStartPercent(value); setTold(true) }} />
+        {!told && <Caution>{`ตั้งแบตให้ตรงกับหน้าปัดรถก่อน ${last}% เป็นเลขเดิม`}</Caution>}
         {round && (
           <fieldset>
             <legend className="mb-2 text-lead font-semibold">ตอนนี้กำลังไปไหน</legend>
@@ -51,11 +55,11 @@ export function ReplanSheet({ names, round, startPercent: planned, reserve, loca
           </fieldset>
         )}
         <div className="grid gap-3">
-          <button type="button" onClick={start} disabled={state.status === 'busy'} className="button-main mb-1.5">
+          <button type="button" onClick={start} disabled={!told || state.status === 'busy'} className="button-main mb-1.5 disabled:opacity-50">
             <LocateFixed aria-hidden size={24} />
-            {`จัดแผนใหม่ แบต ${startPercent}%`}
+            {told ? `จัดแผนใหม่ แบต ${startPercent}%` : 'ตั้งแบตตอนนี้ก่อน'}
           </button>
-          <LocateNotice state={state} onRetry={start} onPickOnMap={onPickOnMap && (() => onPickOnMap(ask))} />
+          <LocateNotice state={state} onRetry={start} onPickOnMap={onPickOnMap && told ? () => onPickOnMap(ask) : null} />
           <LocatePrivacy />
           <p className="text-note text-muted">จุดแวะที่คุณเลือกไว้จะถูกจัดใหม่ทั้งหมด</p>
         </div>
