@@ -18,6 +18,8 @@ export function nearestArea(file: PlacesFile, at: LngLat): { district: string; p
   for (const [name, , p, level, lat, lng, d] of file.places) {
     // ตัวเมืองของจังหวัดไม่มีชื่ออำเภอในแถวเดียวกัน ใช้ตำบลรอบๆ แทน
     if (level === 'province') continue
+    // 1 องศาละติจูดยาวกว่า 111 กม. ห่างแค่แนวเหนือใต้ก็ไกลกว่าแล้ว ไม่ต้องคำนวณเต็มสูตร
+    if (Math.abs(lat - at[1]) * 111 > best.km) continue
     const km = distanceKm(at, [lng, lat])
     if (km < best.km) best = { km, district: level === 'district' ? name : ((d === null ? undefined : file.districts[d]) ?? ''), province: file.provinces[p] ?? '' }
   }
