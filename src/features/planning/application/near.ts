@@ -18,7 +18,7 @@ export function nearestStations(stations: readonly MapStation[], at: LngLat): Ma
     .map(({ station }) => station)
 }
 
-/** แบตตอนนี้ไปได้ถึงไหน บนทางราบ โดยยังเหลือเท่าที่ผู้ใช้อยากเผื่อไว้ */
+/** แบตตอนนี้ไปได้ถึงไหน บนทางราบ โดยยังเหลือเท่าที่ผู้ใช้อยากเผื่อไว้ เป็นวงกลม จึงไม่รู้ว่ามีทะเลหรือทางอ้อมไหม */
 export type Reach = {
   at: LngLat
   /** ระยะขับ */
@@ -27,7 +27,7 @@ export type Reach = {
   radiusKm: number
   /** จุดในระยะ */
   inside: readonly MapStation[]
-  /** ในนั้นมีกี่จุดที่รู้ว่าหัวตรงกับรถ */
+  /** ในนั้นมีกี่จุดที่ยืนยันแล้วว่าหัวตรงกับรถ */
   usable: number
 }
 
@@ -37,7 +37,7 @@ export function reachFrom(at: LngLat, stations: readonly MapStation[], connector
   const km = Math.max(0, (startPercent - reservePercent) * kmPerPercent)
   const radiusKm = straightKm(km)
   const inside = stations.filter((s) => distanceKm(at, placeOf(s)) <= radiusKm)
-  return { at, km, radiusKm, inside, usable: inside.filter((s) => canUse(s, connector)).length }
+  return { at, km, radiusKm, inside, usable: inside.filter((s) => s.verified && s.caution === null && canUse(s, connector)).length }
 }
 
 export type Near = {

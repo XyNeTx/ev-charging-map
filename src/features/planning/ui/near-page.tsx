@@ -51,8 +51,8 @@ type Props = {
 export function NearPage({ mode, here, locating, car, startPercent, now, stations, chips, onlyReachable, reach, findNear, filtered, notice, onPercent, onLocate, onPickOnMap, onChooseCar, onList, onMap, onOpen, onAbout }: Props) {
   const count = reach ? (
     <p className="min-w-0 flex-[1_1_10rem] leading-snug">
-      <strong className="text-title font-bold">{`${reach.inside.length.toLocaleString('th-TH')} จุด`}</strong> ที่ไปถึงได้
-      <span className="block text-note text-muted">{reach.km > 0 ? `ไปได้ราว ${reach.km.toFixed(0)} กม. ใช้กับรถคุณได้แน่ ${reach.usable} จุด` : 'แบตเหลือไม่เกินที่อยากเผื่อไว้แล้ว ไปจุดที่ใกล้สุดก่อน'}</span>
+      <strong className="text-title font-bold">{`${reach.inside.length.toLocaleString('th-TH')} จุด`}</strong> ที่อาจไปถึงได้
+      <span className="block text-note text-muted">{reach.km > 0 ? `ไปได้ราว ${reach.km.toFixed(0)} กม. ยังไม่ดูว่ามีทะเลหรือทางอ้อม ยืนยันแล้วว่าหัวตรงกับรถ ${reach.usable} จุด` : 'แบตเหลือไม่เกินที่อยากเผื่อไว้แล้ว ไปจุดที่ใกล้สุดก่อน'}</span>
     </p>
   ) : (
     <p className="min-w-0 flex-[1_1_10rem] leading-snug">
@@ -135,7 +135,7 @@ function NearestList({ onlyReachable, here, car, startPercent, now, stations, fi
   const near = useNear(findNear, at, candidates)
   const stale = staleNote(candidates, now)
   const arriveAt = (km: number) => (car ? arrivePercent({ start: startPercent, km }, car.kmPerPercent) : null)
-  const rows = near?.list.map((n) => ({ ...n, arrive: arriveAt(n.km) })).filter((n) => !onlyReachable || n.arrive === null || n.arrive >= (car?.reservePercent ?? 0))
+  const rows = near?.list.map((n) => ({ ...n, arrive: arriveAt(n.km) })).filter((n) => !onlyReachable || n.minutes === null || n.arrive === null || n.arrive >= (car?.reservePercent ?? 0))
   const connector = car?.dcConnector ?? null
   return (
     <section>
@@ -143,7 +143,7 @@ function NearestList({ onlyReachable, here, car, startPercent, now, stations, fi
       {rows && rows.length > 0 && stale && <p className="text-note text-muted">{stale}</p>}
       {near?.estimated && (
         <div className="mt-2">
-          <Caution>หาระยะตามถนนไม่ได้ตอนนี้ ระยะเป็นค่าประมาณจากเส้นตรง</Caution>
+          <Caution>หาระยะตามถนนไม่ได้ตอนนี้ จึงบอกแบตไม่ได้ ระยะเป็นค่าประมาณจากเส้นตรง</Caution>
         </div>
       )}
       <ul className="divide-y divide-line">
@@ -161,7 +161,7 @@ function NearestList({ onlyReachable, here, car, startPercent, now, stations, fi
                   </span>
                 ))}
               </span>
-              {car && <ArriveNumber trip={car} arrive={n.arrive} />}
+              {car && n.minutes !== null && <ArriveNumber trip={car} arrive={n.arrive} />}
             </button>
           </li>
         ))}
