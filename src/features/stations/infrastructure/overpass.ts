@@ -104,10 +104,16 @@ export function convertOverpass(data: Overpass, rejected: ReadonlySet<string>): 
   return { stations: [...stations.values()].toSorted((a, b) => (a.osmId < b.osmId ? -1 : 1)), issues, skipped }
 }
 
+const MIN_SHARE = 0.8
+/** จำนวนหายไปมากผิดปกติ ถือว่าต้นทางมีปัญหา */
+export const lostMany = (what: string, before: number, after: number) => (after < before * MIN_SHARE ? `${what}ลดลงเกิน 20% (${before} เหลือ ${after})` : null)
+
+type Counted = readonly Pick<OsmStation, 'chargers'>[]
+const known = (stations: Counted) => stations.filter((s) => s.chargers.length > 0).length
+
 /** เหตุผลที่ห้ามเขียนทับไฟล์เดิม หรือ null ถ้าเขียนได้ */
-export function refuseImport(data: Overpass, before: number, after: number): string | null {
+export function refuseImport(data: Overpass, before: Counted, after: Counted): string | null {
   if (data.remark !== undefined) return `Overpass ตอบไม่ครบ: ${data.remark}`
-  if (after === 0) return 'ไม่มีจุดชาร์จในผลลัพธ์'
-  if (after < before * 0.8) return `จำนวนลดลงเกิน 20% (${before} เหลือ ${after})`
-  return null
+  if (after.length === 0) return 'ไม่มีจุดชาร์จในผลลัพธ์'
+  return lostMany('จุดชาร์จ', before.length, after.length) ?? lostMany('จุดที่รู้ชนิดหัว', known(before), known(after))
 }
