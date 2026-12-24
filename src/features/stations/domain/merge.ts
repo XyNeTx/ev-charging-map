@@ -1,36 +1,63 @@
 import { distanceKm } from '../../../shared/geo/distance.ts'
-import type { Candidate, OsmStation, Station } from './schema.ts'
+import { brandOf } from './brand.ts'
+import type { Candidate, OpenStation, OsmStation, Station } from './schema.ts'
 
-type Shared = Pick<Station, 'operator' | 'lat' | 'lng' | 'access' | 'chargers' | 'openHours'>
+type Shared = Pick<Station, 'operator' | 'placeName' | 'lat' | 'lng' | 'access' | 'chargers' | 'openHours'>
 
 /** จุดชาร์จที่เว็บใช้ มาจากไฟล์เดียวทั้งจุด ไม่ผสมทีละ field */
 export type MapStation = Shared &
   (
     | { verified: true; key: string; name: string; station: Station }
-    | { verified: false; key: string; name: string | null; osmEditedAt: string | null }
+    | { verified: false; key: string; name: string | null; from: 'osm' | OpenStation['source']; editedAt: string | null }
   )
 
 const SAME_PLACE_KM = 0.1
-const operatorKey = (operator: string | null) => operator?.toLowerCase().replace(/[\s.\-_]/g, '') ?? null
+/** พิกัดในชุดข้อมูลสถานที่เป็นตำแหน่งปั๊มหรือห้าง คลาดจากหัวชาร์จได้มากกว่า */
+const SAME_VENUE_KM = 0.3
+/** ไม่รู้ว่าเจ้าเดียวกันไหม ถือว่าซ้ำเมื่ออยู่ใกล้กว่านี้ */
+const UNKNOWN_BRAND_KM = 0.15
+const LAT_DEGREE_KM = 110
 
-const shared = ({ operator, lat, lng, access, chargers, openHours }: Shared): Shared => ({ operator, lat, lng, access, chargers, openHours })
+type Spot = { operator: string | null; name: string | null; lat: number; lng: number }
 
-function samePlace(s: Station, o: OsmStation): boolean {
-  if (s.osmId === o.osmId) return true
-  const operator = operatorKey(s.operator)
-  return operator !== null && operator === operatorKey(o.operator) && distanceKm([s.lng, s.lat], [o.lng, o.lat]) <= SAME_PLACE_KM
+const shared = ({ operator, placeName, lat, lng, access, chargers, openHours }: Shared): Shared => ({ operator, placeName, lat, lng, access, chargers, openHours })
+
+/** ดูละติจูดก่อน เพราะเทียบทุกคู่แล้วสูตรระยะทางช้า */
+const within = (a: Spot, b: Spot, km: number) => Math.abs(a.lat - b.lat) * LAT_DEGREE_KM <= km && distanceKm([a.lng, a.lat], [b.lng, b.lat]) <= km
+
+const squash = (operator: string | null) => operator?.toLowerCase().replace(/[\s.\-_]/g, '') ?? null
+
+function sameOperator(a: Spot, b: Spot): boolean {
+  const brand = brandOf(a)
+  return brand === 'other' ? a.operator !== null && squash(a.operator) === squash(b.operator) : brand === brandOf(b)
+}
+
+const samePlace = (s: Station, o: OsmStation) => s.osmId === o.osmId || (within(s, o, SAME_PLACE_KM) && sameOperator(s, o))
+
+function sameVenue(a: Spot, b: Spot): boolean {
+  if (!within(a, b, SAME_VENUE_KM)) return false
+  return sameOperator(a, b) || ((brandOf(a) === 'other' || brandOf(b) === 'other') && within(a, b, UNKNOWN_BRAND_KM))
 }
 
 /** จุดใน OSM ที่ตรวจแล้วว่าไม่มีจริง */
 export const rejectedOsmIds = (candidates: readonly Candidate[]): ReadonlySet<string> =>
   new Set(candidates.flatMap((c) => (c.status === 'rejected' && c.osmId !== null ? [c.osmId] : [])))
 
-/** จุดที่ตรวจแล้วแทนที่คู่ของมันใน OSM เสมอ รวมถึงจุดที่ปิดไปแล้ว เพื่อไม่ให้โผล่กลับมา */
-export function mergeStations(stations: readonly Station[], osm: readonly OsmStation[], rejected: ReadonlySet<string>): MapStation[] {
+/**
+ * จุดที่ตรวจแล้วแทนที่คู่ของมันใน OSM เสมอ รวมถึงจุดที่ปิดไปแล้ว เพื่อไม่ให้โผล่กลับมา
+ * open ใส่เฉพาะที่ที่สองแหล่งแรกยังไม่มี เพราะบอกแค่ว่ามีที่ชาร์จ
+ */
+export function mergeStations(stations: readonly Station[], osm: readonly OsmStation[], rejected: ReadonlySet<string>, open: readonly OpenStation[] = []): MapStation[] {
+  const mapped = osm.filter((o) => !rejected.has(o.osmId) && !stations.some((s) => samePlace(s, o)))
+  const known: Spot[] = [...stations, ...mapped]
+  const added = open.filter((o) => {
+    if (known.some((k) => sameVenue(k, o))) return false
+    known.push(o)
+    return true
+  })
   return [
     ...stations.filter((s) => s.status !== 'closed').map((s): MapStation => ({ ...shared(s), verified: true, key: s.id, name: s.name, station: s })),
-    ...osm
-      .filter((o) => !rejected.has(o.osmId) && !stations.some((s) => samePlace(s, o)))
-      .map((o): MapStation => ({ ...shared(o), verified: false, key: o.osmId, name: o.name, osmEditedAt: o.osmEditedAt })),
+    ...mapped.map((o): MapStation => ({ ...shared({ ...o, placeName: null }), verified: false, key: o.osmId, name: o.name, from: 'osm', editedAt: o.osmEditedAt })),
+    ...added.map((o): MapStation => ({ ...shared({ ...o, access: null, chargers: [], openHours: null }), verified: false, key: o.id, name: o.name, from: o.source, editedAt: o.updatedAt })),
   ]
 }

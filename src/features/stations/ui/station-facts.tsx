@@ -11,7 +11,8 @@ type Props = { station: MapStation; connector: Connector | null; maxDcKw: number
 
 function chargingPower(station: MapStation, connector: Connector | null, maxDcKw: number | null): string {
   const known = matchingChargers(station, connector).flatMap((c) => (c.kw === null ? [] : [c.kw]))
-  if (known.length === 0) return UNKNOWN
+  const cabinets = matchingChargers(station, connector).flatMap((c) => c.cabinetKw ?? [])
+  if (known.length === 0) return cabinets.length > 0 ? `ตู้ ${Math.max(...cabinets)} kW ไม่ทราบกำลังต่อหัว` : UNKNOWN
   const best = Math.max(...known)
   return `${Math.min(best, maxDcKw ?? best)} kW ต่อหัว เป็นค่าสูงสุด ไม่ใช่ความเร็วจริง`
 }
@@ -20,7 +21,7 @@ export function StationFacts({ station: s, connector, maxDcKw, road }: Props) {
   const own = s.verified ? s.station : null
   return (
     <dl className="divide-y divide-line">
-      <Fact name="ที่ตั้ง">{own?.placeName ?? UNKNOWN}</Fact>
+      <Fact name="ที่ตั้ง">{s.placeName ?? UNKNOWN}</Fact>
       <Fact name="จากเส้นทาง">{road}</Fact>
       <Fact name="หัวชาร์จ">{describeChargers(s.chargers)}</Fact>
       <Fact name="กำลังที่รถใช้ได้">{chargingPower(s, connector, maxDcKw)}</Fact>
@@ -35,9 +36,12 @@ export function StationFacts({ station: s, connector, maxDcKw, road }: Props) {
             </a>
           ))
         ) : (
-          <a href={`https://www.openstreetmap.org/${s.key}`} target="_blank" rel="noreferrer" className="block underline">
-            ดูใน OpenStreetMap
-          </a>
+          !s.verified &&
+          s.from === 'osm' && (
+            <a href={`https://www.openstreetmap.org/${s.key}`} target="_blank" rel="noreferrer" className="block underline">
+              ดูใน OpenStreetMap
+            </a>
+          )
         )}
       </Fact>
       {own?.parkingNote && <Fact name="ที่จอด">{own.parkingNote}</Fact>}

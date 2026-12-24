@@ -18,11 +18,14 @@ export function usableHeads(s: MapStation, connector: Connector | null): string 
   if (heads.length === 0) return s.chargers.length === 0 ? 'ไม่ทราบชนิดหัว' : 'ใช้กับรถคันนี้ไม่ได้'
   const counts = heads.flatMap((c) => (c.count === null ? [] : [c.count]))
   const powers = heads.flatMap((c) => (c.kw === null ? [] : [c.kw]))
+  const cabinets = heads.flatMap((c) => c.cabinetKw ?? [])
   const count = counts.length === heads.length ? `ใช้ได้ ${counts.reduce((a, b) => a + b, 0)} หัว` : 'ใช้ได้ ไม่ทราบจำนวนหัว'
-  return powers.length === 0 ? count : `${count} แรงสุด ${Math.max(...powers)} kW`
+  if (powers.length > 0) return `${count} แรงสุด ${Math.max(...powers)} kW`
+  return cabinets.length > 0 ? `${count} ตู้ ${Math.max(...cabinets)} kW` : count
 }
 
-const describeCharger = ({ connector, kw, count }: Charger) => [connectorName(connector), kw === null ? '' : `${kw} kW`, count === null ? '' : `${count} หัว`].filter((x) => x !== '').join(' ')
+const describeCharger = ({ type, connector, kw, cabinetKw, count }: Charger) =>
+  [connector === null ? `${type} ไม่ทราบชนิดหัว` : connectorName(connector), kw === null ? (cabinetKw === undefined ? '' : `ตู้ ${cabinetKw} kW`) : `${kw} kW`, count === null ? '' : `${count} หัว`].filter((x) => x !== '').join(' ')
 
 export const describeChargers = (chargers: readonly Charger[]) => (chargers.length === 0 ? 'ไม่ทราบชนิดหัว' : chargers.map(describeCharger).join(', '))
 
@@ -46,7 +49,9 @@ export function staleNote(stations: readonly MapStation[], now: Date): string | 
   return dates.length === 0 ? null : `ข้อมูลจุดชาร์จตรวจไว้ตั้งแต่ ${thaiDate.format(Math.min(...dates))} เช็กในแอปผู้ให้บริการก่อนออก`
 }
 
+export const SOURCE_NAMES = { osm: 'OpenStreetMap', alltheplaces: 'All the Places', foursquare: 'Foursquare OS Places', overture: 'Overture Maps' }
+
 export function dataDate(s: MapStation): string {
   if (s.verified) return `ตรวจล่าสุด ${thaiDate.format(checkedOn(s.station))}`
-  return `จาก OpenStreetMap แก้ล่าสุด ${s.osmEditedAt === null ? 'ไม่ทราบ' : thaiDate.format(new Date(s.osmEditedAt))}`
+  return `จาก ${SOURCE_NAMES[s.from]} แก้ล่าสุด ${s.editedAt === null ? 'ไม่ทราบ' : thaiDate.format(new Date(s.editedAt))}`
 }
