@@ -2,7 +2,7 @@ import type { LngLat } from '../../../shared/geo/distance.ts'
 import { apartAt } from '../../routing/domain/label.ts'
 import type { RouteOption } from '../../routing/domain/route.ts'
 import type { MapStation } from '../../stations/domain/merge.ts'
-import { canAdd, canUse, matchingChargers } from '../../stations/domain/usable.ts'
+import { canAdd, canUse, isConfirmed, matchingChargers } from '../../stations/domain/usable.ts'
 import { widestGap } from '../domain/gaps.ts'
 import { createTrip, type Trip } from '../domain/trip.ts'
 import type { StationDot } from './map-view.ts'
@@ -43,7 +43,7 @@ function chargingOf(route: RouteOption, stations: readonly MapStation[], setting
     moreHeads: counts.includes(null),
     gapKm: widestGap(trip),
     unknown: near.filter((s) => canAdd(s, trip.dcConnector)).length - usable.length,
-    dots: usable.map((s) => ({ at: [s.lng, s.lat], verified: s.verified })),
+    dots: usable.map((s) => ({ at: [s.lng, s.lat], verified: isConfirmed(s) })),
   }
 }
 

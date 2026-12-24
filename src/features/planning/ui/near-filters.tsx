@@ -64,7 +64,7 @@ export function NearFilterSheet({ filter, connector, canReach, brands, left, onC
             <FilterToggle label="อาจไปถึงได้ด้วยแบตตอนนี้" checked={filter.reachable} onChange={(reachable) => onChange({ ...filter, reachable })} />
           </Group>
         )}
-        <Group name="หัวชาร์จ" note={connector === null ? 'เลือกรถก่อน จึงกรองหัวที่ใช้กับรถได้' : 'เลือกได้หลายแบบ'}>
+        <Group name="หัวชาร์จ" note={connector === null ? 'ปกติซ่อนจุดที่มีแต่ AC เลือกรถก่อน จึงกรองหัวที่ใช้กับรถได้' : 'ปกติซ่อนจุดที่มีแต่ AC เลือกได้หลายแบบ'}>
           {connector !== null && headToggle('car', `ใช้กับรถฉันได้ (${connectorName(connector)})`)}
           {connector !== null && headToggle('unknown', 'ไม่รู้ชนิดหัว')}
           {headToggle('ac', 'AC ชาร์จค้างคืน')}

@@ -1,4 +1,4 @@
-import { canChoose, canPlan, hasLimitedHours, isStale, likelyUse, matchingChargers } from '../../stations/domain/usable.ts'
+import { canPlan, canUse, hasLimitedHours, isConfirmed, isStale, likelyUse, matchingChargers } from '../../stations/domain/usable.ts'
 import type { OnRoute } from './along.ts'
 import { arrive, destination, drive, kmAtPercent, walk, type Stop, type Trip } from './trip.ts'
 
@@ -21,10 +21,10 @@ const farthest = (points: readonly OnRoute[]) => points.reduce<OnRoute | undefin
 
 /** 0 ดีที่สุด: ตรวจแล้วครบเงื่อนไข, ตรวจแล้ว, ยังไม่ได้ตรวจแต่เข้าง่าย, ยังไม่ได้ตรวจ หัวชาร์จที่ยังไม่ยืนยัน หรือเปิดเป็นเวลา นับเป็นยังไม่ได้ตรวจ เพราะไม่รู้ว่าจะไปถึงกี่โมง 4 และ 5 = ไม่รู้ชนิดหัว: 4 มีจริงและอยู่ริมทาง 5 ที่เหลือ */
 function tier({ station, backup }: OnRoute, { now, dcConnector }: Trip): number {
-  if (likelyUse(station, dcConnector)) return station.verified && !backup ? 4 : 5
+  if (likelyUse(station, dcConnector)) return isConfirmed(station) && !backup ? 4 : 5
   const easy = station.access === 'public' && !backup
-  if (!station.verified || station.caution !== null || hasLimitedHours(station)) return easy ? 2 : 3
-  return easy && !isStale(station.station, now) ? 0 : 1
+  if (!isConfirmed(station) || station.caution !== null || hasLimitedHours(station)) return easy ? 2 : 3
+  return easy && !(station.verified && isStale(station.station, now)) ? 0 : 1
 }
 
 /** ใช้กลุ่มแรกที่ไปได้อย่างน้อยครึ่งของจุดไกลสุด แล้วในช่วง 10 กม. ท้ายเลือกจุดที่มีหัวใช้ได้มากสุด */
@@ -42,7 +42,7 @@ function pickBest(trip: Trip): Picker {
   }
 }
 
-function extend(trip: Trip, keep: readonly Stop[], pick: Picker, usable: typeof canChoose): Plan {
+function extend(trip: Trip, keep: readonly Stop[], pick: Picker, usable: typeof canUse): Plan {
   const stops = [...keep]
   const start = walk(trip, keep)
   if (start.emptyKm !== null && start.stops.some((s) => s.status === 'unreachable')) return { stops, complete: false, reachKm: start.emptyKm }
@@ -67,7 +67,7 @@ function extend(trip: Trip, keep: readonly Stop[], pick: Picker, usable: typeof 
 }
 
 /** ถ้าเลือกจุดที่ตรวจแล้วก่อนแล้วไปต่อไม่ได้ จะลองใหม่โดยใช้จุดไกลสุดไม่ว่าตรวจแล้วหรือไม่ */
-function attempt(trip: Trip, keep: readonly Stop[], usable: typeof canChoose): Plan {
+function attempt(trip: Trip, keep: readonly Stop[], usable: typeof canUse): Plan {
   const preferred = extend(trip, keep, pickBest(trip), usable)
   return preferred.complete ? preferred : better(preferred, extend(trip, keep, farthest, usable))
 }
@@ -79,7 +79,7 @@ const better = (plan: Plan, next: Plan) => (next.complete || next.reachKm > plan
  * จุดที่ไม่รู้ชนิดหัวเข้ามาเฉพาะเมื่อจุดที่ยืนยันแล้วพาไปไม่ครบทาง
  */
 export function autoPlan(trip: Trip, keep: readonly Stop[] = []): Plan {
-  const confirmed = attempt(trip, keep, canChoose)
+  const confirmed = attempt(trip, keep, canUse)
   if (confirmed.complete) return confirmed
   const extended = attempt(trip, confirmed.stops, canPlan)
   if (extended.complete) return extended

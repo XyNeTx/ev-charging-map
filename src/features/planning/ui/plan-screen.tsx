@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { Caution } from '../../../shared/ui/caution.tsx'
 import { Hanging } from '../../../shared/ui/hanging.tsx'
 import { useReducedMotion } from '../../../shared/ui/use-media.ts'
-import { canAdd } from '../../stations/domain/usable.ts'
+import { canAdd, isConfirmed } from '../../stations/domain/usable.ts'
 import { shortName, waitText } from '../../stations/ui/labels.ts'
 import type { Answer, Segment } from '../application/plan-view.ts'
 import type { OnRoute } from '../domain/along.ts'
@@ -156,7 +156,7 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
 
       <div hidden={listHidden} className={listHidden ? '' : 'flex flex-1 flex-col bg-grass'}>
         <div className="relative flex min-h-30 flex-1 flex-col">
-          <DriveScene ref={scene} stops={stops.map(({ point }) => ({ key: `${point.station.key} ${point.leg}`, verified: point.station.verified }))} />
+          <DriveScene ref={scene} stops={stops.map(({ point }) => ({ key: `${point.station.key} ${point.leg}`, verified: isConfirmed(point.station) }))} />
           <button type="button" onClick={onReplanHere} className="button-soft relative mx-3 mt-1.5 mb-19 self-center">
             <LocateFixed aria-hidden size={22} className="shrink-0" />
             วางแผนใหม่จากตรงนี้
@@ -242,7 +242,7 @@ function Strip({ kms, stops, names, card, onPick }: StripProps) {
       {kms.map((km, i) => {
         const stop = stops[i - 1]
         const name = stop ? `จุดแวะที่ ${i} ${shortName(stop.point.station)}` : i === 0 ? `ต้นทาง ${names.from}` : `ปลายทาง ${names.end}`
-        const color = !stop ? 'size-5 rounded-full border-ink bg-surface' : `h-8 min-w-8 rounded-lg border-surface px-1 text-surface ${stop.point.station.verified ? 'bg-sign' : 'border-dashed bg-unsure'}`
+        const color = !stop ? 'size-5 rounded-full border-ink bg-surface' : `h-8 min-w-8 rounded-lg border-surface px-1 text-surface ${isConfirmed(stop.point.station) ? 'bg-sign' : 'border-dashed bg-unsure'}`
         return [
           i > 0 && <span key={`line-${i}`} aria-hidden style={{ flexGrow: Math.max(1, km - (kms[i - 1] ?? 0)) }} className={`-mx-2 h-1.5 min-w-3 basis-0 ${i <= card ? 'bg-caution' : 'bg-surface'}`} />,
           <button key={`card-${i}`} data-card={i} type="button" aria-label={name} aria-current={i === card ? 'step' : undefined} onClick={() => onPick(i)} className="relative grid size-11 shrink-0 place-items-center outline-offset-0!">
@@ -269,7 +269,7 @@ function StopCard({ trip, number, stop: { point, arrive, chargeTo, status }, km,
   const wait = waitText(station)
   const warnings = [...(status === 'low' ? [`${arrive !== null && arrive >= trip.reservePercent ? 'ระหว่างทางบนเขา' : 'มาถึง'}แบตเหลือน้อยกว่า ${trip.reservePercent}%`] : []), ...pointWarnings(point, trip)]
   return (
-    <div className={`sign px-3.5 py-3 ${status === 'unreachable' ? '[--board:var(--color-danger)]' : station.verified ? '' : '[--board:var(--color-unsure)]'}`}>
+    <div className={`sign px-3.5 py-3 ${status === 'unreachable' ? '[--board:var(--color-danger)]' : isConfirmed(station) ? '' : '[--board:var(--color-unsure)]'}`}>
       <div className="flex flex-wrap items-center gap-3">
         <Milestone km={km} />
         <div className="min-w-0 flex-[1_1_8rem]">

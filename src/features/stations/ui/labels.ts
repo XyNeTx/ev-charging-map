@@ -2,7 +2,7 @@ import { brandOf } from '../domain/brand.ts'
 import type { MapStation } from '../domain/merge.ts'
 import { inPublicPlace, type PlaceKind, type ShopKind, type Surroundings } from '../domain/place.ts'
 import type { Charger, Connector } from '../domain/schema.ts'
-import { checkedOn, connectorUnknown, hasLimitedHours, isStale, likelyUse, matchingChargers } from '../domain/usable.ts'
+import { checkedOn, connectorUnknown, hasLimitedHours, isConfirmed, isStale, likelyUse, matchingChargers } from '../domain/usable.ts'
 
 export const connectorName = (connector: Connector | null) => (connector === null ? 'ไม่ทราบชนิดหัว' : connector === 'other' ? 'หัวอื่น' : connector)
 
@@ -114,14 +114,14 @@ export const shopHours = (hours: string) => (hours === '24/7' ? 'เปิดต
 /** เรื่องที่ผู้ใช้ต้องรู้ก่อนเลือกจุดนี้ */
 export function stationWarnings(s: MapStation, connector: Connector | null): string[] {
   const warnings: string[] = []
-  if (!s.verified) warnings.push('ยังไม่ยืนยันว่ามีจริง')
-  else if (s.station.status === 'unavailable') warnings.push('ใช้ไม่ได้ตอนตรวจล่าสุด')
+  if (!isConfirmed(s)) warnings.push('ยังไม่ยืนยันว่ามีจริง')
+  else if (s.verified && s.station.status === 'unavailable') warnings.push('ใช้ไม่ได้ตอนตรวจล่าสุด')
   if (s.access !== 'public' && !(s.access === null && inPublicPlace(s))) warnings.push(accessNote(s))
   if (s.caution !== null) warnings.push(s.caution)
   // เข้าไปใช้ไม่ได้อยู่แล้ว หัวแบบไหนไม่ช่วยให้ตัดสินใจ
   if (s.access === 'restricted') return warnings
   if (s.openHours !== null && hasLimitedHours(s)) warnings.push(`เปิด ${hoursText(s.openHours)} นอกเวลานี้ชาร์จไม่ได้`)
-  if (likelyUse(s, connector)) warnings.push('น่าจะมี CCS2 แต่ยังไม่ยืนยัน บางสาขาอาจมีแค่ Type 2 เช็กในแอปก่อนไป')
+  if (likelyUse(s, connector)) warnings.push(s.chargers.length > 0 ? 'หัว DC น่าจะเป็น CCS2 แต่ยังไม่ยืนยันรายสาขา เช็กในแอปก่อนไป' : 'น่าจะมี CCS2 แต่ยังไม่ยืนยัน บางสาขาอาจมีแค่ Type 2 เช็กในแอปก่อนไป')
   else if (connectorUnknown(s, connector)) warnings.push(`ไม่รู้ว่ามีหัว ${connectorName(connector)} ไหม เช็กในแอปก่อนไป`)
   else if (connector !== null && matchingChargers(s, connector).length === 0) warnings.push(`${[...new Set(s.chargers.map((c) => connectorName(c.connector)))].join(', ')} ใช้ชาร์จ DC กับรถคันนี้ไม่ได้`)
   return warnings
@@ -140,5 +140,5 @@ export const SOURCE_NAMES = { osm: 'OpenStreetMap', foursquare: 'Foursquare OS P
 export function dataDate(s: MapStation): string {
   if (s.verified) return `ตรวจล่าสุด ${thaiDate.format(checkedOn(s.station))}`
   const date = s.editedAt === null ? 'ไม่ทราบ' : thaiDate.format(new Date(s.editedAt))
-  return s.from === 'external' ? `ยังไม่ยืนยัน อัปเดต ${date}` : `จาก ${SOURCE_NAMES[s.from]} แก้ล่าสุด ${date}`
+  return s.from === 'external' ? `จากแหล่งภายนอก อัปเดต ${date}` : `จาก ${SOURCE_NAMES[s.from]} แก้ล่าสุด ${date}`
 }

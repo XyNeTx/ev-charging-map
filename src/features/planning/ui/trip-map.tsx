@@ -10,6 +10,7 @@ import { useReducedMotion } from '../../../shared/ui/use-media.ts'
 import { brandOf } from '../../stations/domain/brand.ts'
 import type { MapStation } from '../../stations/domain/merge.ts'
 import type { Connector } from '../../stations/domain/schema.ts'
+import { isConfirmed } from '../../stations/domain/usable.ts'
 import { forCar, pinText } from '../../stations/ui/labels.ts'
 import { PIN_PIXEL_RATIO, pinImageId, pinImages } from '../../stations/ui/pin-image.ts'
 import type { RoutePart, StationDot, StopPin } from '../application/map-view.ts'
@@ -100,7 +101,7 @@ export function TripMap({ stations, connector, styleUrl, ends, me, nearby, reach
       type: 'FeatureCollection' as const,
       features: stations.map((s) => ({
         type: 'Feature' as const,
-        properties: { key: s.key, pin: pinImageId(brandOf(s), s.verified), text: pinText(forCar(s, connector)) },
+        properties: { key: s.key, pin: pinImageId(brandOf(s), isConfirmed(s)), text: pinText(forCar(s, connector)) },
         geometry: { type: 'Point' as const, coordinates: [s.lng, s.lat] },
       })),
     }),
