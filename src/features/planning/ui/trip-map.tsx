@@ -297,7 +297,7 @@ export function TripMap({ stations, connector, styleUrl, ends, me, nearby, reach
 
 /** คำอธิบายสี พับไว้ไม่ให้บังแผนที่ */
 const Legend = ({ title, children }: { title: string; children: ReactNode }) => (
-  <details className="absolute bottom-7 left-2 rounded-control border-[1.5px] border-ink bg-surface px-3 text-note">
+  <details className="absolute bottom-10 left-2 rounded-control border-[1.5px] border-ink bg-surface px-3 text-note">
     <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 font-medium">
       <Info aria-hidden size={16} />
       {title}
