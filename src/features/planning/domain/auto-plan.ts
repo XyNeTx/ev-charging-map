@@ -19,9 +19,9 @@ type Picker = (candidates: readonly OnRoute[], fromKm: number) => OnRoute | unde
 
 const farthest = (points: readonly OnRoute[]) => points.reduce<OnRoute | undefined>((best, p) => (best && best.km >= p.km ? best : p), undefined)
 
-/** 0 ดีที่สุด: ตรวจแล้วครบเงื่อนไข, ตรวจแล้ว, ยังไม่ได้ตรวจแต่เข้าง่าย, ยังไม่ได้ตรวจ หัวชาร์จที่ยังไม่ยืนยัน หรือเปิดเป็นเวลา นับเป็นยังไม่ได้ตรวจ เพราะไม่รู้ว่าจะไปถึงกี่โมง 4 = ไม่รู้ชนิดหัว */
+/** 0 ดีที่สุด: ตรวจแล้วครบเงื่อนไข, ตรวจแล้ว, ยังไม่ได้ตรวจแต่เข้าง่าย, ยังไม่ได้ตรวจ หัวชาร์จที่ยังไม่ยืนยัน หรือเปิดเป็นเวลา นับเป็นยังไม่ได้ตรวจ เพราะไม่รู้ว่าจะไปถึงกี่โมง 4 และ 5 = ไม่รู้ชนิดหัว: 4 มีจริงและอยู่ริมทาง 5 ที่เหลือ */
 function tier({ station, backup }: OnRoute, { now, dcConnector }: Trip): number {
-  if (likelyUse(station, dcConnector)) return 4
+  if (likelyUse(station, dcConnector)) return station.verified && !backup ? 4 : 5
   const easy = station.access === 'public' && !backup
   if (!station.verified || station.caution !== null || hasLimitedHours(station)) return easy ? 2 : 3
   return easy && !isStale(station.station, now) ? 0 : 1
@@ -32,7 +32,7 @@ function pickBest(trip: Trip): Picker {
   const heads = ({ station }: OnRoute) => matchingChargers(station, trip.dcConnector).reduce((sum, c) => sum + (c.count ?? 1), 0)
   return (candidates, fromKm) => {
     const half = ((farthest(candidates)?.km ?? fromKm) - fromKm) / 2
-    for (const level of [0, 1, 2, 3, 4]) {
+    for (const level of [0, 1, 2, 3, 4, 5]) {
       const group = candidates.filter((p) => tier(p, trip) === level)
       const last = farthest(group)
       if (!last || last.km - fromKm < half) continue
@@ -80,5 +80,13 @@ const better = (plan: Plan, next: Plan) => (next.complete || next.reachKm > plan
  */
 export function autoPlan(trip: Trip, keep: readonly Stop[] = []): Plan {
   const confirmed = attempt(trip, keep, canUse)
-  return confirmed.complete ? confirmed : better(confirmed, attempt(trip, keep, canPlan))
+  if (confirmed.complete) return confirmed
+  const extended = attempt(trip, confirmed.stops, canPlan)
+  if (extended.complete) return extended
+  // ทิ้งจุดท้ายของแผนที่ยืนยันแล้วได้ เฉพาะเมื่อแลกกับการถึงปลายทาง
+  for (let n = confirmed.stops.length - 1; n >= keep.length; n--) {
+    const replan = attempt(trip, confirmed.stops.slice(0, n), canPlan)
+    if (replan.complete) return replan
+  }
+  return better(confirmed, extended)
 }
