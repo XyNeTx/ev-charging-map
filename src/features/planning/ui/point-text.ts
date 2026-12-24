@@ -1,6 +1,7 @@
-import { stationWarnings } from '../../stations/ui/labels.ts'
+import { shortName, stationWarnings } from '../../stations/ui/labels.ts'
 import type { OnRoute } from '../domain/along.ts'
 import { shownPercent } from '../domain/battery.ts'
+import type { nextIfUnavailable } from '../domain/fallback.ts'
 import type { Trip } from '../domain/trip.ts'
 
 export const pointWarnings = (point: OnRoute, trip: Trip) => [
@@ -13,6 +14,14 @@ export const whereText = ({ km, leg, station }: OnRoute, trip: Trip) =>
   [`กม. ${km.toFixed(0)}`, trip.turnKm === null ? null : leg === 0 ? 'ขาไป' : 'ขากลับ', station.operator].filter((x) => x !== null).join(' ')
 
 export const percentText = (arrive: number | null) => (arrive === null || arrive <= 0 ? 'ไปไม่ถึง' : `${shownPercent(arrive)}%`)
+
+/** จุดที่ไปต่อเมื่อชาร์จที่นี่ไม่ได้ risky = ถึงแล้วต่ำกว่าแบตสำรอง */
+export function fallbackText(next: ReturnType<typeof nextIfUnavailable>, reservePercent: number): { text: string; risky: boolean } {
+  if (!next) return { text: 'เราไม่พบจุดถัดไป อาจมีจุดที่เรายังไม่รู้', risky: true }
+  const { station } = next.point
+  const text = `ไปต่อที่ ${shortName(station)} อีก ${next.driveKm.toFixed(0)} กม. ${next.arrive > 0 ? `แบตจะเหลือ ${percentText(next.arrive)}` : 'แต่แบตไม่พอไปถึง'}${station.verified ? '' : ' (ยังไม่ยืนยันว่ามีจริง)'}`
+  return { text, risky: next.arrive < reservePercent }
+}
 
 const SIDES = { same: 'คาดว่าอยู่ฝั่งเดียวกัน', opposite: 'คาดว่าอยู่ฝั่งตรงข้าม' }
 

@@ -7,6 +7,7 @@ import { createTrip, type Stop, type Trip } from '../src/features/planning/domai
 import type { RouteOption } from '../src/features/routing/domain/route.ts'
 import { mergeStations } from '../src/features/stations/domain/merge.ts'
 import type { Station } from '../src/features/stations/domain/schema.ts'
+import { fallbackText } from '../src/features/planning/ui/point-text.ts'
 import { shortName, usableHeads } from '../src/features/stations/ui/labels.ts'
 import { beside, northRoute, osmStation, reversed, station } from './builders.ts'
 
@@ -124,7 +125,14 @@ describe('filter ในหน้าเปลี่ยนจุด', () => {
 
 const named = (over: Partial<Station>) => mergeStations([station(over)], [], new Set())[0]!
 
+const next = (arrive: number) => ({ point: pointAt(long, 330), driveKm: 60, arrive })
+
 describe('ข้อความของจุดชาร์จ', () => {
+  test('จุดที่ไปต่อเมื่อชาร์จไม่ได้ ต่ำกว่าแบตสำรองหรือไม่พบจุดถือว่าเสี่ยง', () => {
+    expect([15, 14.9, -1].map((a) => fallbackText(next(a), 15).risky)).toEqual([false, true, true])
+    expect(fallbackText(next(1.4), 15).text).toContain('แบตจะเหลือ 1%')
+    expect(fallbackText(null, 15).risky).toBe(true)
+  })
   test('ตัดชื่อผู้ให้บริการที่นำหน้า', () => {
     expect(shortName(named({ name: 'PEA VOLTA ตาก', operator: 'PEA VOLTA' }))).toBe('ตาก')
     expect(shortName(named({ name: 'PEA VOLTAตาก', operator: 'PEA VOLTA' }))).toBe('PEA VOLTAตาก')

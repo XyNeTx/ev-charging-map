@@ -1,6 +1,6 @@
 import { Plus } from 'lucide-react'
 import { useId } from 'react'
-import { Caution } from '../../../shared/ui/caution.tsx'
+import { Caution, Diamond } from '../../../shared/ui/caution.tsx'
 import { Sheet } from '../../../shared/ui/sheet.tsx'
 import { canUse } from '../../stations/domain/usable.ts'
 import { shortName } from '../../stations/ui/labels.ts'
@@ -10,7 +10,7 @@ import type { OnRoute } from '../domain/along.ts'
 import { detourKm, shownPercent } from '../domain/battery.ts'
 import { nextIfUnavailable } from '../domain/fallback.ts'
 import type { Trip } from '../domain/trip.ts'
-import { percentText, pointWarnings, roadText, whereText } from './point-text.ts'
+import { fallbackText, percentText, pointWarnings, roadText, whereText } from './point-text.ts'
 
 type Props = {
   trip: Trip
@@ -31,7 +31,7 @@ export function StopSheet({ trip, point, arrive, chargeTo, maxDcKw, apps, onChar
   const sliderId = useId()
   const { station } = point
   const reachable = arrive !== null && arrive > 0
-  const next = reachable ? nextIfUnavailable(trip, point, arrive) : null
+  const fallback = reachable ? fallbackText(nextIfUnavailable(trip, point, arrive), trip.reservePercent) : null
   const lowest = Math.ceil(Math.max(0, arrive ?? 0))
   const target = Math.max(lowest, chargeTo ?? 0)
   const canAdd = chargeTo === null && reachable && canUse(station, trip.dcConnector)
@@ -83,11 +83,23 @@ export function StopSheet({ trip, point, arrive, chargeTo, maxDcKw, apps, onChar
           </button>
         )}
         <StationLinks station={station} apps={apps} main={!canAdd} />
-        {reachable && (
-          <div>
+        {fallback && (
+          <section>
             <h3 className="text-lead font-semibold">ถ้าชาร์จที่นี่ไม่ได้</h3>
-            <p>{next ? `ไปต่อที่ ${shortName(next.point.station)} อีก ${next.driveKm.toFixed(0)} กม. ${next.arrive > 0 ? `แบตจะเหลือ ${percentText(next.arrive)}` : 'แต่แบตไม่พอไปถึง'}${next.point.station.verified ? '' : ' (ยังไม่ยืนยันว่ามีจริง)'}` : 'เราไม่พบจุดถัดไป อาจมีจุดที่เรายังไม่รู้'}</p>
-          </div>
+            {fallback.risky ? (
+              <div className="mt-1 flex items-center gap-3 rounded-control border-3 border-danger px-3 py-2">
+                <span className="text-title">
+                  <Diamond tone="danger">!</Diamond>
+                </span>
+                <div className="min-w-0 flex-1 leading-snug">
+                  <p className="font-semibold text-danger">{fallback.text}</p>
+                  <p>เผื่อไว้ก่อน ชาร์จจากจุดก่อนหน้าให้มากขึ้น หรือเปลี่ยนไปแวะจุดอื่น</p>
+                </div>
+              </div>
+            ) : (
+              <p>{fallback.text}</p>
+            )}
+          </section>
         )}
         <StationFacts station={station} connector={trip.dcConnector} maxDcKw={maxDcKw} road={roadText(point, detourKm(point.offKm))} />
         <p className="text-note text-muted">ข้อมูลจากการตรวจล่าสุด ไม่ใช่การยืนยันว่าหัวว่างหรือใช้งานได้ตอนนี้</p>
