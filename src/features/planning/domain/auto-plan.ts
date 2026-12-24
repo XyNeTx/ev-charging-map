@@ -1,6 +1,6 @@
 import { canUse, isStale, matchingChargers } from '../../stations/domain/usable.ts'
 import type { OnRoute } from './along.ts'
-import { arrive, destination, kmAtPercent, walk, type Stop, type Trip } from './trip.ts'
+import { arrive, destination, drive, kmAtPercent, walk, type Stop, type Trip } from './trip.ts'
 
 export const CHARGE_TO = 80
 const MIN_APART_KM = 20
@@ -46,7 +46,7 @@ function extend(trip: Trip, keep: readonly Stop[], pick: Picker): Plan {
   const start = walk(trip, keep)
   if (start.emptyKm !== null && start.stops.some((s) => s.status === 'unreachable')) return { stops, complete: false, reachKm: start.emptyKm }
   let { from } = start
-  while (arrive(trip, from, destination(trip)) < trip.reservePercent) {
+  while (drive(trip, from, destination(trip)).lowest < trip.reservePercent) {
     const last = stops.at(-1)?.point
     const { km: fromKm } = from
     const candidates = trip.points.filter(
@@ -54,7 +54,7 @@ function extend(trip: Trip, keep: readonly Stop[], pick: Picker): Plan {
         p.km > (last ? last.km + MIN_APART_KM : 0) &&
         p.station.key !== last?.station.key &&
         canUse(p.station, trip.dcConnector) &&
-        arrive(trip, from, p) >= trip.reservePercent,
+        drive(trip, from, p).lowest >= trip.reservePercent,
     )
     const point = stops.length < MAX_STOPS ? pick(candidates, fromKm) : undefined
     if (!point) return { stops, complete: false, reachKm: Math.min(trip.totalKm, kmAtPercent(trip, from, trip.reservePercent)) }

@@ -2,9 +2,14 @@ import { z } from 'zod'
 import { DEFAULT_RESERVE_PERCENT } from '../domain/battery.ts'
 import { vehicleSchema, type Vehicle } from '../domain/vehicle.ts'
 
-/** ค่ารถของผู้ใช้ เก็บใน localStorage ค่าขึ้นลงเขายังไม่มีให้กรอกจนกว่าจะคิดความสูง */
+const slope = vehicleSchema.shape.climbPercentPer100m.nullable().default(null)
+
+/** ค่ารถของผู้ใช้ เก็บใน localStorage */
 export const carSettingsSchema = z.strictObject({
-  ...vehicleSchema.omit({ climbPercentPer100m: true, descentPercentPer100m: true }).shape,
+  ...vehicleSchema.shape,
+  /** null = ไม่ทราบ คิดแบบทางราบ ค่าที่เก็บไว้ก่อนมีช่องนี้ก็เป็น null */
+  climbPercentPer100m: slope,
+  descentPercentPer100m: slope,
   /** null = รถที่กรอกเอง */
   id: vehicleSchema.shape.id.nullable(),
   dcConnector: vehicleSchema.shape.dcConnector.unwrap(),
@@ -13,8 +18,15 @@ export const carSettingsSchema = z.strictObject({
 
 export type CarSettings = z.infer<typeof carSettingsSchema>
 
+/** รถใน vehicles.json ที่ยังไม่มีค่าขึ้นเขาในเครื่อง ใช้ค่าของรุ่นนั้น */
+export function withModelSlope(car: CarSettings, vehicles: readonly Vehicle[]): CarSettings {
+  const model = vehicles.find((v) => v.id === car.id)
+  if (!model || car.climbPercentPer100m !== null) return car
+  return { ...car, climbPercentPer100m: model.climbPercentPer100m, descentPercentPer100m: car.descentPercentPer100m ?? model.descentPercentPer100m }
+}
+
 /** ช่องในฟอร์ม ถามเป็นระยะเมื่อชาร์จเต็ม เพราะคนรู้เลขนี้มากกว่าระยะต่อ 1% */
-export const CAR_FIELDS = ['name', 'dcConnector', 'fullRangeKm', 'reservePercent', 'acConnector', 'batteryKwh', 'maxDcKw', 'maxAcKw'] as const
+export const CAR_FIELDS = ['name', 'dcConnector', 'fullRangeKm', 'reservePercent', 'acConnector', 'batteryKwh', 'maxDcKw', 'maxAcKw', 'climbPercentPer100m', 'descentPercentPer100m'] as const
 export type CarField = (typeof CAR_FIELDS)[number]
 export type CarInput = Record<CarField, string>
 export type CarErrors = Partial<Record<CarField, string>>
@@ -32,6 +44,8 @@ export function toCarInput(car: Partial<CarSettings | Vehicle>): CarInput {
     batteryKwh: show(car.batteryKwh),
     maxDcKw: show(car.maxDcKw),
     maxAcKw: show(car.maxAcKw),
+    climbPercentPer100m: show(car.climbPercentPer100m),
+    descentPercentPer100m: show(car.descentPercentPer100m),
   }
 }
 
@@ -44,6 +58,8 @@ const ERRORS: Record<CarField, string> = {
   batteryKwh: 'ใส่ตัวเลข 5 ถึง 250 หรือเว้นว่าง',
   maxDcKw: 'ใส่ตัวเลข 1 ถึง 500 หรือเว้นว่าง',
   maxAcKw: 'ใส่ตัวเลข 1 ถึง 500 หรือเว้นว่าง',
+  climbPercentPer100m: 'ใส่ตัวเลข 0 ถึง 5 หรือเว้นว่าง',
+  descentPercentPer100m: 'ใส่ตัวเลข 0 ถึง 5 หรือเว้นว่าง',
 }
 
 const word = (value: string) => value.trim() || null
@@ -62,6 +78,8 @@ export function parseCarInput(id: string | null, input: CarInput): { ok: true; c
     batteryKwh: number(input.batteryKwh),
     maxDcKw: number(input.maxDcKw),
     maxAcKw: number(input.maxAcKw),
+    climbPercentPer100m: number(input.climbPercentPer100m),
+    descentPercentPer100m: number(input.descentPercentPer100m),
   })
   if (parsed.success) return { ok: true, car: parsed.data }
   const wrong = new Set(parsed.error.issues.map((i) => (i.path[0] === 'kmPerPercent' ? 'fullRangeKm' : i.path[0])))

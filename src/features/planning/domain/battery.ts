@@ -25,6 +25,27 @@ export function arrivePercent({ start, km, startDetourStraightKm = 0, detourStra
   return start - (km + detourKm(startDetourStraightKm) + detourKm(detourStraightKm)) / kmPerPercent
 }
 
+export type Stretch = { km: number; climbM: number; descentM: number }
+export type Rates = {
+  kmPerPercent: number
+  /** % ที่ใช้เพิ่มต่อการไต่ 100 ม. */
+  climbPercentPer100m: number
+  /** % ที่ได้คืนต่อการลง 100 ม. */
+  descentPercentPer100m: number
+}
+
+/** % เมื่อขับผ่านแต่ละช่วงตามลำดับ และ % ต่ำสุดระหว่างทาง แบตเต็มแล้วหรือหมดแล้วลงเขาไม่ได้ไฟคืน */
+export function driveStretches(start: number, stretches: readonly Stretch[], rates: Rates): { percent: number; lowest: number } {
+  let percent = start
+  let lowest = start
+  for (const { km, climbM, descentM } of stretches) {
+    const back = percent > 0 ? (descentM / 100) * rates.descentPercentPer100m : 0
+    percent = Math.min(100, percent - km / rates.kmPerPercent - (climbM / 100) * rates.climbPercentPer100m + back)
+    lowest = Math.min(lowest, percent)
+  }
+  return { percent, lowest }
+}
+
 export function batteryStatus(percent: number, reservePercent: number): BatteryStatus {
   if (percent <= 0) return 'unreachable'
   return percent < reservePercent ? 'low' : 'ok'
