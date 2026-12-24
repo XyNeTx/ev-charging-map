@@ -1,5 +1,6 @@
 import { SlidersHorizontal } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { Fold } from '../../../shared/ui/fold.tsx'
 import { Sheet, SheetFooter } from '../../../shared/ui/sheet.tsx'
 import type { Connector } from '../../stations/domain/schema.ts'
 import { connectorName } from '../../stations/ui/labels.ts'
@@ -58,7 +59,7 @@ export function NearFilterSheet({ filter, connector, canReach, brands, left, onC
   const placeToggle = (kind: NearFilter['places'][number], label: string) => <FilterToggle label={label} checked={filter.places.includes(kind)} onChange={(on) => onChange({ ...filter, places: toggle(filter.places, kind, on) })} />
   return (
     <Sheet title="ตัวกรอง" onClose={onClose}>
-      <div className="grid gap-4">
+      <div className="grid gap-3">
         {canReach && (
           <Group name="แบต">
             <FilterToggle label="อาจไปถึงได้ด้วยแบตตอนนี้" checked={filter.reachable} onChange={(reachable) => onChange({ ...filter, reachable })} />
@@ -74,12 +75,12 @@ export function NearFilterSheet({ filter, connector, canReach, brands, left, onC
             <FilterChoice key={kw} group="speed" label={kw === 0 ? 'ทั้งหมด' : `${kw} kW+`} checked={filter.minKw === kw} onChoose={() => onChange({ ...filter, minKw: kw })} />
           ))}
         </Group>
-        <Group name="จำนวนหัว">
+        <Group name="จำนวนหัว" picked={filter.minHeads === 0 ? 0 : 1}>
           {HEADS.map((n) => (
             <FilterChoice key={n} group="heads" label={n === 0 ? 'ทั้งหมด' : `${n} หัว+`} checked={filter.minHeads === n} onChoose={() => onChange({ ...filter, minHeads: n })} />
           ))}
         </Group>
-        <Group name="ผู้ให้บริการ" note="เลือกได้หลายเจ้า">
+        <Group name="ผู้ให้บริการ" picked={filter.brands.length}>
           {shown.map(({ id, name, stations }) => (
             <FilterToggle key={id} label={`${name} ${stations.toLocaleString('th-TH')}`} checked={filter.brands.includes(id)} onChange={(on) => onChange({ ...filter, brands: toggle(filter.brands, id, on) })} />
           ))}
@@ -89,13 +90,13 @@ export function NearFilterSheet({ filter, connector, canReach, brands, left, onC
             </button>
           )}
         </Group>
-        <Group name="สถานที่" note="เลือกได้หลายแบบ">
+        <Group name="สถานที่" picked={filter.places.length}>
           {placeToggle('gas', 'ปั๊มน้ำมัน')}
           {placeToggle('mall', 'ห้าง')}
           {placeToggle('convenience', 'ร้านสะดวกซื้อ')}
           {placeToggle('hotel', 'โรงแรม')}
         </Group>
-        <Group name="อื่นๆ">
+        <Group name="มีของกิน เปิด 24 ชม. ยืนยันแล้ว" picked={[filter.food, filter.allDay, filter.verified].filter(Boolean).length}>
           <FilterToggle label="มีของกินใกล้ๆ" checked={filter.food} onChange={(food) => onChange({ ...filter, food })} />
           <FilterToggle label="เปิด 24 ชม." checked={filter.allDay} onChange={(allDay) => onChange({ ...filter, allDay })} />
           <FilterToggle label="ยืนยันแล้ว" checked={filter.verified} onChange={(verified) => onChange({ ...filter, verified })} />
@@ -116,12 +117,22 @@ export function NearFilterSheet({ filter, connector, canReach, brands, left, onC
   )
 }
 
-const Group = ({ name, note, children }: { name: string; note?: string; children: ReactNode }) => (
-  <fieldset className="min-w-0">
-    <legend className="mb-1.5 font-semibold">
-      {name}
-      {note !== undefined && <span className="ml-2 text-note font-normal text-muted">{note}</span>}
-    </legend>
-    <div className="flex flex-wrap gap-2">{children}</div>
-  </fieldset>
-)
+type GroupProps = { name: string; note?: string; /** จำนวนที่เลือกไว้ในกลุ่มที่พับได้ ไม่ใส่ = กางตลอด */ picked?: number; children: ReactNode }
+
+function Group({ name, note, picked, children }: GroupProps) {
+  const choices = (
+    <fieldset className="min-w-0">
+      <legend className={picked === undefined ? 'mb-1.5 font-semibold' : 'sr-only'}>
+        {name}
+        {note !== undefined && <span className="ml-2 text-note font-normal text-muted">{note}</span>}
+      </legend>
+      <div className="flex flex-wrap gap-2 py-1">{children}</div>
+    </fieldset>
+  )
+  if (picked === undefined) return choices
+  return (
+    <Fold title={`${name}${picked > 0 ? ` เลือกไว้ ${picked}` : ''}`} open={picked > 0}>
+      {choices}
+    </Fold>
+  )
+}

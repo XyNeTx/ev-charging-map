@@ -37,4 +37,4 @@ export function LocateNotice({ state, onRetry, onPickOnMap }: Props) {
   )
 }
 
-export const LocatePrivacy = () => <p className="text-note text-muted">ส่งตำแหน่งนี้ให้ OSRM หาเส้นทาง และ Open-Meteo หาความสูง ซึ่งอาจเก็บ log ของตัวเอง เว็บนี้ไม่เก็บไว้</p>
+export const LocatePrivacy = () => <p className="text-note text-muted">ส่งตำแหน่งให้ OSRM และ Open-Meteo ซึ่งอาจเก็บ log ไว้ เว็บนี้ไม่เก็บ</p>
