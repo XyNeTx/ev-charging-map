@@ -21,6 +21,8 @@ const BRANDS = [
   { id: 'onecharge', match: /one\s?charge/i },
   { id: 'onion', match: /\bon-?ion\b/i },
   { id: 'chargeplus', match: /^charge\+/i },
+  { id: 'galvanic', match: /galvanic/i },
+  { id: 'nexmoev', match: /nex\s?moev/i },
   { id: 'bangchak', match: /bangchak|บางจาก/i },
   { id: 'caltex', match: /caltex|คาลเท็กซ์/i },
   { id: 'pt', match: /^(สถานีบริการ(น้ำมัน)? )?pt\b/i },

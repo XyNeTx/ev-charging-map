@@ -23,6 +23,8 @@ export const BRAND_STYLES: Record<BrandId, { label: string; color: string }> = {
   onecharge: { label: 'ONE', color: '#334e8c' },
   onion: { label: 'ONiON', color: '#4a4a8a' },
   chargeplus: { label: 'CHG+', color: '#12616b' },
+  galvanic: { label: 'GLVN', color: '#3d6b1f' },
+  nexmoev: { label: 'NEX', color: '#1d3fa8' },
   bangchak: { label: 'BCP', color: '#33691e' },
   caltex: { label: 'CTX', color: '#9b1c31' },
   pt: { label: 'PT', color: '#0f5132' },

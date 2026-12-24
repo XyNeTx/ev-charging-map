@@ -22,6 +22,8 @@ describe('ผู้ให้บริการสะกดหลายแบบ'
     ['ReverSharger', 'rever'],
     ['ABB Sharge', 'sharge'],
     ['E Anywhere', 'ea'],
+    ['Nex Moev', 'nexmoev'],
+    ['Galvanic', 'galvanic'],
     ['โรงแรมทดสอบ', 'other'],
   ])('%s → %s', (operator, id) => {
     expect(brandOf({ operator, name: null })).toBe(id)
