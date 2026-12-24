@@ -9,11 +9,14 @@ const DAY_MS = 86_400_000
 export const matchingChargers = (station: MapStation, connector: Connector | null) =>
   connector === null ? [] : station.chargers.filter((c) => c.type === 'DC' && c.connector === connector)
 
+/** หัว DC ที่ไม่รู้ชนิด */
+export const unknownDcChargers = (station: MapStation) => station.chargers.filter((c) => c.type === 'DC' && c.connector === null)
+
 /** ข้อมูลไม่พอจะบอกว่ามีหัว DC ตรงกับรถไหม */
 export const connectorUnknown = (station: MapStation, connector: Connector | null) =>
   connector !== null &&
   matchingChargers(station, connector).length === 0 &&
-  (station.chargers.length === 0 || station.chargers.some((c) => c.type === 'DC' && c.connector === null))
+  (station.chargers.length === 0 || unknownDcChargers(station).length > 0)
 
 /** เปิดอยู่ และคนทั่วไปเข้าได้หรือไม่ทราบ */
 export const isOpen = (station: MapStation) => (!station.verified || station.station.status === 'active') && (station.access === 'public' || station.access === null)

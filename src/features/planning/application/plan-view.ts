@@ -1,5 +1,5 @@
 import type { Vehicle } from '../domain/vehicle.ts'
-import { canPlan, canUse, isConfirmed, matchingChargers } from '../../stations/domain/usable.ts'
+import { canPlan, canUse, isConfirmed, likelyUse, matchingChargers, unknownDcChargers } from '../../stations/domain/usable.ts'
 import type { MapStation } from '../../stations/domain/merge.ts'
 import type { OnRoute } from '../domain/along.ts'
 import { batteryStatus, detourKm, drivenKm } from '../domain/battery.ts'
@@ -94,11 +94,11 @@ export const NO_FILTER: StationFilter = { hub: false, fast: false, verified: fal
 const HUB_HEADS = 4
 const FAST_KW = 150
 
-/** ไม่รู้จำนวนหัว = ไม่นับเป็น hub, ไม่รู้ kW = ไม่ผ่าน filter kW */
+/** นับหัว DC ที่น่าจะเป็น CCS2 ด้วย ไม่รู้จำนวนหัว = ไม่นับเป็น hub, ไม่รู้ทั้ง kW ต่อหัวและของตู้ = ไม่ผ่าน filter kW */
 export function passes(station: MapStation, connector: Vehicle['dcConnector'], filter: StationFilter): boolean {
-  const heads = matchingChargers(station, connector)
+  const heads = likelyUse(station, connector) ? unknownDcChargers(station) : matchingChargers(station, connector)
   if (filter.hub && heads.reduce((sum, c) => sum + (c.count ?? 0), 0) < HUB_HEADS) return false
-  if (filter.fast && !heads.some((c) => (c.kw ?? 0) >= FAST_KW)) return false
+  if (filter.fast && !heads.some((c) => (c.kw ?? c.cabinetKw ?? 0) >= FAST_KW)) return false
   if (filter.verified && !isConfirmed(station)) return false
   return filter.operator === null || station.operator === filter.operator
 }
