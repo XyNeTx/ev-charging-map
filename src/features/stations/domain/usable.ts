@@ -30,6 +30,9 @@ export const likelyUse = (station: MapStation, connector: Connector | null) => c
 /** จุดที่แผนอัตโนมัติเลือกได้เมื่อจุดที่ยืนยันแล้วพาไปไม่ถึง */
 export const canPlan = (station: MapStation, connector: Connector | null) => canUse(station, connector) || likelyUse(station, connector)
 
+/** จุดที่ต้องให้ผู้ใช้เช็กเองก่อนออก */
+export const needsCheck = (station: MapStation, connector: Connector | null) => !station.verified || station.caution !== null || connectorUnknown(station, connector)
+
 /** จุดที่ผู้ใช้เพิ่มเองได้ รวมจุดที่ไม่รู้ชนิดหัว ซึ่งระบบไม่เลือกให้เอง */
 export const canAdd = (station: MapStation, connector: Connector | null) => canUse(station, connector) || (isOpen(station) && connectorUnknown(station, connector))
 

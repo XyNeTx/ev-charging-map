@@ -60,7 +60,7 @@ function RouteFacts({ view: { label, route, charging }, other }: { view: RouteVi
         <span className="mt-2 block">
           <Fact value={String(charging.stations)} unit="จุดชาร์จ" better={other !== null && charging.stations > other.stations && 'มากกว่า'} />
           <Fact value={`${charging.heads}${charging.moreHeads ? '+' : ''}`} unit="หัวชาร์จ" better={other !== null && charging.heads > other.heads && 'มากกว่า'} />
-          <Fact value={charging.gapKm.toFixed(0)} unit="กม. ช่วงไกลสุดที่ไม่พบจุดชาร์จ" better={other !== null && Math.round(charging.gapKm) < Math.round(other.gapKm) && 'สั้นกว่า'} />
+          <Fact value={charging.gapKm.toFixed(0)} unit="กม. ช่วงไกลสุดที่ไม่พบจุดที่ยืนยันแล้ว" better={other !== null && Math.round(charging.gapKm) < Math.round(other.gapKm) && 'สั้นกว่า'} />
         </span>
       )}
     </span>

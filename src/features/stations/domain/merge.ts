@@ -36,6 +36,15 @@ const OWN_SITES: Readonly<Record<string, { publisher: string; url: string }>> = 
 /** เว็บของเจ้าของลงพิกัดไม่ตรงกับที่อยู่ ห้ามแก้ไฟล์ด้วยมือ จึงเตือนแทน */
 const WRONG_PLACE: ReadonlySet<string> = new Set(['alltheplaces/ptt_th/15297'])
 
+const PEA_TWO_PINS = 'PEA ลงตำแหน่งไว้สองที่ไม่ตรงกัน เช็กในแอป PEA VOLTA ก่อนไป'
+const TRAT_HEADS = 'ชนิดหัวมาจากสถิติของผู้ให้บริการ ไม่ใช่รายสาขา เช็กในแอปก่อนไป'
+
+/** จุดตรวจแล้วที่หลักฐานบางเรื่องยังไม่แน่ แผนยังใช้ได้แต่เลือกจุดอื่นก่อน */
+const CHECKED_CAUTION: ReadonlyMap<string, string> = new Map([
+  ...['186', '187', '262'].map((n) => [`pea-volta-no-${n}`, PEA_TWO_PINS] as const),
+  ...['03', '07', '08', '10', '11', '15', '24'].map((n) => [`trat-${n}`, TRAT_HEADS] as const),
+])
+
 /** null = ไม่ใช่รายชื่อจากเว็บของเจ้าของ */
 function fromOwnSite({ id, name, operator, placeName, lat, lng, updatedAt }: OpenStation): Station | null {
   const [source, chain = ''] = id.split('/')
@@ -133,7 +142,7 @@ export function mergeStations(stations: readonly Station[], osm: readonly OsmSta
     return true
   })
   return [
-    ...stations.filter((s) => s.status !== 'closed').map((s): MapStation => ({ ...shared(s), ...UNKNOWN_PLACE, caution: null, verified: true, key: s.id, name: s.name, station: s })),
+    ...stations.filter((s) => s.status !== 'closed').map((s): MapStation => ({ ...shared(s), ...UNKNOWN_PLACE, caution: CHECKED_CAUTION.get(s.id) ?? null, verified: true, key: s.id, name: s.name, station: s })),
     ...own.map((o): MapStation => {
       const { station, caution } = withOsmHeads(o, heads.get(o.id))
       return { ...shared(station), ...UNKNOWN_PLACE, caution, verified: true, key: o.id, name: o.name, station }

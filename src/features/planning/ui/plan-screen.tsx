@@ -10,7 +10,7 @@ import type { OnRoute } from '../domain/along.ts'
 import { shownPercent } from '../domain/battery.ts'
 import type { Evaluation, Trip } from '../domain/trip.ts'
 import { driveTo, DriveScene } from './drive-scene.tsx'
-import { percentText, pointWarnings, whereText } from './point-text.ts'
+import { gapText, percentText, pointWarnings, whereText } from './point-text.ts'
 import { answerBoard, AnswerMark, Credits, type AnswerText } from './trip-answer.tsx'
 
 const SPEAK_AFTER_MS = 500
@@ -338,7 +338,7 @@ function LegInfo({ trip, segment, turnName, onOthers }: LegInfoProps) {
       )}
       {segment.gaps.map((g) => (
         <Caution key={g.fromKm}>
-          <strong className="font-semibold">{`ช่วง ${g.driveKm.toFixed(0)} กม. ก่อนถึงที่นี่เราไม่พบจุดชาร์จ`}</strong> อาจมีจุดที่เรายังไม่รู้
+          <strong className="font-semibold">{gapText(g)}</strong> อาจมีจุดที่เรายังไม่รู้
         </Caution>
       ))}
     </div>

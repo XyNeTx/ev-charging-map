@@ -17,7 +17,8 @@ import { createElevationFinder } from '../src/features/routing/infrastructure/op
 import { createRouteFinder } from '../src/features/routing/infrastructure/osrm.ts'
 import { mergeStations, rejectedOsmIds } from '../src/features/stations/domain/merge.ts'
 import { candidateSchema, openFileSchema, osmFileSchema, stationSchema } from '../src/features/stations/domain/schema.ts'
-import { isStale, likelyUse } from '../src/features/stations/domain/usable.ts'
+import { isStale, needsCheck } from '../src/features/stations/domain/usable.ts'
+import { stationWarnings } from '../src/features/stations/ui/labels.ts'
 import { services } from '../src/shared/config.ts'
 import { ServiceError } from '../src/shared/http/fetch-json.ts'
 import { readJson } from './read-json.ts'
@@ -101,8 +102,7 @@ function describePoint({ station: s, km, offKm, backup }: OnRoute, { now, dcConn
     `[${s.key}]`,
     s.verified ? 'ตรวจแล้ว' : 'ยังไม่ได้ตรวจ',
     s.verified && isStale(s.station, now) ? 'ข้อมูลเก่า' : '',
-    likelyUse(s, dcConnector) ? 'น่าจะมี CCS2 แต่ยังไม่ยืนยัน' : '',
-    s.access === null ? 'ไม่ทราบว่าเปิดให้คนทั่วไปไหม' : '',
+    ...stationWarnings(s, dcConnector).map((w) => `| ${w}`),
   ]
     .filter((x) => x !== '')
     .join(' ')
@@ -128,9 +128,9 @@ function printPlan({ from, to, round, soc, vehicle }: Request, routes: readonly 
   else console.log(`วางแผนได้ถึง กม. ${plan.reachKm.toFixed(0)} หลังจากนี้ไม่พบจุดในข้อมูลของเรา อาจมีจุดที่เรายังไม่รู้`)
   printStops(tripPlan)
   if (plan.complete && evaluation.end.arrive !== null) console.log(`\nถึง${round ? from.name : to.name}เหลือ ${shownPercent(evaluation.end.arrive)}%`)
-  const unverified = plan.stops.filter((s) => !s.point.station.verified).length
-  if (unverified > 0) console.log(`มี ${unverified} จุดที่ยังไม่ได้ตรวจ`)
-  for (const g of gaps) console.log(`ไม่พบจุดในข้อมูลของเรา ${g.driveKm.toFixed(0)} กม. (กม. ${g.fromKm.toFixed(0)} ถึง ${g.toKm.toFixed(0)})`)
+  const unsure = plan.stops.filter((s) => needsCheck(s.point.station, trip.dcConnector)).length
+  if (unsure > 0) console.log(`มี ${unsure} จุดที่ยังไม่ยืนยันหรือไม่รู้ชนิดหัวชาร์จ`)
+  for (const g of gaps) console.log(`ไม่พบจุดที่ยืนยันแล้ว ${g.driveKm.toFixed(0)} กม. (กม. ${g.fromKm.toFixed(0)} ถึง ${g.toKm.toFixed(0)}) อาจมีจุดที่เรายังไม่รู้`)
   if (plan.stops.length > 0) console.log('เช็กสถานะในแอปผู้ให้บริการก่อนออก')
 }
 
