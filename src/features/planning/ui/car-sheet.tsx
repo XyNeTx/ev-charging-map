@@ -88,7 +88,7 @@ export function CarSheet({ car, vehicles, onSave, onAbout, onClose }: Props) {
             </Row>
           )}
           {connector('dcConnector', 'หัวชาร์จเร็ว (DC)', DC, 'เลือกหัวชาร์จ', 'รถใหม่ในไทยส่วนใหญ่เป็น CCS2')}
-          {number('kmPerPercent', 'แบต 1% วิ่งได้กี่กิโลเมตร', 'ไม่แน่ใจให้ใส่น้อยไว้ก่อน ระยะจริงขึ้นกับความเร็ว แอร์ และเส้นทาง')}
+          {number('fullRangeKm', 'ชาร์จเต็มแล้ววิ่งได้จริงกี่ กม.', 'ดูจากหน้าจอรถตอนแบตเต็ม วิ่งจริงมักได้น้อยกว่าโฆษณา ไม่แน่ใจให้ใส่น้อยไว้ก่อน')}
           {number('reservePercent', 'อยากให้แบตเหลืออย่างน้อยกี่ %', 'เราจะหาจุดชาร์จก่อนแบตต่ำกว่านี้')}
           <details className="rounded-control border-3 border-line px-4">
             <summary className="flex min-h-13 cursor-pointer items-center justify-between font-medium">
