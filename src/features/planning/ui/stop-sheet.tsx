@@ -1,12 +1,13 @@
 import { Plus } from 'lucide-react'
 import { useId } from 'react'
 import { Caution, Diamond } from '../../../shared/ui/caution.tsx'
-import { Sheet } from '../../../shared/ui/sheet.tsx'
+import { Fold } from '../../../shared/ui/fold.tsx'
+import { Sheet, SheetFooter } from '../../../shared/ui/sheet.tsx'
 import { canAdd } from '../../stations/domain/usable.ts'
 import { dataDate, shortName } from '../../stations/ui/labels.ts'
 import { PlaceCard } from '../../stations/ui/place.tsx'
-import { StationFacts } from '../../stations/ui/station-facts.tsx'
-import { StationLinks, type OperatorApp } from '../../stations/ui/station-links.tsx'
+import { PowerFigures, StationFacts } from '../../stations/ui/station-facts.tsx'
+import { NavigateLink, StationLinks, type OperatorApp } from '../../stations/ui/station-links.tsx'
 import type { OnRoute } from '../domain/along.ts'
 import { detourKm, shownPercent } from '../domain/battery.ts'
 import { nextIfUnavailable } from '../domain/fallback.ts'
@@ -39,11 +40,8 @@ export function StopSheet({ trip, point, arrive, chargeTo, maxDcKw, apps, onChar
   const warnings = pointWarnings(point, trip)
   return (
     <Sheet title={shortName(station)} tone="info" onClose={onClose}>
-      <div className="grid gap-4">
-        <p className="text-muted">
-          <span className="block">{whereText(point, trip)}</span>
-          <span className="block">{dataDate(station)}</span>
-        </p>
+      <div className="grid gap-3">
+        <p className="text-note text-muted">{`${whereText(point, trip)} · ${dataDate(station)}`}</p>
         {warnings.length > 0 && (
           <Caution>
             <ul>
@@ -54,20 +52,20 @@ export function StopSheet({ trip, point, arrive, chargeTo, maxDcKw, apps, onChar
           </Caution>
         )}
         <dl className="flex flex-wrap gap-2.5 text-center">
-          <div className="flex-[1_1_8rem] rounded-[0.875rem] bg-ground p-2.5">
-            <dt>มาถึงแบตเหลือ</dt>
+          <div className="flex-[1_1_8rem] rounded-control bg-ground px-2.5 py-1.5">
+            <dt className="text-note">มาถึงแบตเหลือ</dt>
             <dd className={`text-[1.875rem] leading-tight font-bold ${reachable && arrive >= trip.reservePercent ? '' : 'text-danger'}`}>{percentText(arrive)}</dd>
           </div>
           {chargeTo !== null && reachable && (
-            <div className="flex-[1_1_8rem] rounded-[0.875rem] bg-ground p-2.5">
-              <dt>ชาร์จให้ถึง</dt>
+            <div className="flex-[1_1_8rem] rounded-control bg-ground px-2.5 py-1.5">
+              <dt className="text-note">ชาร์จให้ถึง</dt>
               <dd className="text-[1.875rem] leading-tight font-bold">{shownPercent(Math.max(chargeTo, arrive))}%</dd>
             </div>
           )}
         </dl>
         {chargeTo !== null && reachable && (
           <div>
-            <label htmlFor={sliderId}>ลากเพื่อเปลี่ยนว่าจะชาร์จถึงเท่าไร</label>
+            <label htmlFor={sliderId} className="text-note">ลากเพื่อเปลี่ยนว่าจะชาร์จถึงเท่าไร</label>
             <input
               id={sliderId}
               type="range"
@@ -80,39 +78,48 @@ export function StopSheet({ trip, point, arrive, chargeTo, maxDcKw, apps, onChar
             />
           </div>
         )}
-        {addable && (
-          <button type="button" onClick={onAdd} className="button-main mb-1.5">
-            <Plus aria-hidden size={24} strokeWidth={3} />
-            แวะที่นี่ด้วย
-          </button>
-        )}
-        <PlaceCard station={station} />
-        <StationLinks station={station} apps={apps} main={!addable} />
-        {fallback && (
+        {fallback?.risky && (
           <section>
-            <h3 className="text-lead font-semibold">ถ้าชาร์จที่นี่ไม่ได้</h3>
-            {fallback.risky ? (
-              <div className="mt-1 flex items-center gap-3 rounded-control border-[1.5px] border-danger px-3 py-2">
-                <span className="text-title">
-                  <Diamond tone="danger">!</Diamond>
-                </span>
-                <div className="min-w-0 flex-1 leading-snug">
-                  <p className="font-semibold text-danger">{fallback.text}</p>
-                  <p>เผื่อไว้ก่อน ชาร์จจากจุดก่อนหน้าให้มากขึ้น หรือเปลี่ยนไปแวะจุดอื่น</p>
-                </div>
+            <h3 className="font-semibold">ถ้าชาร์จที่นี่ไม่ได้</h3>
+            <div className="mt-1 flex items-center gap-3 rounded-control border-[1.5px] border-danger px-3 py-2">
+              <span className="text-title">
+                <Diamond tone="danger">!</Diamond>
+              </span>
+              <div className="min-w-0 flex-1 leading-snug">
+                <p className="font-semibold text-danger">{fallback.text}</p>
+                <p>เผื่อไว้ก่อน ชาร์จจากจุดก่อนหน้าให้มากขึ้น หรือเปลี่ยนไปแวะจุดอื่น</p>
               </div>
-            ) : (
-              <p>{fallback.text}</p>
-            )}
+            </div>
           </section>
         )}
-        <StationFacts station={station} connector={trip.dcConnector} maxDcKw={maxDcKw} road={roadText(point, detourKm(point.offKm))} />
+        <PowerFigures station={station} connector={trip.dcConnector} />
+        <PlaceCard station={station} />
+        {addable && <NavigateLink station={station} main={false} />}
+        <div>
+          {fallback && !fallback.risky && (
+            <Fold title="ถ้าชาร์จที่นี่ไม่ได้">
+              <p>{fallback.text}</p>
+            </Fold>
+          )}
+          <StationLinks station={station} apps={apps} />
+          <StationFacts station={station} connector={trip.dcConnector} maxDcKw={maxDcKw} road={roadText(point, detourKm(point.offKm))} />
+        </div>
         <p className="text-note text-muted">ข้อมูลจากการตรวจล่าสุด ไม่ใช่การยืนยันว่าหัวว่างหรือใช้งานได้ตอนนี้</p>
         {chargeTo !== null && (
-          <button type="button" onClick={onRemove} className="button-soft">
+          <button type="button" onClick={onRemove} className="min-h-11 font-medium text-danger underline">
             ไม่แวะที่นี่แล้ว
           </button>
         )}
+        <SheetFooter>
+          {addable ? (
+            <button type="button" onClick={onAdd} className="button-main">
+              <Plus aria-hidden size={20} strokeWidth={3} />
+              แวะที่นี่ด้วย
+            </button>
+          ) : (
+            <NavigateLink station={station} main />
+          )}
+        </SheetFooter>
       </div>
     </Sheet>
   )

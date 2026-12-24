@@ -48,8 +48,8 @@ export function NearStation({ near, here, car, startPercent, now, findRoutes, fi
   const busy = lookup.status === 'loading' ? 'กำลังหาเส้นทาง' : climbing.status === 'loading' ? 'กำลังรวมทางขึ้นเขา' : null
   return (
     <StationSheet station={station} connector={dcConnector} maxDcKw={car.maxDcKw} apps={apps} onClose={onClose}>
-      <div className="rounded-[0.875rem] bg-ground p-2.5 text-center">
-        <p>มาถึงแบตเหลือ</p>
+      <div className="rounded-control bg-ground px-2.5 py-1.5 text-center">
+        <p className="text-note">มาถึงแบตเหลือ</p>
         {known ? (
           <>
             <p className={`text-[1.875rem] leading-tight font-bold ${arrive !== null && arrive >= reservePercent ? '' : 'text-danger'}`}>{percentText(arrive)}</p>

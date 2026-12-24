@@ -1,4 +1,6 @@
 import { Plus } from 'lucide-react'
+import { Fold } from '../../../shared/ui/fold.tsx'
+import { MoreList } from '../../../shared/ui/more-list.tsx'
 import { Sheet } from '../../../shared/ui/sheet.tsx'
 import { canAdd, canUse } from '../../stations/domain/usable.ts'
 import { shortName } from '../../stations/ui/labels.ts'
@@ -15,24 +17,19 @@ export function OthersSheet({ trip, segment, onOpen, onAdd, onClose }: Props) {
   const unknown = segment.points.filter((p) => canAdd(p.point.station, trip.dcConnector) && !canUse(p.point.station, trip.dcConnector))
   const others = segment.points.length - usable.length - unknown.length
   const list = (points: Segment['points']) => (
-    <ul className="mt-2 divide-y divide-line">
-      {points.map(({ point, arrive }) => (
-        <li key={`${point.station.key} ${point.leg}`}>
-          <StationRow trip={trip} point={point} arrive={arrive} onOpen={onOpen} onAdd={onAdd} />
-        </li>
-      ))}
-    </ul>
+    <MoreList items={points} keyOf={({ point }) => `${point.station.key} ${point.leg}`}>
+      {({ point, arrive }) => <StationRow trip={trip} point={point} arrive={arrive} onOpen={onOpen} onAdd={onAdd} />}
+    </MoreList>
   )
   return (
     <Sheet title="จุดอื่นระหว่างทาง" onClose={onClose}>
       <p>{`ช่วงนี้ขับ ${segment.driveKm.toFixed(0)} กม. กดบวกเพื่อแวะเพิ่ม`}</p>
       {usable.length > 0 && list(usable)}
       {unknown.length > 0 && (
-        <section className="mt-5">
-          <h3 className="text-lead font-semibold">ไม่รู้ชนิดหัวชาร์จ</h3>
+        <Fold title={`ไม่รู้ชนิดหัวชาร์จ ${unknown.length} จุด`} open={usable.length === 0}>
           <p className="text-note text-muted">อาจใช้กับรถคันนี้ไม่ได้ เช็กในแอปผู้ให้บริการก่อนเพิ่ม</p>
           {list(unknown)}
-        </section>
+        </Fold>
       )}
       {others > 0 && <p className="py-3 text-note text-muted">{`อีก ${others} จุดใช้กับรถคันนี้ไม่ได้ ปิดอยู่ หรือไม่เปิดให้คนทั่วไป`}</p>}
     </Sheet>
@@ -44,7 +41,7 @@ type StationRowProps = { trip: Trip; point: OnRoute; arrive: number | null; onOp
 function StationRow({ trip, point, arrive, onOpen, onAdd }: StationRowProps) {
   const name = shortName(point.station)
   return (
-    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 py-3">
+    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 py-2.5">
       <button type="button" onClick={() => onOpen(point)} className="min-w-0 flex-[1_1_8rem] text-left">
         <PointSummary trip={trip} point={point} />
       </button>
