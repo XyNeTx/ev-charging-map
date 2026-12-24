@@ -1,6 +1,6 @@
 import { Plus } from 'lucide-react'
 import { Sheet } from '../../../shared/ui/sheet.tsx'
-import { canUse } from '../../stations/domain/usable.ts'
+import { canAdd, canUse } from '../../stations/domain/usable.ts'
 import { shortName } from '../../stations/ui/labels.ts'
 import type { Segment } from '../application/plan-view.ts'
 import type { OnRoute } from '../domain/along.ts'
@@ -12,18 +12,29 @@ type Props = { trip: Trip; segment: Segment; onOpen: (point: OnRoute) => void; o
 /** จุดชาร์จอื่นในช่วงก่อนถึงจุดแวะ */
 export function OthersSheet({ trip, segment, onOpen, onAdd, onClose }: Props) {
   const usable = segment.points.filter((p) => canUse(p.point.station, trip.dcConnector))
-  const others = segment.points.length - usable.length
+  const unknown = segment.points.filter((p) => canAdd(p.point.station, trip.dcConnector) && !canUse(p.point.station, trip.dcConnector))
+  const others = segment.points.length - usable.length - unknown.length
+  const list = (points: Segment['points']) => (
+    <ul className="mt-2 divide-y divide-line">
+      {points.map(({ point, arrive }) => (
+        <li key={`${point.station.key} ${point.leg}`}>
+          <StationRow trip={trip} point={point} arrive={arrive} onOpen={onOpen} onAdd={onAdd} />
+        </li>
+      ))}
+    </ul>
+  )
   return (
     <Sheet title="จุดอื่นระหว่างทาง" onClose={onClose}>
       <p>{`ช่วงนี้ขับ ${segment.driveKm.toFixed(0)} กม. กดบวกเพื่อแวะเพิ่ม`}</p>
-      <ul className="mt-2 divide-y divide-line">
-        {usable.map(({ point, arrive }) => (
-          <li key={`${point.station.key} ${point.leg}`}>
-            <StationRow trip={trip} point={point} arrive={arrive} onOpen={onOpen} onAdd={onAdd} />
-          </li>
-        ))}
-        {others > 0 && <li className="py-3 text-note text-muted">{`อีก ${others} จุดใช้กับรถคันนี้ไม่ได้ ปิดอยู่ ไม่เปิดให้คนทั่วไป หรือไม่รู้ชนิดหัวชาร์จ`}</li>}
-      </ul>
+      {usable.length > 0 && list(usable)}
+      {unknown.length > 0 && (
+        <section className="mt-5">
+          <h3 className="text-lead font-semibold">ไม่รู้ชนิดหัวชาร์จ</h3>
+          <p className="text-note text-muted">อาจใช้กับรถคันนี้ไม่ได้ เช็กในแอปผู้ให้บริการก่อนเพิ่ม</p>
+          {list(unknown)}
+        </section>
+      )}
+      {others > 0 && <p className="py-3 text-note text-muted">{`อีก ${others} จุดใช้กับรถคันนี้ไม่ได้ ปิดอยู่ หรือไม่เปิดให้คนทั่วไป`}</p>}
     </Sheet>
   )
 }

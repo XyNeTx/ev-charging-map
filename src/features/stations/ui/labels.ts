@@ -1,6 +1,6 @@
 import type { MapStation } from '../domain/merge.ts'
 import type { Charger, Connector } from '../domain/schema.ts'
-import { checkedOn, isStale, matchingChargers } from '../domain/usable.ts'
+import { checkedOn, connectorUnknown, isStale, matchingChargers } from '../domain/usable.ts'
 
 export const connectorName = (connector: Connector | null) => (connector === null ? 'ไม่ทราบชนิดหัว' : connector === 'other' ? 'หัวอื่น' : connector)
 
@@ -40,7 +40,7 @@ export const pinText = (s: MapStation) => [topPower(s), headCount(s)].filter((x)
 /** หัว DC ที่ใช้กับรถคันนี้ได้ */
 export function usableHeads(s: MapStation, connector: Connector | null): string {
   const heads = matchingChargers(s, connector)
-  if (heads.length === 0) return s.chargers.length === 0 ? 'ไม่ทราบชนิดหัว' : 'ใช้กับรถคันนี้ไม่ได้'
+  if (heads.length === 0) return s.chargers.length === 0 || connectorUnknown(s, connector) ? 'ไม่ทราบชนิดหัว' : 'ใช้กับรถคันนี้ไม่ได้'
   const counts = heads.flatMap((c) => (c.count === null ? [] : [c.count]))
   const powers = heads.flatMap((c) => (c.kw === null ? [] : [c.kw]))
   const cabinets = heads.flatMap((c) => c.cabinetKw ?? [])
@@ -62,7 +62,8 @@ export function stationWarnings(s: MapStation, connector: Connector | null): str
   if (s.access === null) warnings.push('ไม่แน่ใจว่าคนทั่วไปใช้ได้')
   if (s.access === 'customer') warnings.push('เฉพาะลูกค้าของสถานที่')
   if (s.access === 'restricted') warnings.push('ไม่เปิดให้คนทั่วไป')
-  if (connector !== null && s.chargers.length > 0 && matchingChargers(s, connector).length === 0) warnings.push(`${[...new Set(s.chargers.map((c) => connectorName(c.connector)))].join(', ')} ใช้ชาร์จ DC กับรถคันนี้ไม่ได้`)
+  if (connectorUnknown(s, connector)) warnings.push(`ไม่รู้ว่ามีหัว ${connectorName(connector)} ไหม เช็กในแอปก่อนไป`)
+  else if (connector !== null && matchingChargers(s, connector).length === 0) warnings.push(`${[...new Set(s.chargers.map((c) => connectorName(c.connector)))].join(', ')} ใช้ชาร์จ DC กับรถคันนี้ไม่ได้`)
   return warnings
 }
 

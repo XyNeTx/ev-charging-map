@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { Caution } from '../../../shared/ui/caution.tsx'
 import { Hanging } from '../../../shared/ui/hanging.tsx'
 import { useReducedMotion } from '../../../shared/ui/use-media.ts'
-import { canUse } from '../../stations/domain/usable.ts'
+import { canAdd } from '../../stations/domain/usable.ts'
 import { shortName } from '../../stations/ui/labels.ts'
 import type { Answer, Segment } from '../application/plan-view.ts'
 import type { OnRoute } from '../domain/along.ts'
@@ -311,12 +311,12 @@ type LegInfoProps = { trip: Trip; segment: Segment; turnName: string; onOthers: 
 
 /** เรื่องของช่วงก่อนถึงการ์ดนี้ */
 function LegInfo({ trip, segment, turnName, onOthers }: LegInfoProps) {
-  const usable = segment.points.filter((p) => canUse(p.point.station, trip.dcConnector)).length
+  const listed = segment.points.filter((p) => canAdd(p.point.station, trip.dcConnector)).length
   return (
     <div className="mt-3 grid gap-3 empty:hidden">
       {segment.points.length > 0 && (
         <button type="button" onClick={onOthers} className="button-soft">
-          {`จุดอื่นระหว่างทาง ${usable} จุด`}
+          {`จุดอื่นระหว่างทาง ${listed} จุด`}
         </button>
       )}
       {segment.turn && (

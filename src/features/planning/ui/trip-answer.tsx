@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
 import type { FetchFailure } from '../../../shared/http/fetch-json.ts'
 import { Caution } from '../../../shared/ui/caution.tsx'
+import { connectorUnknown } from '../../stations/domain/usable.ts'
 import { staleNote } from '../../stations/ui/labels.ts'
 import type { RouteOption } from '../../routing/domain/route.ts'
 import type { Answer } from '../application/plan-view.ts'
 import { shownPercent } from '../domain/battery.ts'
-import type { Stop } from '../domain/trip.ts'
+import type { Stop, Trip } from '../domain/trip.ts'
 
 const FAR_FROM_ROAD_KM = 1
 
@@ -67,10 +68,11 @@ export function answerText(answer: Answer, end: string, reserve: number): Answer
 }
 
 /** จุดที่ผู้ใช้ต้องไปเช็กเองก่อนออก */
-export function UnverifiedNotice({ stops }: { stops: readonly Stop[] }) {
-  const count = stops.filter((s) => !s.point.station.verified).length
+export function UnverifiedNotice({ trip, stops }: { trip: Trip; stops: readonly Stop[] }) {
+  const unknown = stops.filter((s) => connectorUnknown(s.point.station, trip.dcConnector))
+  const count = stops.filter((s) => !s.point.station.verified || unknown.includes(s)).length
   if (count === 0) return null
-  return <Caution>{`มี ${count} จุดที่ยังไม่ยืนยัน เช็กในแอปผู้ให้บริการก่อนออก`}</Caution>
+  return <Caution>{`มี ${count} จุดที่ยังไม่ยืนยัน${unknown.length > 0 ? 'หรือไม่รู้ชนิดหัวชาร์จ' : ''} เช็กในแอปผู้ให้บริการก่อนออก`}</Caution>
 }
 
 /** ข้อมูลที่เก่าไม่ใช่ความเสี่ยงเฉพาะจุด จึงไม่ใช้สีเตือน */

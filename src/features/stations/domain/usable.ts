@@ -8,10 +8,19 @@ const DAY_MS = 86_400_000
 export const matchingChargers = (station: MapStation, connector: Connector | null) =>
   connector === null ? [] : station.chargers.filter((c) => c.type === 'DC' && c.connector === connector)
 
+/** ข้อมูลไม่พอจะบอกว่ามีหัว DC ตรงกับรถไหม */
+export const connectorUnknown = (station: MapStation, connector: Connector | null) =>
+  connector !== null &&
+  matchingChargers(station, connector).length === 0 &&
+  (station.chargers.length === 0 || station.chargers.some((c) => c.type === 'DC' && c.connector === null))
+
+const isOpen = (station: MapStation) => (!station.verified || station.station.status === 'active') && (station.access === 'public' || station.access === null)
+
 /** จุดที่รถใช้ได้: เปิดอยู่ เข้าได้หรือไม่ทราบ และมีหัว DC ตรงกับรถ */
-export function canUse(station: MapStation, connector: Connector | null): boolean {
-  return (!station.verified || station.station.status === 'active') && (station.access === 'public' || station.access === null) && matchingChargers(station, connector).length > 0
-}
+export const canUse = (station: MapStation, connector: Connector | null) => isOpen(station) && matchingChargers(station, connector).length > 0
+
+/** จุดที่ผู้ใช้เพิ่มเองได้ รวมจุดที่ไม่รู้ชนิดหัว ซึ่งระบบไม่เลือกให้เอง */
+export const canAdd = (station: MapStation, connector: Connector | null) => canUse(station, connector) || (isOpen(station) && connectorUnknown(station, connector))
 
 /** วันที่ตรวจล่าสุด จากแหล่งข้อมูลหรือเจ้าของไปมาเอง */
 export function checkedOn(station: Station): Date {

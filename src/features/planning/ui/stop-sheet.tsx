@@ -2,7 +2,7 @@ import { Plus } from 'lucide-react'
 import { useId } from 'react'
 import { Caution, Diamond } from '../../../shared/ui/caution.tsx'
 import { Sheet } from '../../../shared/ui/sheet.tsx'
-import { canUse } from '../../stations/domain/usable.ts'
+import { canAdd } from '../../stations/domain/usable.ts'
 import { dataDate, shortName } from '../../stations/ui/labels.ts'
 import { StationFacts } from '../../stations/ui/station-facts.tsx'
 import { StationLinks, type OperatorApp } from '../../stations/ui/station-links.tsx'
@@ -34,7 +34,7 @@ export function StopSheet({ trip, point, arrive, chargeTo, maxDcKw, apps, onChar
   const fallback = reachable ? fallbackText(nextIfUnavailable(trip, point, arrive), trip.reservePercent) : null
   const lowest = Math.ceil(Math.max(0, arrive ?? 0))
   const target = Math.max(lowest, chargeTo ?? 0)
-  const canAdd = chargeTo === null && reachable && canUse(station, trip.dcConnector)
+  const addable = chargeTo === null && reachable && canAdd(station, trip.dcConnector)
   const warnings = pointWarnings(point, trip)
   return (
     <Sheet title={shortName(station)} tone="info" onClose={onClose}>
@@ -79,13 +79,13 @@ export function StopSheet({ trip, point, arrive, chargeTo, maxDcKw, apps, onChar
             />
           </div>
         )}
-        {canAdd && (
+        {addable && (
           <button type="button" onClick={onAdd} className="button-main mb-1.5">
             <Plus aria-hidden size={24} strokeWidth={3} />
             แวะที่นี่ด้วย
           </button>
         )}
-        <StationLinks station={station} apps={apps} main={!canAdd} />
+        <StationLinks station={station} apps={apps} main={!addable} />
         {fallback && (
           <section>
             <h3 className="text-lead font-semibold">ถ้าชาร์จที่นี่ไม่ได้</h3>

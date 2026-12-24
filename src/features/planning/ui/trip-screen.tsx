@@ -403,7 +403,7 @@ export function TripScreen({ findRoutes, findClimbs, searchElsewhere, loadPlaces
             notices={
               <>
                 {mapNotice}
-                <UnverifiedNotice stops={view.stops} />
+                <UnverifiedNotice trip={view.trip} stops={view.stops} />
                 {notices}
               </>
             }
