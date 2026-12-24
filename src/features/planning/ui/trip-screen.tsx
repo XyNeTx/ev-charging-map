@@ -29,6 +29,7 @@ import type { Vehicle } from '../domain/vehicle.ts'
 import { AboutSheet } from './about-sheet.tsx'
 import { CarSheet } from './car-sheet.tsx'
 import { ChangeSheet } from './change-sheet.tsx'
+import { OthersSheet } from './others-sheet.tsx'
 import { PlanScreen } from './plan-screen.tsx'
 import { StopSheet } from './stop-sheet.tsx'
 import { answerText, Credits, LookupBusy, LookupFailed, RouteNotices, StaleNotice, UnverifiedNotice } from './trip-answer.tsx'
@@ -53,7 +54,7 @@ type Props = {
   reportUrl: string | null
 }
 
-type Overlay = { kind: 'from' | 'to' | 'car' | 'plan' | 'map' | 'about' } | { kind: 'pick'; end: 'from' | 'to' } | { kind: 'change'; index: number } | { kind: 'station'; point: OnRoute }
+type Overlay = { kind: 'from' | 'to' | 'car' | 'plan' | 'map' | 'about' } | { kind: 'pick'; end: 'from' | 'to' } | { kind: 'change'; index: number } | { kind: 'others'; index: number } | { kind: 'station'; point: OnRoute }
 
 const FORM_KEY = 'trip'
 const CAR_KEY = 'car'
@@ -70,7 +71,7 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
   const [towns, setTowns] = useState<readonly Town[]>([])
   const [attempt, setAttempt] = useState(0)
   const [now] = useState(() => new Date())
-  const { stack, open, close, closeAll, replace } = useOverlay<Overlay>()
+  const { stack, open, close, closeTo, replace } = useOverlay<Overlay>()
   const top = stack.at(-1)
   const loadIndex = useCallback(async () => (await loadPlaces()).index, [loadPlaces])
 
@@ -115,7 +116,7 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
   const planButton = useRef<HTMLButtonElement>(null)
   const homeScroll = useRef<number | null>(null)
   const panel = useRef<HTMLDivElement>(null)
-  const [expanded, setExpanded] = useState<number | null>(null)
+  const [card, setCard] = useState(0)
   const [chosen, setChosen] = useState<number | null>(null)
   useSheen(panel)
 
@@ -189,7 +190,8 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
   }, [track, view])
   const pins = useMemo(() => (planOpen ? stopPins(view.stops) : []), [planOpen, view])
   const dots = useMemo(() => (planOpen ? stationDots(view.trip, view.stops) : []), [planOpen, view])
-  const openLeg = planOpen && expanded !== null && expanded <= view.stops.length ? { fromKm: view.stops[expanded - 1]?.point.km ?? 0, toKm: view.stops[expanded]?.point.km ?? view.trip.totalKm } : null
+  // จอเล็กเปิดแผนที่เพื่อดูทั้งทริป จอกว้างแผนที่ตามช่วงของการ์ดที่ดูอยู่
+  const openLeg = planOpen && wide && card > 0 && card <= view.stops.length + 1 ? { fromKm: view.stops[card - 2]?.point.km ?? 0, toKm: view.stops[card - 1]?.point.km ?? view.trip.totalKm } : null
   const pickNear = picking === null ? null : ((picking === 'from' ? from : to)?.at ?? null)
   const ends = useMemo(() => [from, to].filter((p) => p !== null), [from, to])
 
@@ -226,7 +228,7 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
 
   function openPlan() {
     homeScroll.current = panel.current?.scrollTop ?? 0
-    setExpanded(null)
+    setCard(0)
     setChosen(null)
     open({ kind: 'plan' })
   }
@@ -234,6 +236,8 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
     listScroll.current = panel.current?.scrollTop ?? 0
     open({ kind: 'map' })
   }
+  const others = stack.find((o) => o.kind === 'others')
+  const othersOf = others && view?.segments[others.index]
   const nextStep = missing ?? (!car ? 'car' : view ? 'plan' : null)
 
   return (
@@ -343,24 +347,24 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
             names={names}
             evaluation={view.evaluation}
             segments={view.segments}
-            expanded={expanded}
-            onExpand={setExpanded}
+            card={card}
+            onCard={setCard}
             chosen={chosen}
             notices={
               <>
                 {mapNotice}
                 <UnverifiedNotice stops={view.stops} />
-                <StaleNotice stops={view.stops} now={now} />
                 {notices}
               </>
             }
+            footnote={<StaleNotice stops={view.stops} now={now} />}
             otherRoute={twoRoutes}
             view={wide || mapFailed ? null : { map: mapOpen, onMap: openMap, onList: close }}
-            onBack={closeAll}
+            onBack={() => closeTo(0)}
             onReplan={() => edit(replanRest(view.trip, view.stops).stops, 'จัดจุดแวะให้ใหม่แล้ว', 'replan', null)}
             onChange={(index) => open({ kind: 'change', index })}
             onOpen={(point) => open({ kind: 'station', point })}
-            onAdd={(point) => edit(placeStop(view.trip, view.stops, null, point), `เพิ่ม ${shortName(point.station)} แล้วจัดจุดถัดไปใหม่`, 'add', point)}
+            onOthers={(index) => open({ kind: 'others', index })}
           />
         )}
         {planOpen && undoable && (top?.kind === 'plan' || top?.kind === 'map') && (
@@ -391,6 +395,18 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
           />
         )}
         {top?.kind === 'about' && <AboutSheet reportUrl={reportUrl} onClose={close} />}
+        {othersOf && view && (
+          <OthersSheet
+            trip={view.trip}
+            segment={othersOf}
+            onClose={close}
+            onOpen={(point) => open({ kind: 'station', point })}
+            onAdd={(point) => {
+              edit(placeStop(view.trip, view.stops, null, point), `เพิ่ม ${shortName(point.station)} แล้วจัดจุดถัดไปใหม่`, 'add', point)
+              close()
+            }}
+          />
+        )}
         {top?.kind === 'change' && view && (
           <ChangeSheet
             trip={view.trip}
@@ -412,7 +428,8 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
             onClose={close}
             onEdit={(next, message, tag, done) => {
               edit(next, message, tag, tag === 'add' ? top.point : null)
-              if (done) close()
+              // เปิดซ้อนจากรายการจุดอื่นได้ เสร็จแล้วกลับไปที่แผน
+              if (done) closeTo(stack.findIndex((o) => o.kind === 'others' || o.kind === 'station'))
             }}
           />
         )}
