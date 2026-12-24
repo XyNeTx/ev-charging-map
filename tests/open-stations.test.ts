@@ -2,9 +2,9 @@ import { describe, expect, test } from 'vitest'
 import boundary from '../data/thailand-boundary.json'
 import { brandOf } from '../src/features/stations/domain/brand.ts'
 import { mergeStations } from '../src/features/stations/domain/merge.ts'
-import type { OpenStation } from '../src/features/stations/domain/schema.ts'
+import type { OpenStation, Station } from '../src/features/stations/domain/schema.ts'
 import { CHAINS, convertPlaces, placesSchema } from '../src/features/stations/infrastructure/all-the-places.ts'
-import { dataDate, describeChargers, usableHeads } from '../src/features/stations/ui/labels.ts'
+import { dataDate, describeChargers, pinText, stationWarnings, usableHeads } from '../src/features/stations/ui/labels.ts'
 import { boundarySchema } from '../src/shared/geo/boundary.ts'
 import { beside, osmStation, station } from './builders.ts'
 
@@ -64,6 +64,24 @@ test('รู้แค่กำลังตู้ แสดงว่าเป็�
 })
 
 const feature = (properties: Record<string, unknown>, coordinates: unknown = [100.65, 14.8]) => ({ properties: { ref: '7', 'fuel:electricity': 'yes', ...properties }, geometry: { type: 'Point', coordinates } })
+
+const text = (...chargers: Station['chargers']) => pinText(mergeStations([station({ chargers })], [], none)[0]!)
+const head = (type: 'AC' | 'DC', kw: number | null, count: number | null) => ({ type, connector: null, kw, count })
+
+describe('ข้อความใต้หมุด', () => {
+  test('บอกหัวที่เร็วที่สุดและจำนวนหัว ไม่รู้ไม่เดา', () => {
+    expect(text(head('DC', 50, 2), head('DC', 120, 2), head('AC', 22, 1))).toBe('120 kW · 4 หัว')
+    expect(text(head('AC', 22, 2))).toBe('AC 22 kW · 2 หัว')
+    expect(text({ ...head('DC', null, 2), cabinetKw: 120 })).toBe('ตู้ 120 kW · 2 หัว')
+    expect(text(head('DC', 60, null))).toBe('60 kW')
+    expect(text(head('DC', null, null))).toBe('')
+    expect(text()).toBe('')
+  })
+  test('ยังไม่เลือกรถ ไม่เตือนว่าหัวไม่ตรง', () => {
+    const [s] = mergeStations([station()], [], none)
+    expect([null, 'CHAdeMO' as const].map((c) => stationWarnings(s!, c).length)).toEqual([0, 1])
+  })
+})
 
 describe('แปลงจาก All the Places', () => {
   const thailand = boundarySchema.parse(boundary).rings

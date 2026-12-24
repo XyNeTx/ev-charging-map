@@ -7,7 +7,7 @@ import { dataDate, describeChargers } from './labels.ts'
 const ACCESS = { public: 'เปิดให้คนทั่วไป', customer: 'เฉพาะลูกค้าของสถานที่', restricted: 'ไม่เปิดให้คนทั่วไป' }
 const UNKNOWN = 'ไม่ทราบ'
 
-type Props = { station: MapStation; connector: Connector | null; maxDcKw: number | null; road: string }
+type Props = { station: MapStation; connector: Connector | null; maxDcKw: number | null; /** null = ไม่ได้ดูจากทริป */ road: string | null }
 
 function chargingPower(station: MapStation, connector: Connector | null, maxDcKw: number | null): string {
   const known = matchingChargers(station, connector).flatMap((c) => (c.kw === null ? [] : [c.kw]))
@@ -22,9 +22,9 @@ export function StationFacts({ station: s, connector, maxDcKw, road }: Props) {
   return (
     <dl className="divide-y divide-line">
       <Fact name="ที่ตั้ง">{s.placeName ?? UNKNOWN}</Fact>
-      <Fact name="จากเส้นทาง">{road}</Fact>
+      {road !== null && <Fact name="จากเส้นทาง">{road}</Fact>}
       <Fact name="หัวชาร์จ">{describeChargers(s.chargers)}</Fact>
-      <Fact name="กำลังที่รถใช้ได้">{chargingPower(s, connector, maxDcKw)}</Fact>
+      {connector !== null && <Fact name="กำลังที่รถใช้ได้">{chargingPower(s, connector, maxDcKw)}</Fact>}
       <Fact name="การเข้าใช้">{s.access === null ? UNKNOWN : ACCESS[s.access]}</Fact>
       <Fact name="เวลาเปิด">{s.openHours ?? UNKNOWN}</Fact>
       <Fact name="ที่มา">

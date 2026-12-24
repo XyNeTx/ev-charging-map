@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpDown, Info } from 'lucide-react'
+import { ArrowRight, ArrowUpDown, ChevronLeft, Info, MapPinned } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { readStored, writeStored } from '../../../shared/browser/storage.ts'
 import { createTrack } from '../../../shared/geo/track.ts'
@@ -17,6 +17,7 @@ import type { FindRoutes, RouteOption } from '../../routing/domain/route.ts'
 import type { MapStation } from '../../stations/domain/merge.ts'
 import { shortName } from '../../stations/ui/labels.ts'
 import type { OperatorApp } from '../../stations/ui/station-links.tsx'
+import { StationSheet } from '../../stations/ui/station-sheet.tsx'
 import { carSettingsSchema, withModelSlope, type CarSettings } from '../application/car-settings.ts'
 import { placeStop, removeStop, replanRest, setChargeTo, toRefs } from '../application/plan-edit.ts'
 import { routeParts, stationDots, stopPins } from '../application/map-view.ts'
@@ -58,7 +59,7 @@ type Props = {
   reportUrl: string | null
 }
 
-type Overlay = { kind: 'from' | 'to' | 'car' | 'plan' | 'map' | 'about' } | { kind: 'pick'; end: 'from' | 'to' } | { kind: 'change'; index: number } | { kind: 'others'; index: number } | { kind: 'station'; point: OnRoute }
+type Overlay = { kind: 'from' | 'to' | 'car' | 'plan' | 'map' | 'about' | 'explore' } | { kind: 'info'; station: MapStation } | { kind: 'pick'; end: 'from' | 'to' } | { kind: 'change'; index: number } | { kind: 'others'; index: number } | { kind: 'station'; point: OnRoute }
 
 const FORM_KEY = 'trip'
 const CAR_KEY = 'car'
@@ -147,12 +148,13 @@ export function TripScreen({ findRoutes, findClimbs, searchElsewhere, loadPlaces
   const picking = top?.kind === 'pick' && !mapFailed ? top.end : null
   /** จุดที่แตะไว้ รอกดยืนยัน */
   const [spot, setSpot] = useState<LngLat | null>(null)
-  const mapOpen = !mapFailed && (picking !== null || (planOpen && stack.some((o) => o.kind === 'map')))
+  const exploring = stack.some((o) => o.kind === 'explore')
+  const mapOpen = !mapFailed && (picking !== null || exploring || (planOpen && stack.some((o) => o.kind === 'map')))
   const mapVisible = wide || mapOpen
   const [mapUsed, setMapUsed] = useState(mapVisible)
   if (mapVisible && !mapUsed) setMapUsed(true)
   const mapOnly = mapOpen && !wide
-  const mapLost = mapFailed && (top?.kind === 'map' || top?.kind === 'pick')
+  const mapLost = mapFailed && (top?.kind === 'map' || top?.kind === 'explore' || top?.kind === 'pick')
   useEffect(() => {
     if (mapLost) close()
   }, [mapLost, close])
@@ -262,6 +264,13 @@ export function TripScreen({ findRoutes, findClimbs, searchElsewhere, loadPlaces
   }
   const others = stack.find((o) => o.kind === 'others')
   const othersOf = others && view?.segments[others.index]
+  /** จุดที่อยู่บนเส้นทางเปิดหน้าที่บอกแบตและเพิ่มเป็นจุดแวะได้ */
+  function openStation(key: string) {
+    const point = planOpen ? view.trip.points.find((p) => p.station.key === key) : undefined
+    const station = stations.find((s) => s.key === key)
+    if (point) open({ kind: 'station', point })
+    else if (station) open({ kind: 'info', station })
+  }
   const nextStep = missing ?? (!car ? 'car' : view ? 'plan' : null)
 
   return (
@@ -281,6 +290,17 @@ export function TripScreen({ findRoutes, findClimbs, searchElsewhere, loadPlaces
                 ใช้จุดนี้
               </button>
             </div>
+          </div>
+        )}
+        {exploring && mapOnly && (
+          <div className="flex items-center gap-3 border-b-3 border-ink bg-surface px-3 py-2.5">
+            <button type="button" onClick={() => closeTo(0)} aria-label="กลับหน้าแรก" className="button-round">
+              <ChevronLeft aria-hidden size={26} />
+            </button>
+            <p className="min-w-0 flex-1 leading-snug font-medium">
+              {`จุดชาร์จ ${stations.length.toLocaleString('th-TH')} จุดที่เรารู้จัก`}
+              <span className="block text-note text-muted">แตะตัวเลขเพื่อซูม แตะหมุดเพื่อดูรายละเอียด</span>
+            </p>
           </div>
         )}
         <main hidden={planOpen || mapOnly} className="scenery flex min-h-full flex-col">
@@ -316,6 +336,12 @@ export function TripScreen({ findRoutes, findClimbs, searchElsewhere, loadPlaces
                 <RoundTripSwitch checked={round} onChange={(checked) => dispatch({ type: 'round', round: checked })} />
                 <CarButton name={car?.name ?? null} onOpen={() => open({ kind: 'car' })} />
               </div>
+              {!wide && !mapFailed && (
+                <button type="button" onClick={() => open({ kind: 'explore' })} className="button-soft">
+                  <MapPinned aria-hidden size={22} className="shrink-0" />
+                  {`ดูจุดชาร์จ ${stations.length.toLocaleString('th-TH')} จุดบนแผนที่`}
+                </button>
+              )}
               {mapNotice}
               {samePlace && <Caution>ต้นทางกับปลายทางเป็นที่เดียวกัน</Caution>}
               {loading && <LookupBusy />}
@@ -420,6 +446,7 @@ export function TripScreen({ findRoutes, findClimbs, searchElsewhere, loadPlaces
             }}
           />
         )}
+        {top?.kind === 'info' && <StationSheet station={top.station} connector={car?.dcConnector ?? null} maxDcKw={car?.maxDcKw ?? null} apps={operatorApps} onClose={close} />}
         {top?.kind === 'about' && <AboutSheet reportUrl={reportUrl} onClose={close} />}
         {othersOf && view && (
           <OthersSheet
@@ -465,6 +492,8 @@ export function TripScreen({ findRoutes, findClimbs, searchElsewhere, loadPlaces
           <ErrorBoundary onError={failMap}>
             <Suspense>
               <TripMap
+                stations={stations}
+                onOpenStation={openStation}
                 styleUrl={mapStyleUrl}
                 ends={ends}
                 track={track}

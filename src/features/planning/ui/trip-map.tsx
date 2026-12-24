@@ -6,12 +6,16 @@ import type { LngLat } from '../../../shared/geo/distance.ts'
 import { boundsOf, pointAtKm, sliceTrack, type Bounds, type Track } from '../../../shared/geo/track.ts'
 import { useProgress } from '../../../shared/ui/use-progress.ts'
 import { useReducedMotion } from '../../../shared/ui/use-media.ts'
+import { brandOf } from '../../stations/domain/brand.ts'
+import type { MapStation } from '../../stations/domain/merge.ts'
+import { pinText } from '../../stations/ui/labels.ts'
+import { PIN_PIXEL_RATIO, pinImageId, pinImages } from '../../stations/ui/pin-image.ts'
 import type { RoutePart, StationDot, StopPin } from '../application/map-view.ts'
 
 const THAILAND: Bounds = [97.3, 5.6, 105.7, 20.5]
 /** MapLibre ใช้ CSS variable ไม่ได้ จึงอ่านค่า token ตอนเปิดแผนที่ */
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(`--color-${name}`).trim()
-const readColors = () => ({ ground: token('ground'), sky: token('sky'), surface: token('surface'), sign: token('sign'), unsure: token('unsure'), caution: token('caution'), control: token('control') })
+const readColors = () => ({ ground: token('ground'), sky: token('sky'), surface: token('surface'), sign: token('sign'), unsure: token('unsure'), caution: token('caution'), control: token('control'), ink: token('ink') })
 /** ตัว build ย้ายไฟล์ของไลบรารี ค่าเริ่มต้นจึงหา worker ไม่เจอ */
 const WORKER_URL = new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).href
 const DRAW_MS = 800
@@ -20,7 +24,13 @@ const ZOOM_MS = 400
 /** เผื่อความสูงหมุดด้านบน และเครดิตกับคำอธิบายสีด้านล่าง */
 const PADDING = { top: 64, left: 40, right: 40, bottom: 112 }
 
+/** หน้าแผนเห็นทั้งเส้นทางก่อน หมุดทุกสถานีจึงขึ้นเมื่อซูมเข้าไปแล้ว */
+const PLAN_PINS_ZOOM = 8
+const CLUSTER_ZOOM = 2
+const STATION_LAYERS = ['station-pins', 'station-clusters']
+
 export type TripMapProps = {
+  stations: readonly MapStation[]
   styleUrl: string
   ends: readonly { name: string; at: LngLat }[]
   track: Track | null
@@ -42,12 +52,13 @@ export type TripMapProps = {
   spot: LngLat | null
   onPick: (at: LngLat) => void
   onOpenStop: (number: number) => void
+  onOpenStation: (key: string) => void
   onFail: () => void
 }
 
 const lines = (parts: LngLat[][]) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'MultiLineString' as const, coordinates: parts.map((l) => l.map((p) => [...p])) } })
 
-export function TripMap({ styleUrl, ends, track, parts, open, pins, dots, planning, routeKey, visible, picking, pickNear, spot, onPick, onOpenStop, onFail }: TripMapProps) {
+export function TripMap({ stations, styleUrl, ends, track, parts, open, pins, dots, planning, routeKey, visible, picking, pickNear, spot, onPick, onOpenStop, onOpenStation, onFail }: TripMapProps) {
   const map = useRef<MapRef>(null)
   /** style พร้อม เริ่มซูมและวาดเส้นได้ ไม่ต้องรอภาพแผนที่ครบ */
   const [ready, setReady] = useState(false)
@@ -66,6 +77,21 @@ export function TripMap({ styleUrl, ends, track, parts, open, pins, dots, planni
     () => ({ type: 'FeatureCollection' as const, features: dots.map(({ at, verified }) => ({ type: 'Feature' as const, properties: { verified }, geometry: { type: 'Point' as const, coordinates: [...at] } })) }),
     [dots],
   )
+
+  const stationData = useMemo(
+    () => ({
+      type: 'FeatureCollection' as const,
+      features: stations.map((s) => ({
+        type: 'Feature' as const,
+        properties: { key: s.key, pin: pinImageId(brandOf(s), s.verified), text: pinText(s) },
+        geometry: { type: 'Point' as const, coordinates: [s.lng, s.lat] },
+      })),
+    }),
+    [stations],
+  )
+  const stationLayer = { minzoom: planning ? PLAN_PINS_ZOOM : 0 }
+  const stationLayout = { visibility: picking ? ('none' as const) : ('visible' as const) }
+  const [pointing, setPointing] = useState(false)
 
   const focus = useMemo(() => {
     if (picking) return (pickNear && boundsOf([pickNear])) ?? THAILAND
@@ -97,12 +123,18 @@ export function TripMap({ styleUrl, ends, track, parts, open, pins, dots, planni
       attributionControl={false}
       dragRotate={false}
       touchPitch={false}
-      cursor={picking ? 'crosshair' : 'grab'}
+      cursor={picking ? 'crosshair' : pointing ? 'pointer' : 'grab'}
+      interactiveLayerIds={STATION_LAYERS}
+      onMouseEnter={() => setPointing(true)}
+      onMouseLeave={() => setPointing(false)}
       onStyleData={({ target }) => {
         if (ready) return
         target.touchZoomRotate.disableRotation()
         if (target.getLayer('background')) target.setPaintProperty('background', 'background-color', color.ground)
         if (target.getLayer('water')) target.setPaintProperty('water', 'fill-color', color.sky)
+        // styledata ยิงซ้ำได้ก่อน ready จะเปลี่ยน
+        const colors = { surface: color.surface, verified: color.sign, unverified: color.unsure }
+        for (const { id, image } of pinImages(colors, getComputedStyle(document.body).fontFamily)) if (!target.hasImage(id)) target.addImage(id, image, { pixelRatio: PIN_PIXEL_RATIO })
         setReady(true)
       }}
       onLoad={() => setLoaded(true)}
@@ -111,11 +143,30 @@ export function TripMap({ styleUrl, ends, track, parts, open, pins, dots, planni
         if (!loaded && !('sourceId' in e)) onFail()
       }}
       onClick={(e) => {
-        if (picking) onPick([e.lngLat.lng, e.lngLat.lat])
+        if (picking) {
+          onPick([e.lngLat.lng, e.lngLat.lat])
+          return
+        }
+        const hit = e.features?.[0]
+        if (hit?.layer.id === 'station-clusters') map.current?.easeTo({ center: e.lngLat, zoom: e.target.getZoom() + CLUSTER_ZOOM, duration: reduced ? 0 : ZOOM_MS })
+        const key: unknown = hit?.properties['key']
+        if (typeof key === 'string') onOpenStation(key)
       }}
     >
       <AttributionControl compact={false} position="bottom-left" />
       {/* ทุกชั้นต้องสร้างพร้อมกันแม้ยังว่าง เพราะชั้นที่สร้างทีหลังจะทับชั้นก่อน */}
+      <Source id="stations" type="geojson" data={stationData} cluster clusterRadius={46} clusterMaxZoom={10}>
+        <Layer id="station-clusters" type="circle" filter={['has', 'point_count']} {...stationLayer} layout={stationLayout} paint={{ 'circle-color': color.surface, 'circle-stroke-color': color.ink, 'circle-stroke-width': 3, 'circle-radius': ['step', ['get', 'point_count'], 16, 20, 20, 100, 25] }} />
+        <Layer id="station-counts" type="symbol" filter={['has', 'point_count']} {...stationLayer} layout={{ ...stationLayout, 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Noto Sans Bold'], 'text-size': 14, 'text-allow-overlap': true }} paint={{ 'text-color': color.ink }} />
+        <Layer
+          id="station-pins"
+          type="symbol"
+          filter={['!', ['has', 'point_count']]}
+          {...stationLayer}
+          layout={{ ...stationLayout, 'icon-image': ['get', 'pin'], 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'text-field': ['get', 'text'], 'text-font': ['Noto Sans Bold'], 'text-size': 13, 'text-anchor': 'top', 'text-offset': [0, 0.2], 'text-optional': true }}
+          paint={{ 'text-color': color.ink, 'text-halo-color': color.surface, 'text-halo-width': 2 }}
+        />
+      </Source>
       <Source id="after" type="geojson" data={drawn.after}>
         <Layer id="after" type="line" paint={{ 'line-color': color.control, 'line-width': 4, 'line-dasharray': [1.5, 1.5] }} />
       </Source>
@@ -162,6 +213,18 @@ export function TripMap({ styleUrl, ends, track, parts, open, pins, dots, planni
             <Car aria-hidden size={18} />
           </span>
         </Marker>
+      )}
+      {!picking && !planning && (
+        <ul aria-label="ขอบหมุด" className="absolute top-2 left-2 rounded-control border-3 border-ink bg-surface px-3 py-1.5 text-note">
+          <li className="flex items-center gap-2">
+            <span aria-hidden className="size-4 rounded border-2 border-sign" />
+            ยืนยันแล้ว
+          </li>
+          <li className="flex items-center gap-2">
+            <span aria-hidden className="size-4 rounded border-2 border-dashed border-unsure" />
+            ยังไม่ยืนยัน
+          </li>
+        </ul>
       )}
       {track && (
         <ul aria-label="สีของเส้นทาง" className="absolute bottom-7 left-2 rounded-control border-3 border-ink bg-surface px-3 py-1.5 text-note">
