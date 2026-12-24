@@ -1,4 +1,4 @@
-{"license":"ODbL 1.0, © OpenStreetMap contributors","sources":[{"name":"OpenStreetMap","license":"ODbL 1.0","url":"https://www.openstreetmap.org/copyright","release":"2026-12-24T09:54:36Z"},{"name":"All the Places","license":"CC0-1.0","url":"https://www.alltheplaces.xyz","release":"2026-12-12-13-32-53"}],"stations":[
+{"license":"ODbL 1.0, © OpenStreetMap contributors","sources":[{"name":"OpenStreetMap","license":"ODbL 1.0","url":"https://www.openstreetmap.org/copyright","release":"2026-12-24T10:14:51Z"},{"name":"All the Places","license":"CC0-1.0","url":"https://www.alltheplaces.xyz","release":"2026-12-12-13-32-53"}],"stations":[
 ["pea-volta-bangchak-chai-badan","gas",true,[["cafe","Inthanin",63,null],["toilet",null,77,null]]],
 ["pea-volta-bueng-sam-phan","office",true,[["convenience","7-Eleven",150,"24/7"]]],
 ["pea-volta-nong-phai","office",true,[]],
@@ -991,6 +991,8 @@
 ["pea-map-15-0915-102-1087","gas",true,[]],
 ["pea-map-15-0074-102-1374",null,false,[["cafe","Café Amazon",11,null]]],
 ["ptt-khaem-son","gas",true,[["cafe","Café Amazon",1,"06:00-19:00"],["toilet",null,10,null],["food",null,35,null],["convenience","7-Eleven",64,null],["food","KFC",72,"09:00-21:00"]]],
+["pea-blue-sky-khao-kho","hotel",true,[]],
+["pea-ev-hub-khao-kho-khaem-son",null,false,[["food","Sweet Home Restaurant",80,null],["cafe","Story Cup, Khao Kho",85,"07:30-18:00"],["cafe",null,111,null],["food","Le Kuad Restaurant",149,null]]],
 ["alltheplaces/ptt_th/13650","gas",true,[["cafe","Café Amazon",0,null],["convenience","7-Eleven",32,null]]],
 ["alltheplaces/ptt_th/13654","gas",true,[["cafe","Café Amazon",0,null],["convenience","7-Eleven",48,null],["toilet",null,107,null]]],
 ["alltheplaces/ptt_th/13660","gas",true,[["cafe","Café Amazon",0,null],["convenience","7-Eleven",66,null],["toilet",null,81,null],["food",null,128,null]]],
