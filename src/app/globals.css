@@ -21,8 +21,6 @@
   --spacing: 4px;
   --font-sans: var(--font-kanit), sans-serif;
   --text-city: min(1.8125rem, 11vw);
-  --text-answer: min(1.6875rem, 11vw);
-  --text-answer--line-height: 1.25;
   --text-city--line-height: 1.2;
   --text-title: min(1.4375rem, 9vw);
   --text-title--line-height: 1.25;
@@ -127,6 +125,7 @@
   .sign {
     --focus: var(--color-surface);
     position: relative;
+    isolation: isolate;
     overflow: hidden;
     border: 3px solid var(--color-surface);
     border-radius: var(--radius-sign);
@@ -156,6 +155,13 @@
   .sign > * {
     position: relative;
     z-index: 1;
+  }
+  /* ป้ายเตือนเหลืองดำแบบทางหลวง = ต้องแวะชาร์จ */
+  .sign-caution {
+    --board: var(--color-caution);
+    --focus: var(--color-ink);
+    border-color: var(--color-ink);
+    color: var(--color-ink);
   }
   /* คานเหล็กกับป้ายที่แขวนอยู่ */
   .gantry {
@@ -344,11 +350,21 @@
   }
 
   /* จอเล็กดูทีละอย่าง: แผงบังแผนที่เต็มจอ หรือเหลือแค่หัวแผงแล้วแผนที่อยู่ข้างล่าง (shell-show-map) */
+  .app {
+    display: flex;
+    flex-direction: column-reverse;
+    height: 100dvh;
+    padding-right: env(safe-area-inset-right);
+    padding-left: env(safe-area-inset-left);
+    background: var(--color-surface);
+  }
   .shell {
     position: relative;
     display: flex;
+    flex: 1;
     flex-direction: column;
-    height: 100dvh;
+    min-width: 0;
+    min-height: 0;
   }
   .shell-panel {
     position: absolute;
@@ -368,29 +384,38 @@
     position: relative;
     inset: auto;
     flex: none;
-    max-height: 60dvh;
+    max-height: 65%;
+  }
+  /* หน้าใกล้ฉัน: แผนที่อยู่บน แถบแบตอยู่ล่าง */
+  .shell-near .shell-panel {
+    order: 1;
   }
 }
 
 /* อยู่นอก layer เพราะต้องชนะ CSS ของ MapLibre */
-.shell-map .maplibregl-map {
+:is(.shell-map, .route-map) .maplibregl-map {
   font: inherit;
 }
-.shell-map .maplibregl-ctrl-attrib {
+:is(.shell-map, .route-map) .maplibregl-ctrl-attrib {
   font-size: 0.75rem;
   line-height: 1.4;
 }
 
 @media (min-width: 1024px) {
+  .app {
+    flex-direction: row;
+  }
   /* แผนที่เปิดไม่ได้ = แผงเต็มจอ */
   .shell:has(> .shell-map) {
     display: grid;
+    grid-template-rows: minmax(0, 1fr);
     grid-template-columns: 420px 1fr;
   }
   .shell:has(> .shell-map) .shell-panel {
     position: relative;
+    order: 0;
     max-height: none;
-    height: 100dvh;
+    height: 100%;
   }
 }
 

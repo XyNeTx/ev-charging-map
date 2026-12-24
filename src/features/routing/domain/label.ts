@@ -20,8 +20,21 @@ export function labelRoutes(routes: readonly RouteOption[], towns: readonly Town
       const gap = Math.min(gapTo(at, ends), ...others.map((o) => gapTo(at, o.geometry)))
       if (gap > APART_KM && gap > (best?.gap ?? 0) && gapTo(at, route.geometry) <= PASSES_KM) best = { name, gap }
     }
-    return best ? `ผ่าน${best.name}` : i === 0 ? 'ทางสั้นที่สุด' : 'อีกทางหนึ่ง'
+    return best ? `ผ่าน${best.name}` : others.length === 0 ? 'เส้นทางเดียวที่พบ' : i === 0 ? 'ทางสั้นที่สุด' : 'อีกทางหนึ่ง'
   })
+}
+
+/** จุดบนเส้นที่ห่างเส้นอื่นที่สุด ใช้วางป้ายชื่อ มีเส้นเดียวใช้กลางทาง */
+export function apartAt({ geometry }: RouteOption, others: readonly RouteOption[]): LngLat {
+  const step = Math.max(1, Math.floor(geometry.length / SAMPLES))
+  const middle = geometry[Math.floor(geometry.length / 2)] ?? [0, 0]
+  let best = { at: middle, gap: 0 }
+  for (let i = 0; i < geometry.length; i += step) {
+    const at = geometry[i] ?? middle
+    const gap = Math.min(...others.map((o) => gapTo(at, o.geometry)))
+    if (others.length > 0 && gap > best.gap) best = { at, gap }
+  }
+  return best.at
 }
 
 /** เส้นทางที่ผ่านใกล้เมืองนั้น โดยไม่บังคับขับเข้ากลางเมือง */

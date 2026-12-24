@@ -8,6 +8,7 @@ import { createTrip, type Stop, type Trip } from '../src/features/planning/domai
 import type { RouteOption } from '../src/features/routing/domain/route.ts'
 import { mergeStations } from '../src/features/stations/domain/merge.ts'
 import type { Station } from '../src/features/stations/domain/schema.ts'
+import { answerText } from '../src/features/planning/ui/trip-answer.tsx'
 import { fallbackText } from '../src/features/planning/ui/point-text.ts'
 import { shortName, staleNote, stationWarnings, usableHeads } from '../src/features/stations/ui/labels.ts'
 import { beside, northRoute, osmStation, reversed, station } from './builders.ts'
@@ -144,6 +145,21 @@ const next = (arrive: number) => ({ point: pointAt(long, 330), driveKm: 60, arri
 const checked = (day: string) => named({ sources: [{ ...station().sources[0]!, checkedAt: `${day}T09:00:00+07:00` }] })
 
 const warn = (chargers: Station['chargers']) => stationWarnings(verified(chargers), 'CCS2')
+
+const said = (t: Trip) => answerText(answerOf(t, autoPlan(t).stops), 'ปลายทาง', t.reservePercent)
+
+describe('ป้ายคำตอบ', () => {
+  test('ไม่ต้องชาร์จกับต้องชาร์จต่างกันทั้งป้ายและข้อความ', () => {
+    expect(said(tripOf(100, []))).toEqual({ title: 'ไปถึงได้เลย', why: null, note: 'ไม่ต้องชาร์จ ถึงปลายทางแบตเหลือ 75%', tone: 'ok' })
+    expect(said(long)).toMatchObject({ title: 'ต้องแวะชาร์จ 3 ครั้ง', why: 'ไม่ชาร์จจะไปได้แค่ราว 400 กม.', tone: 'charge' })
+  })
+  test('ไม่ชาร์จก็ถึงแต่ต่ำกว่าสำรอง และแวะทั้งที่ไม่จำเป็น', () => {
+    const near = tripOf(360, [at(200)])
+    expect(said(near)).toMatchObject({ title: 'ต้องแวะชาร์จ 1 ครั้ง', why: 'ไม่ชาร์จก็ถึง แต่แบตเหลือ 10%' })
+    const extra = tripOf(200, [at(100)])
+    expect(answerText(answerOf(extra, [stop(extra, 100)]), 'ปลายทาง', 15)).toMatchObject({ title: 'แวะชาร์จ 1 ครั้ง', why: 'ไม่ชาร์จก็ถึง แบตเหลือ 50%', tone: 'charge' })
+  })
+})
 
 describe('จุดที่ไม่รู้ชนิดหัว', () => {
   test('ระบบไม่เลือกให้เองและไม่ใช้เป็นจุดสำรอง แต่ผู้ใช้เพิ่มเองได้', () => {

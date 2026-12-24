@@ -27,3 +27,12 @@ export function createLocator(geolocation: () => Pick<Geolocation, 'getCurrentPo
       )
     })
 }
+
+/** ผู้ใช้เคยอนุญาตไว้แล้ว หาตำแหน่งได้โดย browser ไม่ถามอีก บอกไม่ได้ถือว่ายังไม่อนุญาต */
+export async function locationGranted(): Promise<boolean> {
+  try {
+    return (await window.navigator.permissions.query({ name: 'geolocation' })).state === 'granted'
+  } catch {
+    return false
+  }
+}

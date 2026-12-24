@@ -1,3 +1,4 @@
+import { Check, Plug, TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { FetchFailure } from '../../../shared/http/fetch-json.ts'
 import { Caution } from '../../../shared/ui/caution.tsx'
@@ -53,15 +54,48 @@ export function RouteNotices({ routes, offRoad }: NoticesProps): ReactNode {
   return notices.map((notice) => <Caution key={notice}>{notice}</Caution>)
 }
 
-/** mark = ตัวในป้ายขนมเปียกปูน */
-export type AnswerText = { title: string; note: string; tone: 'ok' | 'caution' | 'danger'; mark: string }
+const SIGNS = {
+  /** ไปถึงได้เลย */
+  ok: { board: '', mark: 'bg-surface text-sign', Icon: Check },
+  /** ต้องแวะชาร์จ */
+  charge: { board: 'sign-caution', mark: 'bg-ink text-caution', Icon: Plug },
+  danger: { board: '[--board:var(--color-danger)]', mark: 'bg-surface text-danger', Icon: TriangleAlert },
+}
+
+export type AnswerText = {
+  title: string
+  /** ทำไมต้องชาร์จ */
+  why: string | null
+  note: string
+  tone: keyof typeof SIGNS
+}
+
+export const answerBoard = (tone: AnswerText['tone']) => SIGNS[tone].board
+
+/** ไอคอนในวงกลมหน้าคำตอบ ให้แยกได้โดยไม่ต้องดูสี */
+export function AnswerMark({ tone }: Pick<AnswerText, 'tone'>) {
+  const { mark, Icon } = SIGNS[tone]
+  return (
+    <span aria-hidden className={`grid size-12 shrink-0 place-items-center rounded-full ${mark}`}>
+      <Icon size={28} strokeWidth={3} />
+    </span>
+  )
+}
+
+/** ถ้าไม่ชาร์จเลยจะเป็นยังไง */
+function without({ end, emptyKm }: Extract<Answer, { kind: 'ok' }>['alone']): string {
+  if (emptyKm !== null) return `ไม่ชาร์จจะไปได้แค่ราว ${emptyKm.toFixed(0)} กม.`
+  return `ไม่ชาร์จก็ถึง ${end.status === 'ok' ? '' : 'แต่'}แบตเหลือ ${shownPercent(end.arrive ?? 0)}%`
+}
 
 export function answerText(answer: Answer, end: string, reserve: number): AnswerText {
   if (answer.kind === 'ok') {
     const note = `ถึง${end}แบตเหลือ ${shownPercent(answer.arrive)}%`
-    return answer.stops === 0 ? { title: 'ไม่ต้องแวะชาร์จ', note, tone: 'ok', mark: '✓' } : { title: `แวะชาร์จ ${answer.stops} ครั้ง`, note, tone: 'caution', mark: String(answer.stops) }
+    if (answer.stops === 0) return { title: 'ไปถึงได้เลย', why: null, note: `ไม่ต้องชาร์จ ${note}`, tone: 'ok' }
+    const must = answer.alone.end.status !== 'ok'
+    return { title: `${must ? 'ต้อง' : ''}แวะชาร์จ ${answer.stops} ครั้ง`, why: without(answer.alone), note: `แวะแล้ว${note}`, tone: 'charge' }
   }
-  const bad = { tone: 'danger', mark: '!' } as const
+  const bad = { tone: 'danger', why: null } as const
   if (answer.kind === 'charge-first') return { ...bad, title: 'แบตน้อยเกินไป', note: 'ไปไม่ถึงจุดชาร์จที่เรารู้จัก ชาร์จก่อนออกเดินทาง' }
   if (answer.kind === 'stuck') return { ...bad, title: `ไปได้ถึง กม. ${answer.km.toFixed(0)}`, note: 'หลังจากนี้เราไม่พบจุดชาร์จ อาจมีจุดที่เรายังไม่รู้' }
   return { ...bad, title: 'แบตไม่พอ', note: answer.kind === 'empty' ? `แบตจะหมดราว กม. ${answer.km.toFixed(0)}` : `มีช่วงที่แบตเหลือน้อยกว่า ${reserve}%` }

@@ -125,6 +125,7 @@ describe('ตั้งชื่อเส้นทาง', () => {
     const routes = await routesOf('lopburi-phetchabun')
     expect(new Set(labelRoutes(routes, towns)).size).toBe(2)
     expect(labelRoutes(routes, [])).toEqual(['ทางสั้นที่สุด', 'อีกทางหนึ่ง'])
+    expect(labelRoutes(routes.slice(0, 1), [])).toEqual(['เส้นทางเดียวที่พบ'])
   })
 })
 

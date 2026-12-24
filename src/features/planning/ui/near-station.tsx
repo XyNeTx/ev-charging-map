@@ -44,7 +44,7 @@ export function NearStation({ near, here, car, startPercent, now, findRoutes, fi
       <div className="rounded-[0.875rem] bg-ground p-2.5 text-center">
         <p>มาถึงแบตเหลือ</p>
         <p className={`text-[2.5rem] leading-tight font-bold ${arrive !== null && arrive >= reservePercent ? '' : 'text-danger'}`}>{percentText(arrive)}</p>
-        <p className="font-medium">{driveText({ ...near, km: legs?.[0]?.distanceKm ?? near.km })}</p>
+        <p className="font-medium">{driveText({ ...near, km: legs?.[0]?.distanceKm ?? near.km }, legs === null && near.minutes === null)}</p>
         <output className="block text-note text-muted">{waiting ? 'กำลังรวมทางขึ้นเขา' : `ออกด้วยแบต ${startPercent}% ${climb ? `รวมทางขึ้นเขา ${Math.round(climbM).toLocaleString('th-TH')} ม. แล้ว` : 'คิดบนทางราบ ยังไม่รวมทางขึ้นเขา'}`}</output>
       </div>
     </StationSheet>

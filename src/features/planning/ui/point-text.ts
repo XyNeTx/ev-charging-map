@@ -15,9 +15,9 @@ export const whereText = ({ km, leg, station }: OnRoute, trip: Trip) =>
 
 export const percentText = (arrive: number | null) => (arrive === null || arrive <= 0 ? 'ไปไม่ถึง' : `${shownPercent(arrive)}%`)
 
-/** เช่น "12.4 กม. ขับราว 1 ชม. 5 นาที" minutes = null คือระยะประมาณ */
-export function driveText({ km, minutes }: { km: number; minutes: number | null }): string {
-  if (minutes === null) return `ประมาณ ${km.toFixed(1)} กม.`
+/** เช่น "12.4 กม. ขับราว 1 ชม. 5 นาที" estimated = ระยะมาจากเส้นตรง ไม่ใช่ถนนจริง */
+export function driveText({ km, minutes }: { km: number; minutes: number | null }, estimated: boolean): string {
+  if (minutes === null) return `${estimated ? 'ประมาณ ' : ''}${km.toFixed(1)} กม.`
   const total = Math.max(1, Math.round(minutes))
   const hours = Math.floor(total / 60)
   const rest = total % 60

@@ -45,6 +45,9 @@ export function parseKw(value: string | undefined): number | null {
   return kw > 0 && kw <= 1000 ? kw : null
 }
 
+/** มากกว่านี้มักเป็นกำลัง (kW) ที่ใส่ผิดช่อง เช่น socket:type2_combo=150 */
+const MAX_HEADS = 20
+
 export type Issue = { osmId: string; tag: string; value: string }
 
 function readChargers(tags: Tags, issue: (tag: string, value: string) => void): Charger[] {
@@ -57,7 +60,7 @@ function readChargers(tags: Tags, issue: (tag: string, value: string) => void): 
       issue(tag, value)
       continue
     }
-    const count = /^[1-9]\d{0,2}$/.test(value) && Number(value) <= 200 ? Number(value) : null
+    const count = /^[1-9]\d?$/.test(value) && Number(value) <= MAX_HEADS ? Number(value) : null
     if (count === null && value !== 'yes') issue(tag, value)
     const output = tags[`${tag}:output`]
     const kw = parseKw(output)

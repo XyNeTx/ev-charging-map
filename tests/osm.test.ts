@@ -38,6 +38,11 @@ describe('แปลงข้อมูล OSM', () => {
     expect(stations[0]).toMatchObject({ access: null, chargers: [{ connector: 'CCS2', kw: null, count: null }] })
     expect(issues.map((i) => i.tag).toSorted()).toEqual(['access', 'socket:mystery', 'socket:type2_combo', 'socket:type2_combo:output'])
   })
+  test('จำนวนหัวเกิน 20 น่าจะเป็น kW ที่ใส่ผิดช่อง จึงถือว่าไม่รู้จำนวน', () => {
+    const { stations, issues } = convert([node({ 'socket:type2_combo': '150', 'socket:type2': '20' })])
+    expect(stations[0]?.chargers.map((c) => c.count)).toEqual([null, 20])
+    expect(issues.map((i) => i.value)).toEqual(['150'])
+  })
   test('เรียงตาม osmId และผ่าน schema ของไฟล์', () => {
     const { stations } = convert([node({}, { id: 9 }), node({}, { id: 3 })])
     expect(stations.map((s) => s.osmId)).toEqual(['node/3', 'node/9'])

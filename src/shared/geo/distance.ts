@@ -11,6 +11,20 @@ export function distanceKm(a: LngLat, b: LngLat): number {
   return 2 * EARTH_KM * Math.asin(Math.sqrt(h))
 }
 
+const CIRCLE_POINTS = 72
+
+/** วงกลมรอบจุด เป็นรูปปิด เริ่มที่ทิศใต้ */
+export function circleAround([lng, lat]: LngLat, km: number): LngLat[] {
+  const angle = km / EARTH_KM
+  const y = lat * RAD
+  return Array.from({ length: CIRCLE_POINTS + 1 }, (_, i) => {
+    const turn = Math.PI + ((i % CIRCLE_POINTS) * 2 * Math.PI) / CIRCLE_POINTS
+    const y2 = Math.asin(Math.sin(y) * Math.cos(angle) + Math.cos(y) * Math.sin(angle) * Math.cos(turn))
+    const x2 = lng * RAD + Math.atan2(Math.sin(turn) * Math.sin(angle) * Math.cos(y), Math.cos(angle) - Math.sin(y) * Math.sin(y2))
+    return [x2 / RAD, y2 / RAD] as const
+  })
+}
+
 /** จุดอยู่ในรูปปิดใดรูปหนึ่งหรือไม่ (ray casting) */
 export function insideRings(point: LngLat, rings: readonly (readonly LngLat[])[]): boolean {
   const [x, y] = point

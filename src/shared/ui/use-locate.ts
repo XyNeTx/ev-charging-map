@@ -16,7 +16,7 @@ export function useLocate(locate: Locate, onFound: (located: Located) => void) {
     setState({ status: 'idle' })
   }, [])
   useEffect(() => cancel, [cancel])
-  const start = useCallback(async () => {
+  const run = useCallback(async () => {
     const mine = Symbol('locate')
     current.current = mine
     setState({ status: 'busy' })
@@ -25,5 +25,6 @@ export function useLocate(locate: Locate, onFound: (located: Located) => void) {
     setState(result.status === 'ok' ? { status: 'idle' } : result)
     if (result.status === 'ok') found.current(result.located)
   }, [locate])
-  return { state, start: () => void start(), cancel }
+  const start = useCallback(() => void run(), [run])
+  return { state, start, cancel }
 }

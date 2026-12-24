@@ -14,7 +14,8 @@ export const connectorUnknown = (station: MapStation, connector: Connector | nul
   matchingChargers(station, connector).length === 0 &&
   (station.chargers.length === 0 || station.chargers.some((c) => c.type === 'DC' && c.connector === null))
 
-const isOpen = (station: MapStation) => (!station.verified || station.station.status === 'active') && (station.access === 'public' || station.access === null)
+/** เปิดอยู่ และคนทั่วไปเข้าได้หรือไม่ทราบ */
+export const isOpen = (station: MapStation) => (!station.verified || station.station.status === 'active') && (station.access === 'public' || station.access === null)
 
 /** จุดที่รถใช้ได้: เปิดอยู่ เข้าได้หรือไม่ทราบ และมีหัว DC ตรงกับรถ */
 export const canUse = (station: MapStation, connector: Connector | null) => isOpen(station) && matchingChargers(station, connector).length > 0

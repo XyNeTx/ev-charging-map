@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import type { StationFilter } from '../application/plan-view.ts'
 
 const TOGGLES = [
@@ -9,23 +8,32 @@ const TOGGLES = [
 
 type ToggleProps = { label: string; checked: boolean; onChange: (checked: boolean) => void }
 
+const CHIP = 'button-soft max-w-full shrink-0 cursor-pointer has-checked:bg-caution has-focus-visible:outline-4 has-focus-visible:outline-offset-3'
+
 export const FilterToggle = ({ label, checked, onChange }: ToggleProps) => (
-  <label className="button-soft cursor-pointer has-checked:bg-caution has-disabled:opacity-60 has-focus-visible:outline-4 has-focus-visible:outline-offset-3">
+  <label className={CHIP}>
     <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="sr-only" />
     {label}
   </label>
 )
 
-type Props = { filter: StationFilter; operators: readonly string[]; disabled?: boolean; onChange: (filter: StationFilter) => void; children?: ReactNode }
+/** เลือกได้อันเดียวในกลุ่ม */
+export const FilterChoice = ({ group, label, checked, onChoose }: { group: string; label: string; checked: boolean; onChoose: () => void }) => (
+  <label className={CHIP}>
+    <input type="radio" name={group} checked={checked} onChange={onChoose} className="sr-only" />
+    {label}
+  </label>
+)
 
-export function StationFilters({ filter, operators, disabled = false, onChange, children }: Props) {
+type Props = { filter: StationFilter; operators: readonly string[]; onChange: (filter: StationFilter) => void }
+
+export function StationFilters({ filter, operators, onChange }: Props) {
   return (
-    <fieldset disabled={disabled} className="mt-3 flex min-w-0 flex-wrap gap-2">
+    <fieldset className="mt-3 flex min-w-0 flex-wrap gap-2">
       <legend className="sr-only">กรองจุดชาร์จ</legend>
       {TOGGLES.map(({ key, label }) => (
         <FilterToggle key={key} label={label} checked={filter[key]} onChange={(checked) => onChange({ ...filter, [key]: checked })} />
       ))}
-      {children}
       {operators.length > 1 && (
         <select aria-label="ผู้ให้บริการ" value={filter.operator ?? ''} onChange={(e) => onChange({ ...filter, operator: e.target.value === '' ? null : e.target.value })} className="button-soft max-w-full min-w-0">
           <option value="">ผู้ให้บริการทั้งหมด</option>

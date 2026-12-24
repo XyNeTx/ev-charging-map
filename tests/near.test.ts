@@ -1,12 +1,11 @@
 import { describe, expect, test, vi } from 'vitest'
-import { createNearFinder, nearestStations, operatorsNear } from '../src/features/planning/application/near.ts'
-import { NO_FILTER } from '../src/features/planning/application/plan-view.ts'
+import { createNearFinder, nearestStations, reachFrom } from '../src/features/planning/application/near.ts'
 import { driveText } from '../src/features/planning/ui/point-text.ts'
 import { sampleRoute } from '../src/features/routing/domain/elevation.ts'
 import { createDistanceFinder, createRouteFinder } from '../src/features/routing/infrastructure/osrm.ts'
 import { mergeStations } from '../src/features/stations/domain/merge.ts'
 import type { Station } from '../src/features/stations/domain/schema.ts'
-import type { LngLat } from '../src/shared/geo/distance.ts'
+import { circleAround, distanceKm, type LngLat } from '../src/shared/geo/distance.ts'
 import { createThrottle } from '../src/shared/http/throttle.ts'
 import { beside, northRoute, station } from './builders.ts'
 
@@ -18,18 +17,29 @@ const reply = (body: unknown, status = 200) => vi.fn<typeof fetch>(async () => R
 const baseUrl = 'https://osrm.test'
 
 describe('คัดจุดใกล้ฉัน', () => {
-  const list = merged(at(30), at(10), at(20, { chargers: [] }), at(5, { access: 'restricted' }), at(40, { operator: 'EA' }))
-  test('ใกล้สุดก่อน เฉพาะจุดที่รถใช้ได้ และรวมจุดที่ไม่รู้หัวเมื่อขอ', () => {
-    expect(keys(nearestStations(list, HERE, 'CCS2', NO_FILTER, false))).toEqual(['k10', 'k30', 'k40'])
-    expect(keys(nearestStations(list, HERE, 'CCS2', NO_FILTER, true))).toEqual(['k10', 'k20', 'k30', 'k40'])
+  test('ใกล้สุดก่อน ไม่เกิน 15 จุด', () => {
+    expect(keys(nearestStations(merged(at(30), at(10), at(40)), HERE))).toEqual(['k10', 'k30', 'k40'])
+    expect(nearestStations(merged(...Array.from({ length: 20 }, (_, i) => at(i + 1))), HERE)).toHaveLength(15)
   })
-  test('กรองก่อนแล้วค่อยตัดเหลือ 15 จุด', () => {
-    const many = merged(...Array.from({ length: 20 }, (_, i) => at(i + 1)), at(50, { operator: 'EA' }))
-    expect(nearestStations(many, HERE, 'CCS2', NO_FILTER, false)).toHaveLength(15)
-    expect(keys(nearestStations(many, HERE, 'CCS2', { ...NO_FILTER, operator: 'EA' }, false))).toEqual(['k50'])
+})
+
+describe('แบตไปได้ถึงไหน', () => {
+  const battery = { startPercent: 35, reservePercent: 15, kmPerPercent: 4 }
+  const list = merged(at(10), at(60), at(61, { chargers: [] }), at(63))
+  test('ระยะขับ 80 กม. เท่ากับเส้นตรงราว 61.5 กม. และนับเฉพาะจุดในนั้น', () => {
+    const reach = reachFrom(HERE, list, 'CCS2', battery)
+    expect(reach).toMatchObject({ at: HERE, km: 80, usable: 2 })
+    expect(keys(reach.inside)).toEqual(['k10', 'k60', 'k61'])
+    expect(reach.radiusKm).toBeCloseTo(61.5, 1)
   })
-  test('ผู้ให้บริการให้เลือกเฉพาะเจ้าที่อยู่ในระยะ 100 กม.', () => {
-    expect(operatorsNear(merged(at(10, { operator: 'ก' }), at(20, { operator: 'ก' }), at(150, { operator: 'ข' })), HERE, 'CCS2', false)).toEqual(['ก'])
+  test('แบตเหลือไม่เกินที่อยากเผื่อไว้ ไปไหนไม่ได้โดยไม่ต่ำกว่านั้น', () => {
+    expect(reachFrom(HERE, list, 'CCS2', { ...battery, startPercent: 12 })).toMatchObject({ km: 0, radiusKm: 0, inside: [] })
+  })
+  test('วงบนแผนที่ห่างจากจุดกลางเท่ากันทุกทิศ เริ่มที่ทิศใต้ และปิดรูป', () => {
+    const ring = circleAround(HERE, 62)
+    expect(Math.max(...ring.map((p) => Math.abs(distanceKm(HERE, p) - 62)))).toBeLessThan(0.01)
+    expect(ring[0]).toEqual(ring.at(-1))
+    expect(ring[0]![1]).toBeLessThan(HERE[1])
   })
 })
 
@@ -92,7 +102,8 @@ describe('ระยะขับจริง', () => {
 })
 
 test('ข้อความระยะและเวลา', () => {
-  expect([{ km: 12.44, minutes: 18.4 }, { km: 80, minutes: 60 }, { km: 90, minutes: 65 }, { km: 0.2, minutes: 0.1 }, { km: 5.5, minutes: null }].map(driveText)).toEqual(['12.4 กม. ขับราว 18 นาที', '80.0 กม. ขับราว 1 ชม.', '90.0 กม. ขับราว 1 ชม. 5 นาที', '0.2 กม. ขับราว 1 นาที', 'ประมาณ 5.5 กม.'])
+  expect([{ km: 12.44, minutes: 18.4 }, { km: 80, minutes: 60 }, { km: 90, minutes: 65 }, { km: 0.2, minutes: 0.1 }, { km: 5.5, minutes: null }].map((d) => driveText(d, d.minutes === null))).toEqual(['12.4 กม. ขับราว 18 นาที', '80.0 กม. ขับราว 1 ชม.', '90.0 กม. ขับราว 1 ชม. 5 นาที', '0.2 กม. ขับราว 1 นาที', 'ประมาณ 5.5 กม.'])
+  expect(driveText({ km: 5.5, minutes: null }, false)).toBe('5.5 กม.')
 })
 
 test('ความสูงของจุดใกล้ฉันไม่เกิน 100 พิกัด', () => {

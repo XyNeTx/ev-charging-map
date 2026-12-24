@@ -26,7 +26,7 @@ export function Sheet({ title, tone = 'sign', onClose, children }: Props) {
         e.preventDefault()
         onClose()
       }}
-      className="sheet fixed inset-x-0 top-auto bottom-0 mx-auto flex h-[92dvh] max-h-none w-full max-w-[37.5rem] flex-col overflow-hidden rounded-t-panel bg-surface text-ink lg:mx-0 lg:max-w-[420px]"
+      className="sheet fixed inset-x-0 top-auto bottom-0 mx-auto flex h-[92dvh] max-h-none w-full max-w-[37.5rem] flex-col overflow-hidden rounded-t-panel bg-surface text-ink lg:mr-0 lg:ml-26 lg:max-w-[420px]"
     >
       <header className={`flex items-center justify-between gap-3 py-3 pr-3 pl-5 text-surface [--focus:var(--color-surface)] ${tone === 'info' ? 'bg-info' : 'bg-sign'}`}>
         <h2 id={titleId} className="text-title font-semibold">
