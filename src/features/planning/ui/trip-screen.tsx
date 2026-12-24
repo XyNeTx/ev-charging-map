@@ -31,7 +31,7 @@ import { CarSheet } from './car-sheet.tsx'
 import { ChangeSheet } from './change-sheet.tsx'
 import { PlanScreen } from './plan-screen.tsx'
 import { StopSheet } from './stop-sheet.tsx'
-import { answerText, Credits, LookupBusy, LookupFailed, RouteNotices, UnverifiedNotice } from './trip-answer.tsx'
+import { answerText, Credits, LookupBusy, LookupFailed, RouteNotices, StaleNotice, UnverifiedNotice } from './trip-answer.tsx'
 import { CarButton, PlaceField, RoundTripSwitch, RouteChoice, StartPercentSlider } from './trip-fields.tsx'
 import { UndoToast } from './undo-toast.tsx'
 import { usePlan } from './use-plan.ts'
@@ -178,9 +178,8 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
   const mapParts = useMemo(() => {
     if (!track) return []
     if (!view) return [{ kind: 'route' as const, fromKm: 0, toKm: track.totalKm }]
-    // หน้าแรกแสดงว่าแบตที่ออกไปได้ถึงไหนก่อนชาร์จ หน้าแผนแสดงตามจุดแวะ
-    return planOpen ? routeParts(view.trip, view.stops, view.answer.kind === 'stuck') : routeParts(view.trip, [], false)
-  }, [track, view, planOpen])
+    return routeParts(view.trip, view.stops, view.answer.kind === 'stuck' || view.answer.kind === 'charge-first')
+  }, [track, view])
   const pins = useMemo(() => (planOpen ? stopPins(view.stops) : []), [planOpen, view])
   const dots = useMemo(() => (planOpen ? stationDots(view.trip, view.stops) : []), [planOpen, view])
   const openLeg = planOpen && expanded !== null && expanded <= view.stops.length ? { fromKm: view.stops[expanded - 1]?.point.km ?? 0, toKm: view.stops[expanded]?.point.km ?? view.trip.totalKm } : null
@@ -312,6 +311,7 @@ export function TripScreen({ findRoutes, searchElsewhere, loadPlaces, stations, 
               <>
                 {mapNotice}
                 <UnverifiedNotice stops={view.stops} />
+                <StaleNotice stops={view.stops} now={now} />
                 {notices}
               </>
             }

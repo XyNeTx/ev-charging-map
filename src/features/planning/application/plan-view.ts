@@ -3,6 +3,7 @@ import { canUse, matchingChargers } from '../../stations/domain/usable.ts'
 import type { MapStation } from '../../stations/domain/merge.ts'
 import type { OnRoute } from '../domain/along.ts'
 import { batteryStatus, detourKm, drivenKm } from '../domain/battery.ts'
+import { autoPlan } from '../domain/auto-plan.ts'
 import { longGaps, type Gap } from '../domain/gaps.ts'
 import { arrive, evaluate, walk, type Stop, type Trip } from '../domain/trip.ts'
 import { replanRest } from './plan-edit.ts'
@@ -13,6 +14,8 @@ export type Answer =
   | { kind: 'empty'; km: number }
   /** ต่ำกว่าแบตสำรอง จัดจุดที่เหลือใหม่ช่วยได้ */
   | { kind: 'low' }
+  /** แบตตอนออกไม่พอไปถึงจุดชาร์จใดเลย แต่ถ้าชาร์จก่อนออกจะไปได้ */
+  | { kind: 'charge-first' }
   /** ไม่พบจุดที่ไปต่อได้ */
   | { kind: 'stuck'; km: number }
 
@@ -21,7 +24,10 @@ export function answerOf(trip: Trip, stops: readonly Stop[]): Answer {
   const { end, emptyKm, stops: arrivals } = evaluate(trip, stops)
   if (end.arrive !== null && end.status === 'ok' && arrivals.every((s) => s.status === 'ok')) return { kind: 'ok', stops: stops.length, arrive: end.arrive }
   const rest = replanRest(trip, stops)
-  if (!rest.helps) return { kind: 'stuck', km: rest.reachKm }
+  if (!rest.helps) {
+    const full = stops.length === 0 ? autoPlan({ ...trip, startPercent: 100 }) : null
+    return full && (full.complete || full.stops.length > 0) ? { kind: 'charge-first' } : { kind: 'stuck', km: rest.reachKm }
+  }
   return emptyKm === null ? { kind: 'low' } : { kind: 'empty', km: emptyKm }
 }
 

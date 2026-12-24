@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { FetchFailure } from '../../../shared/http/fetch-json.ts'
 import { Caution } from '../../../shared/ui/caution.tsx'
+import { staleNote } from '../../stations/ui/labels.ts'
 import type { RouteOption } from '../../routing/domain/route.ts'
 import type { Answer } from '../application/plan-view.ts'
 import { shownPercent } from '../domain/battery.ts'
@@ -60,6 +61,7 @@ export function answerText(answer: Answer, end: string, reserve: number): Answer
     return answer.stops === 0 ? { title: 'ไม่ต้องแวะชาร์จ', note, tone: 'ok', mark: '✓' } : { title: `แวะชาร์จ ${answer.stops} ครั้ง`, note, tone: 'caution', mark: String(answer.stops) }
   }
   const bad = { tone: 'danger', mark: '!' } as const
+  if (answer.kind === 'charge-first') return { ...bad, title: 'แบตน้อยเกินไป', note: 'ไปไม่ถึงจุดชาร์จที่เรารู้จัก ชาร์จก่อนออกเดินทาง' }
   if (answer.kind === 'stuck') return { ...bad, title: `ไปได้ถึง กม. ${answer.km.toFixed(0)}`, note: 'หลังจากนี้เราไม่พบจุดชาร์จ อาจมีจุดที่เรายังไม่รู้' }
   return { ...bad, title: 'แบตไม่พอ', note: answer.kind === 'empty' ? `แบตจะหมดราว กม. ${answer.km.toFixed(0)}` : `มีช่วงที่แบตเหลือน้อยกว่า ${reserve}%` }
 }
@@ -69,6 +71,15 @@ export function UnverifiedNotice({ stops }: { stops: readonly Stop[] }) {
   const count = stops.filter((s) => !s.point.station.verified).length
   if (count === 0) return null
   return <Caution>{`มี ${count} จุดที่ยังไม่ยืนยัน เช็กในแอปผู้ให้บริการก่อนออก`}</Caution>
+}
+
+/** ข้อมูลที่เก่าไม่ใช่ความเสี่ยงเฉพาะจุด จึงไม่ใช้สีเตือน */
+export function StaleNotice({ stops, now }: { stops: readonly Stop[]; now: Date }) {
+  const note = staleNote(
+    stops.map((s) => s.point.station),
+    now,
+  )
+  return note && <p className="rounded-control bg-surface px-3 py-2 text-note">{note}</p>
 }
 
 export function Credits({ battery }: { battery: boolean }) {

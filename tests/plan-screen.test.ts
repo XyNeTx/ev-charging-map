@@ -7,7 +7,8 @@ import { createTrip, type Stop, type Trip } from '../src/features/planning/domai
 import type { RouteOption } from '../src/features/routing/domain/route.ts'
 import { mergeStations } from '../src/features/stations/domain/merge.ts'
 import type { Station } from '../src/features/stations/domain/schema.ts'
-import { shortName, usableHeads } from '../src/features/stations/ui/labels.ts'
+import { fallbackText } from '../src/features/planning/ui/point-text.ts'
+import { shortName, staleNote, stationWarnings, usableHeads } from '../src/features/stations/ui/labels.ts'
 import { beside, northRoute, osmStation, reversed, station } from './builders.ts'
 
 const NOW = new Date('2026-12-23T12:00:00+07:00')
@@ -77,6 +78,14 @@ describe('คำตอบบนสุดของแผน', () => {
   })
 })
 
+const empty = (startPercent: number, stations: Station[]) => answerOf(tripOf(700, stations, { startPercent }), [])
+
+test('แบตตอนออกไม่พอถึงจุดแรก บอกให้ชาร์จก่อน แต่ถ้าเต็มแล้วก็ไปไม่ถึงให้บอกว่าไม่พบจุด', () => {
+  expect(empty(20, [at(300)])).toEqual({ kind: 'charge-first' })
+  expect(empty(20, [at(500)])).toMatchObject({ kind: 'stuck' })
+  expect(empty(100, [])).toMatchObject({ kind: 'stuck' })
+})
+
 describe('ช่วงระหว่างจุดแวะ', () => {
   test('ระยะ จุดระหว่างทาง และช่วงที่ไม่พบจุด', () => {
     const t = tripOf(400, [at(100), at(300), at(350)])
@@ -124,7 +133,22 @@ describe('filter ในหน้าเปลี่ยนจุด', () => {
 
 const named = (over: Partial<Station>) => mergeStations([station(over)], [], new Set())[0]!
 
+const next = (arrive: number) => ({ point: pointAt(long, 330), driveKm: 60, arrive })
+
+const checked = (day: string) => named({ sources: [{ ...station().sources[0]!, checkedAt: `${day}T09:00:00+07:00` }] })
+
 describe('ข้อความของจุดชาร์จ', () => {
+  test('จุดที่ไปต่อเมื่อชาร์จไม่ได้ ต่ำกว่าแบตสำรองหรือไม่พบจุดถือว่าเสี่ยง', () => {
+    expect([15, 14.9, -1].map((a) => fallbackText(next(a), 15).risky)).toEqual([false, true, true])
+    expect(fallbackText(next(1.4), 15).text).toContain('แบตจะเหลือ 1%')
+    expect(fallbackText(null, 15).risky).toBe(true)
+  })
+  test('ข้อมูลเก่าบอกรวมครั้งเดียวพร้อมวันที่เก่าสุด ไม่นับเป็นคำเตือนของจุด', () => {
+    const old = checked('2024-05-31')
+    expect(staleNote([checked('2026-12-01'), checked('2025-01-02'), old], NOW)).toContain('31 พ.ค. 2024')
+    expect(staleNote([checked('2026-12-01')], NOW)).toBeNull()
+    expect(stationWarnings(old, 'CCS2')).toEqual([])
+  })
   test('ตัดชื่อผู้ให้บริการที่นำหน้า', () => {
     expect(shortName(named({ name: 'PEA VOLTA ตาก', operator: 'PEA VOLTA' }))).toBe('ตาก')
     expect(shortName(named({ name: 'PEA VOLTAตาก', operator: 'PEA VOLTA' }))).toBe('PEA VOLTAตาก')
