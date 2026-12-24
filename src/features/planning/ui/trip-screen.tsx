@@ -26,6 +26,7 @@ import type { FindNear, Near } from '../application/near.ts'
 import { routeParts, stationDots, stopPins } from '../application/map-view.ts'
 import { answerOf, segmentsOf, type Segment } from '../application/plan-view.ts'
 import type { FindClimbs } from '../application/route-climbs.ts'
+import { compareRoutes, type RouteView } from '../application/route-compare.ts'
 import { emptyTripForm, isGps, isSamePlace, storableForm, tripFormReducer, tripFormSchema } from '../application/trip-form.ts'
 import type { OnRoute } from '../domain/along.ts'
 import { autoPlan } from '../domain/auto-plan.ts'
@@ -40,9 +41,10 @@ import { NearStation } from './near-station.tsx'
 import { OthersSheet } from './others-sheet.tsx'
 import { PlanScreen } from './plan-screen.tsx'
 import { ReplanSheet, type ReplanAsk } from './replan-sheet.tsx'
+import { RouteChoice } from './route-choice.tsx'
 import { StopSheet } from './stop-sheet.tsx'
 import { answerBoard, AnswerMark, answerText, ClimbNotice, Credits, LookupBusy, LookupFailed, RouteNotices, StaleNotice, UnverifiedNotice } from './trip-answer.tsx'
-import { CarButton, PlaceField, RoundTripSwitch, RouteChoice, StartPercentSlider } from './trip-fields.tsx'
+import { CarButton, PlaceField, RoundTripSwitch, StartPercentSlider } from './trip-fields.tsx'
 import { UndoToast } from './undo-toast.tsx'
 import { useClimbs } from './use-climbs.ts'
 import { usePlan } from './use-plan.ts'
@@ -105,9 +107,10 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
   const inbound = useRoutes(findRoutes, round && go ? to : null, from, attempt)
   const back = useMemo(() => (go && inbound.status === 'ok' ? (similarRoute(inbound.routes, go) ?? null) : null), [go, inbound])
 
-  const twoRoutes = options !== null && options.length > 1
+  const found = options !== null
+  const twoRoutes = found && options.length > 1
   useEffect(() => {
-    if (!twoRoutes) return undefined
+    if (!found) return undefined
     let left = false
     // โหลดไม่ได้ก็ใช้ชื่อสำรองของ labelRoutes
     loadPlaces().then(
@@ -117,8 +120,12 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
     return () => {
       left = true
     }
-  }, [twoRoutes, loadPlaces])
+  }, [found, loadPlaces])
   const labels = useMemo(() => (options ? labelRoutes(options, towns) : []), [options, towns])
+
+  const views = useMemo(() => (options ? compareRoutes(options, labels, stations, car && { dcConnector: car.dcConnector, kmPerPercent: car.kmPerPercent, reservePercent: car.reservePercent, now }) : []), [options, labels, stations, car, now])
+  const routeAt = options && go ? options.indexOf(go) : 0
+  const chooseRoute = (routeIndex: number) => dispatch({ type: 'route', routeIndex })
 
   const legs = useMemo(() => (go && !round ? [go] : go && back ? [go, back] : null), [go, back, round])
   // แยกจากการลากแบต เพราะหาจุดตามเส้นทางช้ากว่าจัดแผนมาก
@@ -404,9 +411,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
               {loading && <LookupBusy />}
               {broken?.status === 'failed' && <LookupFailed failure={broken.failure} onRetry={() => setAttempt(attempt + 1)} />}
               {(broken?.status === 'no-route' || broken?.status === 'too-far-from-road') && <Caution alert>{`ไม่มีเส้นทางขับรถ${broken === outbound ? `ไป${names.to}` : `กลับ${names.from}`}`}</Caution>}
-              {options && twoRoutes && (
-                <RouteChoice options={options.map((r, i) => ({ label: labels[i] ?? '', km: r.distanceKm }))} selected={options.findIndex((r) => r === go)} onSelect={(routeIndex) => dispatch({ type: 'route', routeIndex })} />
-              )}
+              {views.length > 0 && <RouteChoice routes={views} selected={routeAt} ends={ends} mapStyleUrl={wide || mapFailed ? null : mapStyleUrl} onSelect={chooseRoute} />}
               {legs && (
                 <>
                   {notices}
@@ -587,6 +592,9 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
                 lookAt={nearOpen ? (here?.at ?? null) : null}
                 me={me}
                 track={track}
+                choices={planOpen || exploring || nearOpen ? NO_ROUTES : views}
+                chosen={routeAt}
+                onChoose={chooseRoute}
                 parts={mapParts}
                 open={openLeg}
                 pins={pins}
@@ -612,6 +620,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
   )
 }
 
+const NO_ROUTES: readonly RouteView[] = []
 const missBy = (accuracyM: number) => `คลาดราว ${Math.ceil(accuracyM)} ม.`
 
 const totalKm = (legs: readonly RouteOption[]) => legs.reduce((sum, l) => sum + l.distanceKm, 0).toFixed(0)

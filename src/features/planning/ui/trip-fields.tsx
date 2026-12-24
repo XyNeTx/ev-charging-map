@@ -92,22 +92,3 @@ export function CarButton({ name, onOpen }: { name: string | null; onOpen: () =>
     </button>
   )
 }
-
-type RouteChoiceProps = { options: readonly { label: string; km: number }[]; selected: number; onSelect: (index: number) => void }
-
-export function RouteChoice({ options, selected, onSelect }: RouteChoiceProps) {
-  return (
-    <fieldset>
-      <legend className="mb-2 text-lead font-semibold">ไปทางไหน</legend>
-      <div className="grid grid-cols-2 gap-2.5">
-        {options.map(({ label, km }, i) => (
-          <label key={label} className="flex min-h-15 cursor-pointer flex-col justify-center rounded-control bg-ground px-3 py-2 leading-snug has-checked:bg-sign has-checked:text-surface has-focus-visible:outline-4 has-focus-visible:outline-offset-3 has-focus-visible:outline-ink">
-            <input type="radio" name="route" checked={i === selected} onChange={() => onSelect(i)} className="sr-only" />
-            <span className="font-semibold">{label}</span>
-            <span>{km.toFixed(0)} กม.</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  )
-}

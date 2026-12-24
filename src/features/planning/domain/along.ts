@@ -67,15 +67,31 @@ function sideOf(station: MapStation, { km, offKm, left }: Nearest, legKm: number
   return left ? 'same' : 'opposite'
 }
 
+type Hit = Nearest & { station: MapStation }
+
+/** หาจุดตามเส้นทางไกลช้า และเส้นเดิมถูกถามซ้ำทั้งตอนเทียบเส้นทางและตอนจัดแผน */
+const known = new WeakMap<RouteOption, { stations: readonly MapStation[]; hits: Hit[] }>()
+
+function hitsOn(route: RouteOption, stations: readonly MapStation[]): Hit[] {
+  const before = known.get(route)
+  if (before?.stations === stations) return before.hits
+  const chunks = toChunks(route.geometry)
+  const hits = stations.flatMap((station) => {
+    const hit = nearest([station.lng, station.lat], chunks)
+    return hit ? [{ ...hit, station }] : []
+  })
+  known.set(route, { stations, hits })
+  return hits
+}
+
 /** จุดชาร์จที่ห่างเส้นทางไม่เกิน 10 กม. เรียงตามลำดับที่ขับผ่าน จุดเดียวอยู่ได้ทั้งสองขา */
 export function stationsAlong(legs: readonly RouteOption[], stations: readonly MapStation[]): OnRoute[] {
   const found: OnRoute[] = []
   let legStart = 0
   for (const [leg, route] of legs.entries()) {
-    const chunks = toChunks(route.geometry)
-    for (const station of stations) {
-      const hit = nearest([station.lng, station.lat], chunks)
-      if (hit) found.push({ station, leg, km: legStart + hit.km, offKm: hit.offKm, backup: hit.offKm > NORMAL_OFF_KM, side: sideOf(station, hit, route.distanceKm) })
+    for (const hit of hitsOn(route, stations)) {
+      const { station } = hit
+      found.push({ station, leg, km: legStart + hit.km, offKm: hit.offKm, backup: hit.offKm > NORMAL_OFF_KM, side: sideOf(station, hit, route.distanceKm) })
     }
     legStart += route.distanceKm
   }
