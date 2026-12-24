@@ -33,6 +33,9 @@ const OWN_SITES: Readonly<Record<string, { publisher: string; url: string }>> = 
   shell: { publisher: 'Shell ผ่าน All the Places', url: 'https://www.shell.co.th' },
 }
 
+/** เว็บของเจ้าของลงพิกัดไม่ตรงกับที่อยู่ ห้ามแก้ไฟล์ด้วยมือ จึงเตือนแทน */
+const WRONG_PLACE: ReadonlySet<string> = new Set(['alltheplaces/ptt_th/15297'])
+
 /** null = ไม่ใช่รายชื่อจากเว็บของเจ้าของ */
 function fromOwnSite({ id, name, operator, placeName, lat, lng, updatedAt }: OpenStation): Station | null {
   const [source, chain = ''] = id.split('/')
@@ -88,10 +91,21 @@ function sameVenue(a: Spot, b: Spot): boolean {
 
 /** เว็บของปั๊มไม่บอกชนิดหัว ถ้ามีคนลงไว้ใน OSM ใช้ของ OSM แต่ต้องบอกว่ายังไม่ยืนยัน */
 function withOsmHeads(own: Station, found: OsmStation | undefined): { station: Station; caution: string | null } {
+  if (WRONG_PLACE.has(own.id)) return { station: own, caution: 'ตำแหน่งบนแผนที่ไม่ตรงกับที่อยู่ของปั๊ม เช็กที่อยู่ก่อนไป' }
   if (!found) return { station: own, caution: null }
   const { osmId, chargers, osmEditedAt } = found
   const source = { url: `https://www.openstreetmap.org/${osmId}`, publisher: 'OpenStreetMap contributors', license: 'ODbL 1.0', supports: ['chargers' as const], checkedAt: osmEditedAt ?? new Date(0).toISOString() }
   return { station: { ...own, osmId, chargers, note: 'เว็บของปั๊มบอกว่ามีที่ชาร์จ ส่วนหัวชาร์จมาจาก OpenStreetMap', sources: [...own.sources, source] }, caution: 'หัวชาร์จมาจาก OpenStreetMap ยังไม่ยืนยัน เช็กในแอปก่อนไป' }
+}
+
+/** ติดกันแค่นี้น่าจะเป็นหัวเดียวกัน */
+const SAME_HEADS_KM = 0.05
+
+/** จุดจากแหล่งอื่นที่น่าจะเป็นของ Tesla ซึ่งเว็บ Tesla บอกว่าใช้ได้เฉพาะรถ Tesla */
+function teslaDoubt(s: Spot, stations: readonly Station[]): string | null {
+  if (brandOf(s) === 'tesla') return /destination/i.test(s.name ?? '') ? null : 'Supercharger ในไทยที่เราตรวจได้ใช้ได้เฉพาะรถ Tesla เช็กก่อนไป'
+  const beside = unknownOperator(s) && stations.some((t) => t.access === 'restricted' && brandOf(t) === 'tesla' && within(s, t, SAME_HEADS_KM))
+  return beside ? 'อยู่ติดที่ชาร์จเฉพาะรถ Tesla น่าจะเป็นหัวเดียวกัน' : null
 }
 
 /** จุดใน OSM ที่ตรวจแล้วว่าไม่มีจริง */
@@ -124,10 +138,13 @@ export function mergeStations(stations: readonly Station[], osm: readonly OsmSta
       const { station, caution } = withOsmHeads(o, heads.get(o.id))
       return { ...shared(station), ...UNKNOWN_PLACE, caution, verified: true, key: o.id, name: o.name, station }
     }),
-    ...mapped.map((o): MapStation => ({ ...shared({ ...o, placeName: null }), ...UNKNOWN_PLACE, caution: null, verified: false, key: o.osmId, name: o.name, from: 'osm', editedAt: o.osmEditedAt })),
+    ...mapped.map((o): MapStation => {
+      const caution = teslaDoubt(o, stations)
+      return { ...shared({ ...o, access: caution === null ? o.access : null, placeName: null }), ...UNKNOWN_PLACE, caution, verified: false, key: o.osmId, name: o.name, from: 'osm', editedAt: o.osmEditedAt }
+    }),
     ...added.flatMap((o): MapStation[] => {
       if (o.source === 'alltheplaces') return []
-      return [{ ...shared({ ...o, access: null, chargers: [], openHours: null }), ...UNKNOWN_PLACE, caution: null, verified: false, key: o.id, name: o.name, from: o.source, editedAt: o.updatedAt }]
+      return [{ ...shared({ ...o, access: null, chargers: [], openHours: null }), ...UNKNOWN_PLACE, caution: teslaDoubt(o, stations), verified: false, key: o.id, name: o.name, from: o.source, editedAt: o.updatedAt }]
     }),
   ]
 }

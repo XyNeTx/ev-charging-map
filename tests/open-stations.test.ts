@@ -3,7 +3,7 @@ import boundary from '../data/thailand-boundary.json'
 import { brandOf } from '../src/features/stations/domain/brand.ts'
 import { mergeStations } from '../src/features/stations/domain/merge.ts'
 import { canUse } from '../src/features/stations/domain/usable.ts'
-import type { OpenStation, Station } from '../src/features/stations/domain/schema.ts'
+import type { OpenStation, OsmStation, Station } from '../src/features/stations/domain/schema.ts'
 import { CHAINS, convertPlaces, placesSchema } from '../src/features/stations/infrastructure/all-the-places.ts'
 import { dataDate, describeChargers, forCar, hoursText, pinText, stationWarnings, usableHeads } from '../src/features/stations/ui/labels.ts'
 import { boundarySchema } from '../src/shared/geo/boundary.ts'
@@ -68,6 +68,17 @@ describe('รวมชุดข้อมูลสถานที่แบบเ�
   })
   test('ปั๊มขาเข้ากับขาออกของเจ้าเดียวกันเป็นคนละจุด', () => {
     expect(keys([], [], none, [open(), open({ id: 'alltheplaces/ptt_th/2', ...near })])).toEqual(['alltheplaces/ptt_th/1', 'alltheplaces/ptt_th/2'])
+  })
+  test('หมุดไม่มีเจ้าของที่ติดกับ Tesla และ Supercharger ที่ยังไม่ตรวจ ต้องเตือนและไม่บอกว่าเปิดให้คนทั่วไป', () => {
+    const tesla = station({ id: 'tesla-a', operator: 'Tesla', access: 'restricted', ...beside(10) })
+    const bare = osmStation({ operator: null, chargers: [], ...beside(10.02) })
+    const [, pin] = mergeStations([tesla], [bare], none)
+    expect(pin).toMatchObject({ access: null, caution: 'อยู่ติดที่ชาร์จเฉพาะรถ Tesla น่าจะเป็นหัวเดียวกัน' })
+    const cautionOf = (o: OsmStation) => mergeStations([tesla], [o], none)[1]?.caution
+    expect(cautionOf({ ...bare, ...beside(10.2) })).toBeNull()
+    expect(cautionOf({ ...bare, operator: 'PTT' })).toBeNull()
+    expect(cautionOf({ ...bare, name: 'Tesla Supercharger', ...beside(20) })).toContain('เฉพาะรถ Tesla')
+    expect(cautionOf({ ...bare, name: 'Tesla Destination Charger', ...beside(20) })).toBeNull()
   })
   test('รายชื่อจากเว็บของเจ้าของนับเป็นยืนยันแล้ว แต่ไม่เดาหัวชาร์จ', () => {
     const [s] = mergeStations([], [], none, [open()])

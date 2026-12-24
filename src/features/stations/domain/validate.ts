@@ -9,7 +9,10 @@ type Input = {
   vehicles: readonly { id: string }[]
   open: readonly Pick<OpenStation, 'id' | 'lat' | 'lng'>[]
   thailand: readonly (readonly LngLat[])[]
+  now: Date
 }
+
+const DAY_MS = 86_400_000
 
 const NEAR_KM = 0.1
 
@@ -25,7 +28,7 @@ function duplicates(values: readonly (string | null)[]): string[] {
 }
 
 /** กฎที่ schema ตรวจไม่ได้ เพราะต้องดูหลายจุดหรือหลายไฟล์พร้อมกัน */
-export function validateData({ stations, candidates, vehicles, open, thailand }: Input): Report {
+export function validateData({ stations, candidates, vehicles, open, thailand, now }: Input): Report {
   const errors: string[] = []
   const warnings: string[] = []
 
@@ -44,6 +47,8 @@ export function validateData({ stations, candidates, vehicles, open, thailand }:
 
   for (const s of stations) {
     const supported = new Set(s.sources.flatMap((x) => x.supports))
+    if (s.sources.some((x) => Date.parse(x.checkedAt) > now.getTime() + DAY_MS)) errors.push(`stations: ${s.id} วันที่ตรวจอยู่ในอนาคต`)
+    if (s.access !== null && !supported.has('access')) errors.push(`stations: ${s.id} ไม่มีแหล่งยืนยันว่าใครใช้ได้`)
     if (!supported.has('coordinates')) errors.push(`stations: ${s.id} ไม่มีแหล่งยืนยันพิกัด`)
     if (s.chargers.length > 0 && !supported.has('chargers')) errors.push(`stations: ${s.id} ไม่มีแหล่งยืนยัน chargers`)
     if (s.status !== 'active' && !supported.has('status')) errors.push(`stations: ${s.id} เป็น ${s.status} แต่ไม่มีแหล่งยืนยัน status`)

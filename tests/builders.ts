@@ -23,7 +23,7 @@ export function station(over: Partial<Station> = {}): Station {
     parkingNote: null,
     note: null,
     status: 'active',
-    sources: [{ url: 'https://example.com/a', publisher: 'ทดสอบ', license: 'ทดสอบ', supports: ['coordinates', 'chargers', 'status'], checkedAt: '2026-12-01T09:00:00+07:00' }],
+    sources: [{ url: 'https://example.com/a', publisher: 'ทดสอบ', license: 'ทดสอบ', supports: ['coordinates', 'chargers', 'access', 'status'], checkedAt: '2026-12-01T09:00:00+07:00' }],
     ownerVerifiedAt: null,
     ...over,
   }
