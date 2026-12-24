@@ -408,7 +408,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
             onChooseCar={() => goTab('car')}
             onList={() => open({ kind: 'near-list' })}
             onMap={mapFailed ? null : close}
-            onOpen={(near) => open({ kind: 'near-station', near })}
+            onOpen={(near) => open(car ? { kind: 'near-station', near } : { kind: 'info', station: near.station })}
             onAbout={() => open({ kind: 'about' })}
           />
         </div>
