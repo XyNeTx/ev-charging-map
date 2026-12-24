@@ -2,6 +2,7 @@ import { z } from 'zod'
 import candidatesJson from '../../data/candidates.json'
 import openJson from '../../data/open-stations.json'
 import osmJson from '../../data/osm-stations.json'
+import stationPlacesJson from '../../data/station-places.json'
 import stationsJson from '../../data/stations.json'
 import vehiclesJson from '../../data/vehicles.json'
 import { nearestArea, roughArea } from '../features/places/domain/area.ts'
@@ -15,17 +16,16 @@ import { vehicleSchema } from '../features/planning/domain/vehicle.ts'
 import { TripScreen, type Places } from '../features/planning/ui/trip-screen.tsx'
 import { createElevationFinder } from '../features/routing/infrastructure/open-meteo.ts'
 import { createDistanceFinder, createRouteFinder } from '../features/routing/infrastructure/osrm.ts'
-import { mergeStations, rejectedOsmIds } from '../features/stations/domain/merge.ts'
+import { mergeStations, rejectedOsmIds, withPlaces } from '../features/stations/domain/merge.ts'
+import { stationPlacesFileSchema } from '../features/stations/domain/place.ts'
 import { candidateSchema, openFileSchema, osmFileSchema, stationSchema } from '../features/stations/domain/schema.ts'
 import { createLocator, locationGranted } from '../shared/browser/locate.ts'
 import { operatorApps, services } from '../shared/config.ts'
 import { createThrottle } from '../shared/http/throttle.ts'
 
-const stations = mergeStations(
-  z.array(stationSchema).parse(stationsJson),
-  osmFileSchema.parse(osmJson).stations,
-  rejectedOsmIds(z.array(candidateSchema).parse(candidatesJson)),
-  openFileSchema.parse(openJson).stations,
+const stations = withPlaces(
+  mergeStations(z.array(stationSchema).parse(stationsJson), osmFileSchema.parse(osmJson).stations, rejectedOsmIds(z.array(candidateSchema).parse(candidatesJson)), openFileSchema.parse(openJson).stations),
+  stationPlacesFileSchema.parse(stationPlacesJson),
 )
 const vehicles = z.array(vehicleSchema).parse(vehiclesJson)
 /** OSRM ให้ไม่เกิน 1 ครั้งต่อวินาทีรวมทุกงาน */

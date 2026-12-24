@@ -1,29 +1,74 @@
 import { distanceKm } from '../../../shared/geo/distance.ts'
 import { brandOf } from './brand.ts'
+import type { StationPlacesFile, Surroundings } from './place.ts'
 import type { Candidate, OpenStation, OsmStation, Station } from './schema.ts'
 
 type Shared = Pick<Station, 'operator' | 'placeName' | 'lat' | 'lng' | 'access' | 'chargers' | 'openHours'>
 
 /** จุดชาร์จที่เว็บใช้ มาจากไฟล์เดียวทั้งจุด ไม่ผสมทีละ field */
 export type MapStation = Shared &
-  (
+  Surroundings & {
+    /** เรื่องที่แหล่งข้อมูลขัดกันหรือไม่แน่ใจ ต้องบอกผู้ใช้ */
+    caution: string | null
+  } & (
+   
     | { verified: true; key: string; name: string; station: Station }
-    | { verified: false; key: string; name: string | null; from: 'osm' | OpenStation['source']; editedAt: string | null }
+    | { verified: false; key: string; name: string | null; from: 'osm' | Exclude<OpenStation['source'], 'alltheplaces'>; editedAt: string | null }
   )
+
+const UNKNOWN_PLACE: Surroundings = { place: null, sure: false, nearby: [] }
 
 const SAME_PLACE_KM = 0.1
 /** พิกัดในชุดข้อมูลสถานที่เป็นตำแหน่งปั๊มหรือห้าง คลาดจากหัวชาร์จได้มากกว่า */
 const SAME_VENUE_KM = 0.3
 /** ไม่รู้ว่าเจ้าเดียวกันไหม ถือว่าซ้ำเมื่ออยู่ใกล้กว่านี้ */
 const UNKNOWN_BRAND_KM = 0.15
+/** ชื่อกลางๆ หรือชื่อบริษัทเจ้าของปั๊ม ไม่ได้บอกว่าใครให้บริการหัวชาร์จ */
+const NO_OPERATOR = /^(ev|ev (charging )?station|super fast|private)$|\boil\b/i
 const LAT_DEGREE_KM = 110
+
+/** เว็บที่ All the Places รวบรวมมา เป็นรายชื่อที่เจ้าของเผยแพร่เอง จึงนับเป็นยืนยันแล้ว */
+const OWN_SITES: Readonly<Record<string, { publisher: string; url: string }>> = {
+  ptt_th: { publisher: 'ปตท. ผ่าน All the Places', url: 'https://www.pttstation.com' },
+  shell: { publisher: 'Shell ผ่าน All the Places', url: 'https://www.shell.co.th' },
+}
+
+/** null = ไม่ใช่รายชื่อจากเว็บของเจ้าของ */
+function fromOwnSite({ id, name, operator, placeName, lat, lng, updatedAt }: OpenStation): Station | null {
+  const [source, chain = ''] = id.split('/')
+  const site = OWN_SITES[chain]
+  if (source !== 'alltheplaces' || !site) return null
+  return {
+    id,
+    osmId: null,
+    name,
+    operator,
+    placeName,
+    placeType: 'gas',
+    lat,
+    lng,
+    coordPrecision: 'venue',
+    access: null,
+    chargers: [],
+    openHours: null,
+    parkingNote: null,
+    note: 'เว็บของปั๊มบอกว่ามีที่ชาร์จ แต่ไม่บอกชนิดหัวและกำลัง',
+    status: 'active',
+    sources: [{ ...site, license: 'CC0-1.0', supports: ['name', 'operator', 'placeName', 'coordinates'], checkedAt: updatedAt }],
+    ownerVerifiedAt: null,
+  }
+}
 
 type Spot = { operator: string | null; name: string | null; lat: number; lng: number }
 
 const shared = ({ operator, placeName, lat, lng, access, chargers, openHours }: Shared): Shared => ({ operator, placeName, lat, lng, access, chargers, openHours })
 
+const spanKm = (a: Spot, b: Spot) => distanceKm([a.lng, a.lat], [b.lng, b.lat])
+
 /** ดูละติจูดก่อน เพราะเทียบทุกคู่แล้วสูตรระยะทางช้า */
-const within = (a: Spot, b: Spot, km: number) => Math.abs(a.lat - b.lat) * LAT_DEGREE_KM <= km && distanceKm([a.lng, a.lat], [b.lng, b.lat]) <= km
+const within = (a: Spot, b: Spot, km: number) => Math.abs(a.lat - b.lat) * LAT_DEGREE_KM <= km && spanKm(a, b) <= km
+
+const nearest = (stations: readonly Station[], to: Spot) => stations.reduce<Station | undefined>((best, s) => (best && spanKm(best, to) <= spanKm(s, to) ? best : s), undefined)
 
 const squash = (operator: string | null) => operator?.toLowerCase().replace(/[\s.\-_]/g, '') ?? null
 
@@ -34,9 +79,19 @@ function sameOperator(a: Spot, b: Spot): boolean {
 
 const samePlace = (s: Station, o: OsmStation) => s.osmId === o.osmId || (within(s, o, SAME_PLACE_KM) && sameOperator(s, o))
 
+const unknownOperator = (s: Spot) => brandOf(s) === 'other' && (s.operator === null || NO_OPERATOR.test(s.operator))
+
 function sameVenue(a: Spot, b: Spot): boolean {
   if (!within(a, b, SAME_VENUE_KM)) return false
-  return sameOperator(a, b) || ((brandOf(a) === 'other' || brandOf(b) === 'other') && within(a, b, UNKNOWN_BRAND_KM))
+  return sameOperator(a, b) || ((unknownOperator(a) || unknownOperator(b)) && within(a, b, UNKNOWN_BRAND_KM))
+}
+
+/** เว็บของปั๊มไม่บอกชนิดหัว ถ้ามีคนลงไว้ใน OSM ใช้ของ OSM แต่ต้องบอกว่ายังไม่ยืนยัน */
+function withOsmHeads(own: Station, found: OsmStation | undefined): { station: Station; caution: string | null } {
+  if (!found) return { station: own, caution: null }
+  const { osmId, chargers, osmEditedAt } = found
+  const source = { url: `https://www.openstreetmap.org/${osmId}`, publisher: 'OpenStreetMap contributors', license: 'ODbL 1.0', supports: ['chargers' as const], checkedAt: osmEditedAt ?? new Date(0).toISOString() }
+  return { station: { ...own, osmId, chargers, note: 'เว็บของปั๊มบอกว่ามีที่ชาร์จ ส่วนหัวชาร์จมาจาก OpenStreetMap', sources: [...own.sources, source] }, caution: 'หัวชาร์จมาจาก OpenStreetMap ยังไม่ยืนยัน เช็กในแอปก่อนไป' }
 }
 
 /** จุดใน OSM ที่ตรวจแล้วว่าไม่มีจริง */
@@ -44,20 +99,41 @@ export const rejectedOsmIds = (candidates: readonly Candidate[]): ReadonlySet<st
   new Set(candidates.flatMap((c) => (c.status === 'rejected' && c.osmId !== null ? [c.osmId] : [])))
 
 /**
- * จุดที่ตรวจแล้วแทนที่คู่ของมันใน OSM เสมอ รวมถึงจุดที่ปิดไปแล้ว เพื่อไม่ให้โผล่กลับมา
- * open ใส่เฉพาะที่ที่สองแหล่งแรกยังไม่มี เพราะบอกแค่ว่ามีที่ชาร์จ
+ * ที่เดียวกันจากหลายแหล่ง ใช้แหล่งที่น่าเชื่อถือกว่า เรียงจาก
+ * 1. จุดที่ตรวจแล้ว รวมถึงจุดที่ปิดไปแล้ว เพื่อไม่ให้โผล่กลับมา
+ * 2. รายชื่อจากเว็บของเจ้าของปั๊ม แต่ละชื่อเป็นคนละปั๊มแม้อยู่ใกล้กัน เช่น ขาเข้ากับขาออก
+ * 3. OSM
+ * 4. ชุดข้อมูลสถานที่อื่น ใส่เฉพาะที่ที่แหล่งก่อนหน้าไม่มี
  */
 export function mergeStations(stations: readonly Station[], osm: readonly OsmStation[], rejected: ReadonlySet<string>, open: readonly OpenStation[] = []): MapStation[] {
-  const mapped = osm.filter((o) => !rejected.has(o.osmId) && !stations.some((s) => samePlace(s, o)))
-  const known: Spot[] = [...stations, ...mapped]
+  const own = open.flatMap((o) => fromOwnSite(o) ?? []).filter((o) => !stations.some((s) => sameVenue(s, o)))
+  const points = osm.filter((o) => !rejected.has(o.osmId) && !stations.some((s) => samePlace(s, o)))
+  // จุดที่ OSM บอกว่าจำกัดคนใช้ เป็นคนละจุดกับที่ปั๊มเปิดให้ลูกค้า
+  const mapped = points.filter((o) => o.access === 'restricted' || o.access === 'customer' || !own.some((p) => sameVenue(p, o)))
+  // หัวชาร์จใน OSM เป็นของปั๊มที่ใกล้สุดปั๊มเดียว
+  const heads = new Map(points.filter((o) => o.chargers.length > 0 && !mapped.includes(o)).map((o) => [nearest(own, o)?.id, o]))
+  const known: Spot[] = [...stations, ...own, ...mapped]
   const added = open.filter((o) => {
-    if (known.some((k) => sameVenue(k, o))) return false
+    if (o.source === 'alltheplaces' || known.some((k) => sameVenue(k, o))) return false
     known.push(o)
     return true
   })
   return [
-    ...stations.filter((s) => s.status !== 'closed').map((s): MapStation => ({ ...shared(s), verified: true, key: s.id, name: s.name, station: s })),
-    ...mapped.map((o): MapStation => ({ ...shared({ ...o, placeName: null }), verified: false, key: o.osmId, name: o.name, from: 'osm', editedAt: o.osmEditedAt })),
-    ...added.map((o): MapStation => ({ ...shared({ ...o, access: null, chargers: [], openHours: null }), verified: false, key: o.id, name: o.name, from: o.source, editedAt: o.updatedAt })),
+    ...stations.filter((s) => s.status !== 'closed').map((s): MapStation => ({ ...shared(s), ...UNKNOWN_PLACE, caution: null, verified: true, key: s.id, name: s.name, station: s })),
+    ...own.map((o): MapStation => {
+      const { station, caution } = withOsmHeads(o, heads.get(o.id))
+      return { ...shared(station), ...UNKNOWN_PLACE, caution, verified: true, key: o.id, name: o.name, station }
+    }),
+    ...mapped.map((o): MapStation => ({ ...shared({ ...o, placeName: null }), ...UNKNOWN_PLACE, caution: null, verified: false, key: o.osmId, name: o.name, from: 'osm', editedAt: o.osmEditedAt })),
+    ...added.flatMap((o): MapStation[] => {
+      if (o.source === 'alltheplaces') return []
+      return [{ ...shared({ ...o, access: null, chargers: [], openHours: null }), ...UNKNOWN_PLACE, caution: null, verified: false, key: o.id, name: o.name, from: o.source, editedAt: o.updatedAt }]
+    }),
   ]
+}
+
+/** เติมประเภทสถานที่และร้านรอบๆ จุดที่ยังไม่มีในไฟล์คงเป็นไม่รู้ */
+export function withPlaces(stations: readonly MapStation[], file: StationPlacesFile): MapStation[] {
+  const known = new Map(file.stations.map(([key, place, sure, nearby]) => [key, { place, sure, nearby: nearby.map(([kind, name, meters]) => ({ kind, name, meters })) }]))
+  return stations.map((s) => ({ ...s, ...known.get(s.key) }))
 }

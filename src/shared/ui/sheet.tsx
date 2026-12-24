@@ -65,7 +65,8 @@ export function Sheet({ title, tone = 'sign', typing = false, onClose, children 
           <X aria-hidden size={20} />
         </button>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-7">{children}</div>
+      {/* relative: ช่องติ๊กที่ซ่อนไว้ต้องเลื่อนไปกับเนื้อหา ไม่งั้นกด Tab แล้วทั้งแผ่นเลื่อนหนี */}
+      <div className="relative min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-7">{children}</div>
     </dialog>
   )
 }
