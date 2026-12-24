@@ -283,7 +283,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
   const mapParts = useMemo(() => {
     if (!track) return []
     if (!view) return [{ kind: 'route' as const, fromKm: 0, toKm: track.totalKm }]
-    return routeParts(view.trip, view.stops, view.answer.kind === 'stuck' || view.answer.kind === 'charge-first')
+    return routeParts(view.trip, view.stops, view.answer.kind === 'stuck' || view.answer.kind === 'charge-first' || view.answer.kind === 'charge-more')
   }, [track, view])
   const pins = useMemo(() => (planOpen ? stopPins(view.stops) : []), [planOpen, view])
   const dots = useMemo(() => (planOpen ? stationDots(view.trip, view.stops) : []), [planOpen, view])

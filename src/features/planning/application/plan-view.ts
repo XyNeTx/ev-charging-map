@@ -6,7 +6,7 @@ import { batteryStatus, detourKm, drivenKm } from '../domain/battery.ts'
 import { autoPlan } from '../domain/auto-plan.ts'
 import { longGaps, type Gap } from '../domain/gaps.ts'
 import { arrive, drive, evaluate, walk, type Evaluation, type Stop, type Trip } from '../domain/trip.ts'
-import { replanRest } from './plan-edit.ts'
+import { replanRest, setChargeTo } from './plan-edit.ts'
 
 export type Answer =
   /** alone = ถ้าไม่ชาร์จเลย */
@@ -15,19 +15,38 @@ export type Answer =
   | { kind: 'empty'; km: number }
   /** ต่ำกว่าแบตสำรอง จัดจุดที่เหลือใหม่ช่วยได้ */
   | { kind: 'low' }
-  /** แบตตอนออกไม่พอไปถึงจุดชาร์จใดเลย แต่ถ้าชาร์จก่อนออกจะไปได้ */
-  | { kind: 'charge-first' }
+  /** แบตตอนออกไม่พอไปถึงจุดชาร์จโดยเหลือเท่าที่เผื่อไว้ แต่ถ้าชาร์จก่อนออกจะไปได้ first = จุดใกล้สุดที่ยังไปถึง */
+  | { kind: 'charge-first'; first: { point: OnRoute; arrive: number; km: number } | null }
+  /** จุดแวะเดิมใช้ได้ ถ้าชาร์จที่จุดแวะที่ number ให้มากขึ้น */
+  | { kind: 'charge-more'; number: number }
   /** ไม่พบจุดที่ไปต่อได้ */
   | { kind: 'stuck'; km: number }
+
+const isFine = ({ stops, end }: Evaluation) => end.status === 'ok' && stops.every((s) => s.status === 'ok')
+
+/** จุดใกล้สุดที่รถใช้ได้และแบตตอนออกยังไปถึง แม้ถึงแล้วจะต่ำกว่าที่เผื่อไว้ */
+function closestCharger(trip: Trip): { point: OnRoute; arrive: number; km: number } | null {
+  const { from } = walk(trip, [])
+  const near = trip.points.flatMap((point) => {
+    const { percent, lowest } = drive(trip, from, point)
+    return lowest > 0 && canUse(point.station, trip.dcConnector) ? [{ point, arrive: percent, km: drivenKm(0, point.km, trip.ferries) + detourKm(point.offKm) }] : []
+  })
+  return near.toSorted((a, b) => a.km - b.km)[0] ?? null
+}
 
 /** บรรทัดบนสุดของแผน */
 export function answerOf(trip: Trip, stops: readonly Stop[]): Answer {
   const { end, emptyKm, stops: arrivals } = evaluate(trip, stops)
-  if (end.arrive !== null && end.status === 'ok' && arrivals.every((s) => s.status === 'ok')) return { kind: 'ok', stops: stops.length, arrive: end.arrive, alone: evaluate(trip, []) }
+  const fine = end.arrive !== null && end.status === 'ok' ? { kind: 'ok' as const, stops: stops.length, arrive: end.arrive, alone: evaluate(trip, []) } : null
+  if (fine && arrivals.every((s) => s.status === 'ok')) return fine
   const rest = replanRest(trip, stops)
   if (!rest.helps) {
+    // ออกด้วยแบตน้อย จุดแรกจึงต่ำกว่าที่เผื่อไว้แน่ๆ การ์ดของจุดนั้นเตือนอยู่แล้ว
+    if (fine && arrivals[0]?.status === 'low' && arrivals.slice(1).every((s) => s.status === 'ok')) return fine
+    const more = stops.findIndex((s, i) => s.chargeTo < 100 && isFine(evaluate(trip, setChargeTo(stops, i, 100))))
+    if (more !== -1) return { kind: 'charge-more', number: more + 1 }
     const full = stops.length === 0 ? autoPlan({ ...trip, startPercent: 100 }) : null
-    return full && (full.complete || full.stops.length > 0) ? { kind: 'charge-first' } : { kind: 'stuck', km: rest.reachKm }
+    return full && (full.complete || full.stops.length > 0) ? { kind: 'charge-first', first: closestCharger(trip) } : { kind: 'stuck', km: rest.reachKm }
   }
   return emptyKm === null ? { kind: 'low' } : { kind: 'empty', km: emptyKm }
 }
@@ -53,7 +72,8 @@ export function segmentsOf(trip: Trip, stops: readonly Stop[]): Segment[] {
     const { from } = walk(trip, stops.slice(0, i))
     const toKm = to?.km ?? trip.totalKm
     const at = (km: number, offKm: number) => (reached ? arrive(trip, from, { km, offKm }) : null)
-    const inside = (km: number) => km >= from.km && km < toKm
+    // จุดชาร์จที่ปลายทางอยู่ในช่วงสุดท้ายด้วย
+    const inside = (km: number) => km >= from.km && (to === null || km < toKm)
     // ดูจากขา ไม่ใช่ กม. เพราะจุดใกล้ปลายทางมี กม. เท่ากับจุดกลับรถพอดีได้
     const turnsHere = (stops[i - 1]?.point.leg ?? 0) === 0 && (to?.leg ?? 1) === 1
     const stopKeys = [stops[i - 1], stops[i]].map((s) => s?.point)

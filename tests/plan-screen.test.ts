@@ -86,9 +86,36 @@ describe('คำตอบบนสุดของแผน', () => {
 const empty = (startPercent: number, stations: Station[]) => answerOf(tripOf(700, stations, { startPercent }), [])
 
 test('แบตตอนออกไม่พอถึงจุดแรก บอกให้ชาร์จก่อน แต่ถ้าเต็มแล้วก็ไปไม่ถึงให้บอกว่าไม่พบจุด', () => {
-  expect(empty(20, [at(300)])).toEqual({ kind: 'charge-first' })
+  expect(empty(20, [at(300)])).toEqual({ kind: 'charge-first', first: null })
   expect(empty(20, [at(500)])).toMatchObject({ kind: 'stuck' })
   expect(empty(100, [])).toMatchObject({ kind: 'stuck' })
+})
+
+describe('แบตน้อย', () => {
+  const low = tripOf(500, [at(8), at(250)], { startPercent: 15 })
+  test('แบตไม่เกินที่เผื่อไว้ บอกจุดใกล้สุดที่ยังไปถึง', () => {
+    expect(answerOf(low, [])).toMatchObject({ kind: 'charge-first', first: { point: { station: { key: 'k8' } } } })
+    expect(answerText(answerOf(low, []), 'ปลายทาง', 15).note).toMatch(/^ไปชาร์จที่ .* ก่อน อีก \d+\.\d กม\. ถึงแล้วแบตเหลือ 1[23]%$/)
+  })
+  test('แวะจุดนั้นแล้วแผนใช้ได้ ไม่บอกว่าไปไม่ถึงอีก', () => {
+    const stops = placeStop(low, [], null, pointAt(low, 8))
+    expect(kms(stops)).toEqual([8, 250])
+    expect(answerOf(low, stops)).toMatchObject({ kind: 'ok', stops: 2 })
+  })
+  test('จุดชาร์จข้างต้นทางที่ กม. 0 ใช้ได้', () => {
+    const t = tripOf(500, [at(0), at(200)], { startPercent: 16 })
+    expect(kms(autoPlan(t).stops)).toEqual([0, 200])
+  })
+  test('ลดเป้าชาร์จจนไปต่อไม่ได้ บอกให้ชาร์จเพิ่ม ไม่ใช่บอกว่าไม่พบจุดชาร์จ', () => {
+    const t = tripOf(400, [at(150)])
+    const plan = autoPlan({ ...t, startPercent: 80 })
+    expect(answerOf({ ...t, startPercent: 80 }, plan.stops)).toMatchObject({ kind: 'ok' })
+    expect(answerOf({ ...t, startPercent: 80 }, setChargeTo(plan.stops, 0, 50))).toEqual({ kind: 'charge-more', number: 1 })
+  })
+  test('จุดชาร์จที่ปลายทางอยู่ในช่วงสุดท้าย', () => {
+    const t = tripOf(300, [at(150), at(300)])
+    expect(segmentsOf(t, []).at(-1)?.points.map((p) => p.point.station.key)).toEqual(['k150', 'k300'])
+  })
 })
 
 describe('ช่วงระหว่างจุดแวะ', () => {

@@ -51,7 +51,7 @@ function extend(trip: Trip, keep: readonly Stop[], pick: Picker): Plan {
     const { km: fromKm } = from
     const candidates = trip.points.filter(
       (p) =>
-        p.km > (last ? last.km + MIN_APART_KM : 0) &&
+        (!last || p.km > last.km + MIN_APART_KM) &&
         p.station.key !== last?.station.key &&
         canUse(p.station, trip.dcConnector) &&
         drive(trip, from, p).lowest >= trip.reservePercent,
