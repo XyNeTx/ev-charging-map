@@ -16,18 +16,19 @@ import { PlaceSearch, type SearchElsewhere } from '../../places/ui/place-search.
 import { labelRoutes, similarRoute, type Town } from '../../routing/domain/label.ts'
 import type { FindRoutes, RouteOption } from '../../routing/domain/route.ts'
 import type { MapStation } from '../../stations/domain/merge.ts'
-import { shortName } from '../../stations/ui/labels.ts'
+import { dateText, shortName } from '../../stations/ui/labels.ts'
 import type { OperatorApp } from '../../stations/ui/station-links.tsx'
 import { StationSheet } from '../../stations/ui/station-sheet.tsx'
 import { carSettingsSchema, withModelSlope, type CarSettings } from '../application/car-settings.ts'
 import { placeStop, removeStop, replanRest, setChargeTo, toRefs } from '../application/plan-edit.ts'
 import { estimateNear, reachFrom, type FindNear, type Near } from '../application/near.ts'
 import { activeFilters, brandChoices, filterStations, NO_NEAR_FILTER } from '../application/near-filter.ts'
+import { lostStops, MAX_SAVED_PLANS, planId, refsOf, savedPlanOf, type SavedPlan } from '../application/saved-plan.ts'
 import { routeParts, stationDots, stopPins } from '../application/map-view.ts'
 import { answerOf, segmentsOf, type Segment } from '../application/plan-view.ts'
 import type { FindClimbs } from '../application/route-climbs.ts'
 import { compareRoutes, type RouteView } from '../application/route-compare.ts'
-import { emptyTripForm, isGps, isSamePlace, startPercentSchema, storableForm, tripFormReducer, tripFormSchema } from '../application/trip-form.ts'
+import { emptyTripForm, isGps, isSamePlace, startPercentSchema, signatureOf, storableForm, tripFormReducer, tripFormSchema } from '../application/trip-form.ts'
 import type { OnRoute } from '../domain/along.ts'
 import { autoPlan } from '../domain/auto-plan.ts'
 import { DEFAULT_RESERVE_PERCENT, shownPercent } from '../domain/battery.ts'
@@ -44,6 +45,7 @@ import { OthersSheet } from './others-sheet.tsx'
 import { PlanScreen } from './plan-screen.tsx'
 import { ReplanSheet, type ReplanAsk } from './replan-sheet.tsx'
 import { RouteChoice } from './route-choice.tsx'
+import { KeepPlan, SavedList } from './saved-plans.tsx'
 import { StopSheet } from './stop-sheet.tsx'
 import { answerBoard, AnswerMark, answerText, ClimbNotice, Credits, LookupBusy, LookupFailed, RouteNotices, StaleNotice, UnverifiedNotice } from './trip-answer.tsx'
 import { CarButton, PlaceField, RoundTripSwitch, StartPercentSlider } from './trip-fields.tsx'
@@ -52,12 +54,16 @@ import { useClimbs } from './use-climbs.ts'
 import { missBy, useHere } from './use-here.ts'
 import { usePlan } from './use-plan.ts'
 import { useRoutes } from './use-routes.ts'
+import { useSavedPlans, type SavedPlanStore } from './use-saved-plans.ts'
 
 const loadMap = () => lazy(() => import('./trip-map.tsx'))
 
 export type Places = { index: PlaceIndex; towns: Town[]; areaOf: (at: LngLat) => string }
 
 type Props = {
+  savedPlans: SavedPlanStore
+  /** เวลาที่เก็บรายชื่อจุดชาร์จซึ่งใช้อยู่แทนชุดล่าสุด */
+  stationsKeptAt: string | null
   findRoutes: FindRoutes
   findClimbs: FindClimbs
   nearby: { findNear: FindNear; findRoutes: FindRoutes; findClimbs: FindClimbs }
@@ -91,7 +97,7 @@ const NEXT_LABELS = { from: 'เลือกต้นทาง', to: 'เลื�
 const PICK_NAMES = { from: 'ต้นทาง', to: 'ปลายทาง', near: 'จุดที่คุณอยู่', replan: 'จุดที่คุณอยู่' }
 const EXAMPLES = ['เพชรบูรณ์', 'เชียงใหม่', 'นครราชสีมา']
 
-export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, locate, locationGranted, loadPlaces, stations, onRetryStations, vehicles, operatorApps, mapStyleUrl, reportUrl }: Props) {
+export function TripScreen({ savedPlans, stationsKeptAt, findRoutes, findClimbs, nearby, searchElsewhere, locate, locationGranted, loadPlaces, stations, onRetryStations, vehicles, operatorApps, mapStyleUrl, reportUrl }: Props) {
   const [form, dispatch] = useReducer(tripFormReducer, null, () => readStored(session, FORM_KEY, tripFormSchema) ?? emptyTripForm)
   const [car, setCar] = useState<CarSettings | null>(() => {
     const saved = readStored(local, CAR_KEY, carSettingsSchema)
@@ -176,12 +182,38 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
     () => baseTrip && { ...baseTrip, startPercent, climb: climbs && rate !== null ? { parts: climbs, climbPercentPer100m: rate, descentPercentPer100m: rateBack } : null },
     [baseTrip, startPercent, climbs, rate, rateBack],
   )
-  const { stops, edited, undoable, apply, undo, forgetUndo } = usePlan(trip, JSON.stringify([from?.at, to?.at, round, form.routeIndex, startPercent, car]), !isGps(from) && !isGps(to))
+  const signature = signatureOf(form, car)
+  const { stops, edited, undoable, apply, restore, undo, forgetUndo } = usePlan(trip, signature, !isGps(from) && !isGps(to))
   const view = useMemo(() => (trip && stops ? { trip, stops, answer: answerOf(trip, stops), evaluation: evaluate(trip, stops), segments: segmentsOf(trip, stops) } : null), [trip, stops])
 
   const moved = useMemo(() => trip?.climb && stops && !edited && JSON.stringify(toRefs(autoPlan({ ...trip, climb: null }).stops)) !== JSON.stringify(toRefs(stops)), [trip, stops, edited])
   const climbState = climbing.status === 'ok' ? (moved ? 'moved' : null) : climbing.status === 'idle' ? 'no-rate' : climbing.status
   const climbM = climbs && climbs.reduce((sum, c) => sum + c.climbM, 0)
+
+  const saved = useSavedPlans(savedPlans)
+  /** แผนที่เปิดจากที่เก็บไว้ signature เปลี่ยน = แก้เป็นทริปอื่นแล้ว */
+  const [opened, setOpened] = useState<{ signature: string; plan: SavedPlan } | null>(null)
+  const lost = trip && !edited && opened?.signature === signature ? lostStops(trip, opened.plan.stops) : []
+  function openSaved(plan: SavedPlan) {
+    savedPlans.use(plan)
+    const next = signatureOf(plan.form, car)
+    dispatch({ type: 'open', form: plan.form })
+    restore(next, refsOf(plan))
+    setOpened({ signature: next, plan })
+    // หาใหม่แม้เป็นทริปเดิมที่เพิ่งหาไม่ได้
+    setAttempt(attempt + 1)
+    setCard(0)
+    setChosen(null)
+    if (car) open({ kind: 'plan' })
+  }
+  const savedNow = (from && to && saved.plans.find((p) => p.id === planId({ from, to, round }))) ?? null
+  const savedSame = savedNow !== null && stops !== null && savedNow.form.startPercent === startPercent && savedNow.form.routeIndex === form.routeIndex && JSON.stringify(refsOf(savedNow)) === JSON.stringify(toRefs(stops))
+  async function makeSaved(): Promise<SavedPlan> {
+    if (!from || !to || !legs || !stops || outbound.status !== 'ok') throw new Error('ยังไม่มีแผน')
+    // ถามทีละขาเพื่อให้ กม. นับจากต้นขานั้น เส้นที่ถามไปแล้วไม่ถามเน็ตซ้ำ
+    const legClimbs = await Promise.all(legs.map(async (leg) => (rate === null ? null : findClimbs([leg]).catch(() => null))))
+    return savedPlanOf({ form: { ...form, from, to }, out: outbound, back: round && inbound.status === 'ok' ? inbound : null, legs, climbs: legClimbs, stops, now: new Date() })
+  }
 
   // หน้าแผนแทนหน้านี้ทั้งหน้า กลับมาแล้วต้องอยู่ตำแหน่งเลื่อนเดิม
   const planOpen = view !== null && stack.some((o) => o.kind === 'plan')
@@ -344,7 +376,12 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
   const stationsNotice = onRetryStations && (
     <Caution>
       <div className="flex flex-wrap items-center gap-2">
-        <p className="flex-[1_1_9rem]">โหลดจุดชาร์จล่าสุดไม่ได้ ใช้รายชื่อที่เก็บไว้ในเครื่องนี้แทน</p>
+        <p className={tab === 'near' ? 'w-full' : 'flex-[1_1_9rem]'}>{`${window.navigator.onLine ? 'โหลดจุดชาร์จล่าสุดไม่ได้' : 'ไม่มีเน็ต'} ใช้รายชื่อจุดชาร์จที่เก็บไว้ในเครื่องนี้${stationsKeptAt === null ? '' : `เมื่อ ${dateText(new Date(stationsKeptAt))}`}`}</p>
+        {tab === 'near' && saved.plans.length > 0 && (
+          <button type="button" onClick={() => goTab('trip')} className="button-soft">
+            ดูแผนที่เก็บไว้
+          </button>
+        )}
         <button type="button" onClick={onRetryStations} className="button-soft">
           ลองใหม่
         </button>
@@ -374,6 +411,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
     else if (station && tab === 'near' && here && car) open({ kind: 'near-station', near: estimateNear(here.at, station) })
     else if (station) open({ kind: 'info', station })
   }
+  const savedList = saved.plans.length > 0 && <SavedList plans={saved.plans} state={saved.state} onOpen={openSaved} onRemove={(plan) => void saved.remove(plan)} />
   const nextStep = missing ?? (!car ? 'car' : view ? 'plan' : null)
 
   return (
@@ -424,9 +462,9 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
             car={car}
             vehicles={vehicles}
             onSave={(input) => {
-              const saved = withModelSlope(input, vehicles)
-              setCar(saved)
-              writeStored(local, CAR_KEY, saved)
+              const next = withModelSlope(input, vehicles)
+              setCar(next)
+              writeStored(local, CAR_KEY, next)
               goTab(beforeCar)
             }}
           />
@@ -446,6 +484,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
           </div>
           <div className="mt-4 flex flex-1 flex-col rounded-t-panel bg-surface">
             <div className="mx-auto flex w-full max-w-[37.5rem] flex-1 flex-col gap-3.5 px-4 pt-4">
+              {!legs && savedList}
               {to === null && (
                 <section>
                   <h2 className="mb-2 font-semibold">ตัวอย่างปลายทาง</h2>
@@ -494,6 +533,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
                   <Credits battery={view !== null} climbM={climbM} />
                 </div>
               )}
+              {legs && savedList}
               <button type="button" onClick={() => open({ kind: 'about' })} className="flex min-h-11 items-center gap-2 self-start text-left text-note text-info underline">
                 <Info aria-hidden size={16} className="shrink-0" />
                 เว็บนี้ทำงานยังไง และข้อมูลมาจากไหน
@@ -524,12 +564,19 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
             chosen={chosen}
             notices={
               <>
+                {lost.length > 0 && <Caution alert>{`${lost.join(', ')} ปิดหรือไม่มีในข้อมูลแล้ว จัดจุดแวะให้ใหม่แล้ว`}</Caution>}
                 {mapNotice}
+                {stationsNotice}
                 <UnverifiedNotice trip={view.trip} stops={view.stops} />
                 {notices}
               </>
             }
-            footnote={<StaleNotice stops={view.stops} now={now} />}
+            footnote={
+              <>
+                <StaleNotice stops={view.stops} now={now} />
+                <KeepPlan saved={savedNow} same={savedSame} full={saved.plans.length >= MAX_SAVED_PLANS} state={saved.state} pageKept={saved.pageKept} gps={isGps(from) || isGps(to)} onKeep={() => void saved.keep(makeSaved)} />
+              </>
+            }
             climbM={climbM}
             otherRoute={twoRoutes}
             view={wide || mapFailed ? null : { map: mapOpen, onMap: openMap, onList: close }}
@@ -541,6 +588,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
             onOthers={(index) => open({ kind: 'others', index })}
           />
         )}
+        {tab === 'trip' && !planOpen && saved.removed && <UndoToast key={saved.removed.id} message="ลบแผนที่เก็บไว้แล้ว" onUndo={() => void saved.restore()} onExpire={saved.forget} />}
         {planOpen && undoable && (top?.kind === 'plan' || top?.kind === 'map') && (
           <UndoToast
             key={`${undoable.message} ${JSON.stringify(stops?.map((s) => [s.point.station.key, s.chargeTo]))}`}

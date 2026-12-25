@@ -1,6 +1,6 @@
 import type { LngLat } from '../geo/distance.ts'
 
-/** ตำแหน่งจาก GPS ห้ามเก็บลง storage, URL หรือ log */
+/** ตำแหน่งจาก GPS ห้ามใส่ URL หรือ log และห้ามเก็บลง storage เว้นแต่ผู้ใช้กดเก็บแผนเอง */
 export type Located = { at: LngLat; accuracyM: number }
 export type LocateProblem = { kind: 'denied' | 'unavailable' | 'timeout' | 'old' } | { kind: 'inaccurate'; accuracyM: number }
 export type Locate = () => Promise<{ status: 'ok'; located: Located } | { status: 'failed'; problem: LocateProblem }>

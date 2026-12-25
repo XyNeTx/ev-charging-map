@@ -127,6 +127,8 @@ export function stationWarnings(s: MapStation, connector: Connector | null): str
 
 const thaiDate = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short', year: 'numeric', calendar: 'gregory', timeZone: 'Asia/Bangkok' })
 
+export const dateText = (date: Date) => thaiDate.format(date)
+
 /** บอกรวมครั้งเดียวต่อหน้า เพราะข้อมูลส่วนใหญ่เก่าพร้อมกัน ใส่ทุกจุดแล้วคำเตือนอื่นจะไม่เด่น */
 export function staleNote(stations: readonly MapStation[], now: Date): string | null {
   const dates = stations.flatMap((s) => (s.verified && isStale(s.station, now) ? [checkedOn(s.station).getTime()] : []))

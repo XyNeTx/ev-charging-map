@@ -41,5 +41,5 @@ export const placeSchema = z.strictObject({
   at: z.tuple([lng, lat]).readonly(),
 })
 
-/** accuracyM มีเฉพาะตำแหน่งจาก GPS ซึ่งห้ามเก็บลงเครื่อง จึงไม่อยู่ใน placeSchema */
+/** accuracyM มีเฉพาะตำแหน่งจาก GPS ซึ่งห้ามเก็บลงเครื่องเอง จึงไม่อยู่ใน placeSchema แผนที่ผู้ใช้กดเก็บตัดช่องนี้ออก */
 export type Place = z.infer<typeof placeSchema> & { accuracyM?: number }
