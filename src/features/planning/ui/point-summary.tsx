@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
-import { listHeads, shortName, shortWarning } from '../../stations/ui/labels.ts'
+import { shortName, shortWarning } from '../../stations/ui/labels.ts'
 import { PlaceLine } from '../../stations/ui/place.tsx'
+import { PowerLine } from '../../stations/ui/station-facts.tsx'
 import type { OnRoute } from '../domain/along.ts'
 import type { Trip } from '../domain/trip.ts'
 import { percentText, pointWarnings, whereText } from './point-text.ts'
@@ -11,7 +12,8 @@ export function PointSummary({ trip, point, children }: { trip: Trip; point: OnR
     <>
       <span className="block leading-snug font-medium">{shortName(point.station)}</span>
       {children}
-      <span className="block text-note text-muted">{[whereText(point, trip), listHeads(point.station, trip.dcConnector)].filter((x) => x !== null).join(' ')}</span>
+      <PowerLine station={point.station} connector={trip.dcConnector} />
+      <span className="block text-note text-muted">{whereText(point, trip)}</span>
       <PlaceLine station={point.station} />
       {pointWarnings(point, trip).map((w) => (
         <span key={w} className="block text-note text-unsure">

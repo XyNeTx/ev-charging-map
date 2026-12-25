@@ -45,18 +45,10 @@ export function forCar(s: MapStation, connector: Connector | null): MapStation {
 /** ข้อความใต้หมุด ว่าง = ไม่รู้ทั้งความเร็วและจำนวนหัว */
 export const pinText = (s: MapStation) => [topPower(s), headCount(s)].filter((x) => x !== null).join(' · ')
 
-/** หัว DC ที่ใช้กับรถคันนี้ได้ */
-export function usableHeads(s: MapStation, connector: Connector | null): string {
-  if (likelyUse(s, connector)) return 'น่าจะมี CCS2'
-  const heads = matchingChargers(s, connector)
-  if (heads.length === 0) return s.chargers.length === 0 || connectorUnknown(s, connector) ? 'ไม่ทราบชนิดหัว' : 'ใช้กับรถคันนี้ไม่ได้'
-  const counts = heads.flatMap((c) => (c.count === null ? [] : [c.count]))
-  const powers = heads.flatMap((c) => (c.kw === null ? [] : [c.kw]))
-  const cabinets = heads.flatMap((c) => c.cabinetKw ?? [])
-  const count = counts.length === heads.length ? `ใช้ได้ ${counts.reduce((a, b) => a + b, 0)} หัว` : 'ใช้ได้ ไม่ทราบจำนวนหัว'
-  if (powers.length > 0) return `${count} แรงสุด ${Math.max(...powers)} kW`
-  return cabinets.length > 0 ? `${count} ตู้ ${Math.max(...cabinets)} kW` : count
-}
+export const NO_POWER = 'ไม่ทราบกำลังไฟและจำนวนหัว'
+
+/** ความเร็วสูงสุดและจำนวนหัวในรายการ นับหัวที่ใช้กับรถได้ ถ้าไม่มีนับทั้งหมด แล้ว stationWarnings เป็นคนเตือน */
+export const powerText = (s: MapStation, connector: Connector | null) => pinText(forCar(s, connector)) || NO_POWER
 
 const describeCharger = ({ type, connector, kw, cabinetKw, count }: Charger) =>
   [connector === null ? `${type} ไม่ทราบชนิดหัว` : connectorName(connector), kw === null ? (cabinetKw === undefined ? '' : `ตู้ ${cabinetKw} kW`) : `${kw} kW`, count === null ? '' : `${count} หัว`].filter((x) => x !== '').join(' ')
@@ -116,9 +108,6 @@ export const likelyNote = (s: MapStation) => (s.chargers.length > 0 ? 'หัว
 
 /** ในรายการคำเตือนนี้ขึ้นเกือบทุกแถว จึงใช้แบบสั้น ฉบับเต็มอยู่ในรายละเอียด */
 export const shortWarning = (s: MapStation, warning: string) => (warning === likelyNote(s) ? 'น่าจะมี CCS2 ยังไม่ยืนยัน เช็กก่อนไป' : warning)
-
-/** หัวชาร์จในรายการ null = คำเตือนบอกอยู่แล้ว */
-export const listHeads = (s: MapStation, connector: Connector | null) => (likelyUse(s, connector) ? null : usableHeads(s, connector))
 
 /** เรื่องที่ผู้ใช้ต้องรู้ก่อนเลือกจุดนี้ */
 export function stationWarnings(s: MapStation, connector: Connector | null): string[] {

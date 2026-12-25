@@ -7,8 +7,9 @@ import { useDrag } from '../../../shared/ui/use-drag.ts'
 import type { LocateState } from '../../../shared/ui/use-locate.ts'
 import type { Place } from '../../places/domain/schema.ts'
 import type { MapStation } from '../../stations/domain/merge.ts'
-import { listHeads, shortName, shortWarning, staleNote, stationWarnings } from '../../stations/ui/labels.ts'
+import { shortName, shortWarning, staleNote, stationWarnings } from '../../stations/ui/labels.ts'
 import { PlaceLine } from '../../stations/ui/place.tsx'
+import { PowerLine } from '../../stations/ui/station-facts.tsx'
 import type { CarSettings } from '../application/car-settings.ts'
 import { nearestStations, type FindNear, type Near, type Reach } from '../application/near.ts'
 import { arrivePercent } from '../domain/battery.ts'
@@ -188,8 +189,9 @@ function NearestList({ onlyReachable, here, car, startPercent, now, stations, fi
             <button type="button" onClick={() => onOpen(n)} className="flex w-full flex-wrap items-center justify-end gap-x-3 rounded-control py-2.5 text-left hover:bg-ground">
               <span className="min-w-0 flex-[1_1_11rem]">
                 <span className="block text-lead leading-snug font-semibold">{shortName(n.station)}</span>
+                <PowerLine station={n.station} connector={connector} />
                 <span className="block">{driveText(n, n.minutes === null)}</span>
-                <span className="block text-note text-muted">{[n.station.operator, car && listHeads(n.station, connector)].filter((x) => x !== null).join(' ')}</span>
+                {n.station.operator !== null && <span className="block text-note text-muted">{n.station.operator}</span>}
                 <PlaceLine station={n.station} />
                 {stationWarnings(n.station, connector).map((w) => (
                   <span key={w} className="block text-note text-unsure">

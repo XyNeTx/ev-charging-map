@@ -1,9 +1,10 @@
+import { Zap } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Fold } from '../../../shared/ui/fold.tsx'
 import type { MapStation } from '../domain/merge.ts'
 import type { Connector } from '../domain/schema.ts'
 import { matchingChargers } from '../domain/usable.ts'
-import { accessNote, dataDate, describeChargers, forCar, headCount, hoursText, SOURCE_NAMES, topPower } from './labels.ts'
+import { accessNote, dataDate, describeChargers, forCar, headCount, hoursText, NO_POWER, powerText, SOURCE_NAMES, topPower } from './labels.ts'
 
 const UNKNOWN = 'ไม่ทราบ'
 
@@ -52,12 +53,23 @@ export function StationFacts({ station: s, connector, maxDcKw, road }: Props) {
   )
 }
 
+/** บรรทัดในรายการและการ์ด: แรงสุดและจำนวนหัว */
+export function PowerLine({ station, connector }: Pick<Props, 'station' | 'connector'>) {
+  const text = powerText(station, connector)
+  return (
+    <span className={`flex items-center gap-1 leading-snug ${text === NO_POWER ? 'text-note' : 'font-semibold'}`}>
+      <Zap aria-hidden size={16} className="shrink-0" />
+      {text}
+    </span>
+  )
+}
+
 /** แรงแค่ไหนและมีกี่หัว ไม่รู้ทั้งคู่เหลือบรรทัดเดียว */
 export function PowerFigures({ station, connector }: Pick<Props, 'station' | 'connector'>) {
   const mine = forCar(station, connector)
   const power = topPower(mine)
   const heads = headCount(mine)
-  if (power === null && heads === null) return <p className="text-muted">ไม่ทราบกำลังไฟและจำนวนหัว</p>
+  if (power === null && heads === null) return <p className="text-muted">{NO_POWER}</p>
   return (
     <dl className="flex flex-wrap gap-2 text-center">
       <Figure name="แรงสุด">{power ?? UNKNOWN}</Figure>
