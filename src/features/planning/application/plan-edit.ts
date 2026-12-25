@@ -1,19 +1,24 @@
 import { z } from 'zod'
+import { isOpen } from '../../stations/domain/usable.ts'
 import type { OnRoute } from '../domain/along.ts'
 import { autoPlan, CHARGE_TO, type Plan } from '../domain/auto-plan.ts'
 import { evaluate, type Stop, type Trip } from '../domain/trip.ts'
 
 /** จุดแวะแบบย่อสำหรับเก็บใน storage */
-export const stopRefsSchema = z.array(z.strictObject({ key: z.string(), leg: z.int().min(0).max(1), chargeTo: z.number().min(0).max(100) })).max(50)
-export type StopRef = z.infer<typeof stopRefsSchema>[number]
+export const stopRefSchema = z.strictObject({ key: z.string(), leg: z.int().min(0).max(1), chargeTo: z.number().min(0).max(100) })
+export const stopRefsSchema = z.array(stopRefSchema).max(50)
+export type StopRef = z.infer<typeof stopRefSchema>
 
 export const toRefs = (stops: readonly Stop[]): StopRef[] => stops.map(({ point, chargeTo }) => ({ key: point.station.key, leg: point.leg, chargeTo }))
 
-/** null = มีจุดที่ไม่อยู่บนเส้นทางนี้แล้ว */
+/** undefined = ปิดไปแล้ว หรือไม่อยู่บนเส้นทางนี้ */
+export const findPoint = (trip: Trip, { key, leg }: Pick<StopRef, 'key' | 'leg'>) => trip.points.find((p) => p.station.key === key && p.leg === leg && isOpen(p.station))
+
+/** null = มีจุดที่ปิดหรือไม่อยู่บนเส้นทางนี้แล้ว */
 export function fromRefs(trip: Trip, refs: readonly StopRef[]): Stop[] | null {
-  const stops = refs.flatMap(({ key, leg, chargeTo }) => {
-    const point = trip.points.find((p) => p.station.key === key && p.leg === leg)
-    return point ? [{ point, chargeTo }] : []
+  const stops = refs.flatMap((ref) => {
+    const point = findPoint(trip, ref)
+    return point ? [{ point, chargeTo: ref.chargeTo }] : []
   })
   return stops.length === refs.length ? stops : null
 }

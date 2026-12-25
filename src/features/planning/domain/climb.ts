@@ -1,6 +1,9 @@
 /** ช่วงของเส้นทางที่ไต่หรือลงอย่างเดียว กม. นับจากต้นทริป */
 export type Climb = { fromKm: number; toKm: number; climbM: number; descentM: number }
 
+/** เลื่อนไปต่อท้ายขาก่อนหน้า */
+export const shiftClimbs = (climbs: readonly Climb[], byKm: number): Climb[] => climbs.map((c) => ({ ...c, fromKm: c.fromKm + byKm, toKm: c.toKm + byKm }))
+
 export type Height = { km: number; m: number }
 
 /** ข้อมูลความสูงคลาดได้หลายเมตร เปลี่ยนสะสมไม่ถึงนี้ไม่นับ */

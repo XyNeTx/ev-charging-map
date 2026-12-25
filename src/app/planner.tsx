@@ -7,6 +7,7 @@ import { buildIndex, buildLandmarkIndex } from '../features/places/domain/search
 import { geocode } from '../features/places/infrastructure/photon.ts'
 import type { SearchElsewhere } from '../features/places/ui/place-search.tsx'
 import { createNearFinder } from '../features/planning/application/near.ts'
+import { savedPlanSchema, withSavedRoutes } from '../features/planning/application/saved-plan.ts'
 import { createClimbFinder } from '../features/planning/application/route-climbs.ts'
 import { vehicleSchema } from '../features/planning/domain/vehicle.ts'
 import { TripScreen, type Places } from '../features/planning/ui/trip-screen.tsx'
@@ -15,7 +16,9 @@ import { createDistanceFinder, createRouteFinder } from '../features/routing/inf
 import type { MapStation } from '../features/stations/domain/merge.ts'
 import { mapStations } from '../features/stations/domain/sets.ts'
 import { loadStations } from '../features/stations/infrastructure/stations-api.ts'
+import { keepPage } from '../shared/browser/keep-page.ts'
 import { createLocator, locationGranted } from '../shared/browser/locate.ts'
+import { createStoredList } from '../shared/browser/stored-list.ts'
 import { operatorApps, services } from '../shared/config.ts'
 import { createThrottle } from '../shared/http/throttle.ts'
 import { Opening } from './opening.tsx'
@@ -24,8 +27,8 @@ const vehicles = z.array(vehicleSchema).parse(vehiclesJson)
 /** OSRM ให้ไม่เกิน 1 ครั้งต่อวินาทีรวมทุกงาน */
 const osrm = { baseUrl: services.osrmBaseUrl, wait: createThrottle(1000) }
 const findElevations = createElevationFinder({ baseUrl: services.elevationUrl })
-const { find } = createRouteFinder(osrm)
-const findClimbs = createClimbFinder(findElevations)
+const plans = createStoredList('plans', savedPlanSchema)
+const { use, findRoutes, findClimbs } = withSavedRoutes(plans.read, createRouteFinder(osrm).find, createClimbFinder(findElevations))
 /** แยกตัวหาเส้นทางจากของทริป การดูจุดใกล้ฉันจึงไม่ยกเลิกทริปที่กำลังหาอยู่ */
 const nearby = { findNear: createNearFinder(createDistanceFinder(osrm)), findRoutes: createRouteFinder(osrm).find, findClimbs: createClimbFinder(findElevations, 100) }
 const locate = createLocator()
@@ -57,15 +60,27 @@ async function loadPlaces(): Promise<Places> {
   }
 }
 
+const savedPlans = {
+  ...plans,
+  use,
+  keepPage: async () => {
+    // รายชื่อสถานที่โหลดทีหลัง ต้องมาก่อนจึงจะถูกเก็บไปด้วย
+    await loadPlaces().catch(() => null)
+    return keepPage()
+  },
+}
+
 export default function Planner() {
   const [stations, setStations] = useState<readonly MapStation[] | null>(null)
   const [failed, setFailed] = useState(false)
+  const [keptAt, setKeptAt] = useState<string | null>(null)
   const load = useCallback((signal: AbortSignal) => {
     loadStations(new URL('/api/stations', window.location.origin), signal).then(
-      ({ sets, kept }) => {
+      (loaded) => {
         if (signal.aborted) return
-        setStations(mapStations(sets))
-        setFailed(kept)
+        setStations(mapStations(loaded.sets))
+        setFailed(loaded.kept)
+        setKeptAt(loaded.kept ? loaded.keptAt : null)
       },
       () => {
         if (!signal.aborted) setFailed(true)
@@ -83,5 +98,5 @@ export default function Planner() {
   }
   // ไม่เปิดหน้าโดยไม่มีจุดชาร์จ เพราะจะดูเหมือนว่าเส้นทางนั้นไม่มีที่ชาร์จ
   if (stations === null) return <Opening onRetry={failed ? retry : null} />
-  return <TripScreen findRoutes={find} findClimbs={findClimbs} nearby={nearby} searchElsewhere={searchElsewhere} locate={locate} locationGranted={locationGranted} loadPlaces={loadPlaces} stations={stations} onRetryStations={failed ? retry : null} vehicles={vehicles} operatorApps={operatorApps} mapStyleUrl={services.mapStyleUrl} reportUrl={services.reportUrl} />
+  return <TripScreen savedPlans={savedPlans} stationsKeptAt={keptAt} findRoutes={findRoutes} findClimbs={findClimbs} nearby={nearby} searchElsewhere={searchElsewhere} locate={locate} locationGranted={locationGranted} loadPlaces={loadPlaces} stations={stations} onRetryStations={failed ? retry : null} vehicles={vehicles} operatorApps={operatorApps} mapStyleUrl={services.mapStyleUrl} reportUrl={services.reportUrl} />
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { z } from 'zod'
 import { readStored, writeStored } from '../../../shared/browser/storage.ts'
-import { fromRefs, recordEdit, stopRefsSchema, toRefs, undoEdit, type PlanEdit } from '../application/plan-edit.ts'
+import { fromRefs, recordEdit, stopRefsSchema, toRefs, undoEdit, type PlanEdit, type StopRef } from '../application/plan-edit.ts'
 import { autoPlan } from '../domain/auto-plan.ts'
 import type { Stop, Trip } from '../domain/trip.ts'
 
@@ -44,9 +44,11 @@ export function usePlan(trip: Trip | null, signature: string, keep: boolean) {
     },
     [edit, signature, keep],
   )
+  /** ใช้จุดแวะของแผนที่เก็บไว้ กับ signature ที่กำลังจะเปลี่ยนไปเป็น */
+  const restore = useCallback((next: string, stops: StopRef[]) => setSaved({ signature: next, edit: { stops, undo: null }, keep: true }), [])
   const undo = useCallback(() => {
     if (edit) setSaved({ signature, edit: undoEdit(edit), keep })
   }, [edit, signature, keep])
   const forgetUndo = useCallback(() => setSaved((s) => s && { ...s, edit: { ...s.edit, undo: null } }), [])
-  return { stops: current?.stops ?? null, edited: current?.edited ?? false, undoable: edit?.undo ?? null, apply, undo, forgetUndo }
+  return { stops: current?.stops ?? null, edited: current?.edited ?? false, undoable: edit?.undo ?? null, apply, restore, undo, forgetUndo }
 }
