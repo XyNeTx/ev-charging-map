@@ -55,6 +55,31 @@ describe('รวมจุดภายนอก', () => {
   })
 })
 
+const only = (operator: string | null, chargers: ExternalStation['chargers']) => merge([ext({ operator, name: 'ทดสอบ', chargers })], [], [])[0]!
+const types = (s: ReturnType<typeof only>) => s.chargers.map((c) => c.connector)
+
+describe('ชนิดหัวจากสถิติของเครือข่าย', () => {
+  const dc = { type: 'DC' as const, connector: null, kw: 120, count: 2 }
+  const ac = { type: 'AC' as const, connector: null, kw: 22, count: 1 }
+
+  test('เครือข่ายที่ไม่มี CHAdeMO ได้ CCS2 แต่ยังเตือนให้เช็ก', () => {
+    const got = only('SPARK EV', [dc])
+    expect(got).toMatchObject({ chargers: [{ ...dc, connector: 'CCS2' }], networkConnector: true, caution: 'ชนิดหัวมาจากสถิติของผู้ให้บริการ ไม่ใช่รายสาขา เช็กในแอปก่อนไป' })
+    expect([canUse(got, 'CCS2'), needsCheck(got, 'CCS2')]).toEqual([true, true])
+  })
+  test('เครือข่ายที่มี CHAdeMO แม้หัวเดียว ได้แค่ชนิดหัว AC', () => {
+    const got = only('EV Station PluZ', [dc, ac])
+    expect(types(got)).toEqual([null, 'Type2'])
+    expect(got).toMatchObject({ networkConnector: true, caution: null })
+  })
+  test('ไม่อยู่ในสถิติไม่เติม และไม่ทับชนิดที่รู้แล้ว', () => {
+    expect([types(only('iGreen+', [dc, ac])), types(only(null, [dc]))]).toEqual([[null, null], [null]])
+    const known = only('EA Anywhere', [{ ...dc, connector: 'CHAdeMO' }])
+    expect(types(known)).toEqual(['CHAdeMO'])
+    expect(known.networkConnector).toBeUndefined()
+  })
+})
+
 const pluz = (id: string, km: number, over = {}) => station({ id, name: id, operator: 'EV Station PluZ', access: null, chargers: [], ...beside(km), ...over })
 const find = (list: ReturnType<typeof merge>, key: string) => list.find((s) => s.key === key)!
 

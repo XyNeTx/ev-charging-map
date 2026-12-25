@@ -1,5 +1,5 @@
 import { distanceKm } from '../../../shared/geo/distance.ts'
-import { brandOf } from './brand.ts'
+import { brandOf, type BrandId } from './brand.ts'
 import type { StationPlacesFile, Surroundings } from './place.ts'
 import type { Candidate, ExternalStation, OpenStation, OsmStation, Station } from './schema.ts'
 
@@ -12,6 +12,8 @@ export type MapStation = Shared &
     caution: string | null
     /** กำลังไฟและจำนวนหัว DC ยืมมาจากจุดภายนอก ไม่ใช่จากแหล่งของจุดนี้ */
     outsidePower?: true
+    /** ชนิดหัวมาจากสถิติทั้งเครือข่าย ไม่ใช่รายสาขา */
+    networkConnector?: true
   } & (
    
     | { verified: true; key: string; name: string; station: Station }
@@ -39,12 +41,12 @@ const OWN_SITES: Readonly<Record<string, { publisher: string; url: string }>> = 
 const WRONG_PLACE: ReadonlySet<string> = new Set(['alltheplaces/ptt_th/15297'])
 
 const PEA_TWO_PINS = 'PEA ลงตำแหน่งไว้สองที่ไม่ตรงกัน เช็กในแอป PEA VOLTA ก่อนไป'
-const TRAT_HEADS = 'ชนิดหัวมาจากสถิติของผู้ให้บริการ ไม่ใช่รายสาขา เช็กในแอปก่อนไป'
+const NETWORK_HEADS = 'ชนิดหัวมาจากสถิติของผู้ให้บริการ ไม่ใช่รายสาขา เช็กในแอปก่อนไป'
 
 /** จุดตรวจแล้วที่หลักฐานบางเรื่องยังไม่แน่ แผนยังใช้ได้แต่เลือกจุดอื่นก่อน */
 const CHECKED_CAUTION: ReadonlyMap<string, string> = new Map([
   ...['186', '187', '262'].map((n) => [`pea-volta-no-${n}`, PEA_TWO_PINS] as const),
-  ...['03', '07', '08', '10', '11', '15', '24'].map((n) => [`trat-${n}`, TRAT_HEADS] as const),
+  ...['03', '07', '08', '10', '11', '15', '24'].map((n) => [`trat-${n}`, NETWORK_HEADS] as const),
   ['pea-volta-no-386', 'PEA บอกว่าเป็นตู้ 120 kW แต่ไม่บอกชนิดหัว จุดแบบเดียวกันเป็น CCS2 เช็กในแอปก่อนไป'],
   ['ptt-khaem-son', 'เว็บ ปตท. ไม่ได้ลงว่าปั๊มนี้มีที่ชาร์จ ข้อมูลมาจากเว็บรวมสถานี เช็กในแอปก่อนไป'],
 ])
@@ -73,6 +75,23 @@ function fromOwnSite({ id, name, operator, placeName, lat, lng, updatedAt }: Ope
     sources: [{ ...site, license: 'CC0-1.0', supports: ['name', 'operator', 'placeName', 'coordinates'], checkedAt: updatedAt }],
     ownerVerifiedAt: null,
   }
+}
+
+/**
+ * ตาราง EVAT 30 ก.ย. 2026 (evat.or.th) นับหัวของแต่ละเครือข่ายทั้งประเทศ แยกเป็น CCS2, CHAdeMO และ Type 2
+ * หัว AC ทุกหัวในตารางเป็น Type 2 ส่วนเครือข่ายใน CCS2_ONLY ไม่มี CHAdeMO เลย
+ */
+const CCS2_ONLY: ReadonlySet<BrandId> = new Set(['ea', 'spark', 'mg', 'altervim', 'chargeplus', 'gwm'])
+const TYPE2_ONLY: ReadonlySet<BrandId> = new Set([...CCS2_ONLY, 'pluz', 'elex', 'pea', 'rever', 'evolt', 'mea', 'onion', 'galvanic'])
+
+/** เติมชนิดหัวที่ไม่รู้จากสถิติของเครือข่าย หัว DC ต้องเตือน เพราะแผนใช้เลือกจุด */
+function withNetworkConnector(s: MapStation): MapStation {
+  const brand = brandOf(s)
+  const fills = (c: Shared['chargers'][number]) => c.connector === null && (c.type === 'DC' ? CCS2_ONLY : TYPE2_ONLY).has(brand)
+  const filled = s.chargers.filter(fills)
+  if (filled.length === 0) return s
+  const chargers = s.chargers.map((c) => (fills(c) ? { ...c, connector: c.type === 'DC' ? ('CCS2' as const) : ('Type2' as const) } : c))
+  return { ...s, chargers, networkConnector: true, caution: s.caution ?? (filled.some((c) => c.type === 'DC') ? NETWORK_HEADS : null) }
 }
 
 export type Spot = { operator: string | null; name: string | null; lat: number; lng: number }
@@ -169,7 +188,7 @@ export function mergeStations(stations: readonly Station[], osm: readonly OsmSta
     if (!chargers || s.chargers.some((c) => c.type === 'DC') || s.access === 'restricted' || s.access === 'customer') return s
     return { ...s, chargers: [...s.chargers, ...chargers], outsidePower: true }
   }
-  return [
+  const merged: MapStation[] = [
     ...stations.filter((s) => s.status !== 'closed').map((s) => withPower(s, { ...shared(s), ...UNKNOWN_PLACE, caution: CHECKED_CAUTION.get(s.id) ?? null, verified: true, key: s.id, name: s.name, station: s })),
     ...own.map((o): MapStation => {
       const { station, caution } = withOsmHeads(o, heads.get(o.id))
@@ -185,6 +204,7 @@ export function mergeStations(stations: readonly Station[], osm: readonly OsmSta
     }),
     ...outside.map((c): MapStation => ({ ...shared({ ...c, placeName: null, access: null }), ...UNKNOWN_PLACE, caution: teslaDoubt(c, stations), verified: false, key: c.id, name: c.name, from: 'external', editedAt: c.updatedAt })),
   ]
+  return merged.map(withNetworkConnector)
 }
 
 /** เติมประเภทสถานที่และร้านรอบๆ จุดที่ยังไม่มีในไฟล์คงเป็นไม่รู้ */
