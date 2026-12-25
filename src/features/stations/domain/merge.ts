@@ -40,6 +40,9 @@ const OWN_SITES: Readonly<Record<string, { publisher: string; url: string }>> = 
 /** เว็บของเจ้าของลงพิกัดไม่ตรงกับที่อยู่ ห้ามแก้ไฟล์ด้วยมือ จึงเตือนแทน */
 const WRONG_PLACE: ReadonlySet<string> = new Set(['alltheplaces/ptt_th/15297'])
 
+/** จุดภายนอกที่เป็นคนละแห่งกับจุดข้างๆ แม้เครือข่ายเดียวกัน ไม่รวมและไม่ให้ยืมหัว */
+const SEPARATE: ReadonlySet<string> = new Set(['ext/14.735639,100.102898/PEAVOLTA'])
+
 const PEA_TWO_PINS = 'PEA ลงตำแหน่งไว้สองที่ไม่ตรงกัน เช็กในแอป PEA VOLTA ก่อนไป'
 const NETWORK_HEADS = 'ชนิดหัวมาจากสถิติของผู้ให้บริการ ไม่ใช่รายสาขา เช็กในแอปก่อนไป'
 
@@ -150,7 +153,7 @@ export const canBorrow = ({ chargers, access }: Pick<MapStation, 'chargers' | 'a
 function outsideHeads(known: readonly Spot[], external: readonly Omit<ExternalStation, 'source'>[]): ReadonlyMap<Spot, Shared['chargers']> {
   const found = new Map<Spot, { km: number; chargers: Shared['chargers'] }>()
   for (const e of external) {
-    if (!e.chargers.some((c) => c.type === 'DC')) continue
+    if (SEPARATE.has(e.id) || !e.chargers.some((c) => c.type === 'DC')) continue
     const chargers = e.chargers.map((c) => ({ ...c, connector: null }))
     const [spot] = known.filter((k) => sameVenue(k, e)).toSorted((a, b) => spanKm(a, e) - spanKm(b, e))
     if (!spot) continue
@@ -185,7 +188,7 @@ export function mergeStations(stations: readonly Station[], osm: readonly OsmSta
     known.push(o)
     return true
   })
-  const outside = external.filter((c) => !known.some((k) => sameVenue(k, c)))
+  const outside = external.filter((c) => SEPARATE.has(c.id) || !known.some((k) => sameVenue(k, c)))
   const borrowed = outsideHeads(known, external)
   const withPower = (spot: Spot, s: MapStation): MapStation => {
     const lent = borrowed.get(spot)
