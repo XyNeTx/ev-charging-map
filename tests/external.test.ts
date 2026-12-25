@@ -98,10 +98,14 @@ describe('อ่านไฟล์นำเข้า', () => {
     ['คอลัมน์แปลก', 'name,lat,lng,source,ราคา\nก,14.1,100.1,https://example.com,5'],
     ['ตัวเลขอ่านไม่ได้', 'name,lat,lng,source,type,kw\nก,14.1,100.1,https://example.com,DC,120 kW'],
     ['ช่องไม่ครบ', 'name,lat,lng,source\nก,14.1,100.1'],
-    ['Google Maps', 'name,lat,lng,source\nก,14.1,100.1,https://www.google.co.th/maps/x'],
-    ['ลิงก์ย่อ Google Maps', 'name,lat,lng,source\nก,14.1,100.1,https://maps.app.goo.gl/x'],
+    ['Apple Maps', 'name,lat,lng,source\nก,14.1,100.1,https://maps.apple.com/x'],
+    ['PlugShare', 'name,lat,lng,source\nก,14.1,100.1,https://www.plugshare.com/x'],
   ])('ไม่รับ: %s', (_name, csv) => {
     expect(() => parseExternal(csv, 'csv')).toThrow()
+  })
+  test('รับลิงก์หมุด Google Maps', () => {
+    const source = 'https://www.google.com/maps/search/?api=1&query=14.1,100.1'
+    expect(read({ source })).toMatchObject([{ source }])
   })
 })
 

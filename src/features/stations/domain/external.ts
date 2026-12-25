@@ -5,8 +5,8 @@ import { chargerSchema, externalStationSchema, type ExternalStation } from './sc
 import type { StationSets } from './sets.ts'
 
 /** เว็บที่ห้ามคัดลอกรายชื่อสถานที่ไปใช้ */
-const FORBIDDEN = /(^|\.)(google(\.[a-z]{2,3}){1,2}|goo\.gl|maps\.apple\.com|plugshare\.com)$/i
-/** เงื่อนไขของแผนที่พวกนี้ห้ามนำไปสร้างรายชื่อ */
+const FORBIDDEN = /(^|\.)(maps\.apple\.com|plugshare\.com)$/i
+/** Google Maps รับเฉพาะหมุดที่เจ้าของเว็บส่งมาเอง (docs/ev-station-external.md) โค้ดแยกไม่ได้ว่าใครส่ง */
 const allowed = (url: string) => !FORBIDDEN.test(new URL(url).hostname)
 
 /** หนึ่งจุดที่ส่งเข้ามา ช่องที่ไม่รู้ให้เว้น ไม่ใส่ id = จุดใหม่ */
@@ -15,7 +15,7 @@ export const externalInputSchema = z.strictObject({
   name: text,
   lat,
   lng,
-  source: externalStationSchema.shape.source.refine(allowed, 'ห้ามใช้ข้อมูลจาก Google Maps, Apple Maps หรือ PlugShare'),
+  source: externalStationSchema.shape.source.refine(allowed, 'ห้ามใช้ข้อมูลจาก Apple Maps หรือ PlugShare'),
   operator: text.nullable().default(null),
   chargers: z.array(chargerSchema.extend({ connector: chargerSchema.shape.connector.default(null), kw: chargerSchema.shape.kw.default(null), count: chargerSchema.shape.count.default(null) })).default([]),
   openHours: text.nullable().default(null),
