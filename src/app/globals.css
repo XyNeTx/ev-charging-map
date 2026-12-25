@@ -32,6 +32,8 @@
   --radius-sign: 0.875rem;
   --radius-control: 0.75rem;
   --ease-main: cubic-bezier(0.2, 0.8, 0.3, 1);
+  --default-transition-duration: 120ms;
+  --default-transition-timing-function: var(--ease-main);
 }
 
 /* มือถือแนวนอน */
@@ -56,6 +58,14 @@
   button:not(:disabled) {
     cursor: pointer;
   }
+  /* ทุกอย่างที่กดได้ตอบสนองเหมือนกัน ปุ่มที่มีขอบยุบแทนการจาง (ดู .button-*) */
+  :is(button, a, summary, select, label) {
+    transition: 120ms var(--ease-main);
+    transition-property: color, background-color, border-color, box-shadow, opacity, filter, translate, scale;
+  }
+  :is(button:not(:disabled), a, summary, label:has([type="radio"], [type="checkbox"])):active {
+    opacity: 0.6;
+  }
 }
 
 @layer components {
@@ -77,12 +87,9 @@
     font-weight: 700;
     line-height: 1.3;
     text-align: center;
-    transition:
-      translate 120ms var(--ease-main),
-      box-shadow 120ms var(--ease-main),
-      filter 120ms var(--ease-main);
   }
-  .button-main:active {
+  .button-main:not(:disabled):active {
+    opacity: 1;
     translate: 0 2px;
     box-shadow: 0 1px 0 var(--color-ink);
   }
@@ -100,7 +107,6 @@
     font-weight: 500;
     line-height: 1.3;
     text-align: center;
-    transition: filter 120ms var(--ease-main);
   }
   .button-soft::after,
   .button-round::after {
@@ -132,6 +138,11 @@
     border: 1.5px solid;
     border-radius: 50%;
   }
+  .button-soft:not(:disabled):active,
+  .button-round:not(:disabled):active {
+    opacity: 1;
+    scale: 0.96;
+  }
   .button-main:hover,
   .button-soft:not(:disabled):hover,
   .button-round:hover {
@@ -147,13 +158,45 @@
     background: var(--color-surface);
     /* ต่ำกว่า 16px แล้ว iPhone ซูมจอเองตอนพิมพ์ */
     font-size: max(1rem, 16px);
+    transition: border-color 120ms var(--ease-main);
   }
   .field[aria-invalid="true"] {
     border-color: var(--color-danger);
   }
 
+  .fold-arrow {
+    transition: rotate 200ms var(--ease-main);
+  }
   .fold[open] > summary > .fold-arrow {
     rotate: 180deg;
+  }
+  /* กฎลดการเคลื่อนไหวท้ายไฟล์ไม่ครอบ ::details-content จึงกันไว้ตรงนี้ */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (interpolate-size: allow-keywords) {
+      .fold {
+        interpolate-size: allow-keywords;
+      }
+      .fold::details-content {
+        height: 0;
+        overflow-y: clip;
+        opacity: 0;
+        transition:
+          height 200ms var(--ease-main),
+          opacity 200ms var(--ease-main),
+          content-visibility 200ms allow-discrete;
+      }
+      /* กางเสร็จแล้วเลิกตัด ไม่งั้นกรอบ focus ขาด */
+      .fold[open]::details-content {
+        height: auto;
+        overflow-y: visible;
+        opacity: 1;
+        transition:
+          height 200ms var(--ease-main),
+          opacity 200ms var(--ease-main),
+          overflow-y 200ms step-end allow-discrete,
+          content-visibility 200ms allow-discrete;
+      }
+    }
   }
   /* ขีดจับบอกว่าลากได้ มีเฉพาะจอเล็ก */
   .grip {
@@ -393,6 +436,7 @@
 
   .sheet {
     animation: rise 200ms var(--ease-main);
+    transition: translate 200ms var(--ease-main);
   }
   /* อยู่ในส่วนที่มองเห็นเหนือแป้นพิมพ์ ห้ามเลื่อนขึ้นตอนเปิด เพราะ Safari จะเลื่อนหน้าไปหาช่องพิมพ์ที่ยังอยู่ใต้จอ */
   .sheet-typing {
@@ -404,12 +448,17 @@
   }
   .sheet::backdrop {
     background: rgb(23 25 28 / 0.6);
+    animation: shade 200ms;
   }
   .toast {
     animation: rise 180ms var(--ease-main);
   }
   .pin {
     animation: pin-in 180ms var(--ease-main);
+  }
+  /* สิ่งที่เพิ่งโผล่จากการกด */
+  .appear {
+    animation: appear 180ms var(--ease-main);
   }
 
   /* จอเล็กดูทีละอย่าง: แผงบังแผนที่เต็มจอ หรือเหลือแค่หัวแผงแล้วแผนที่อยู่ข้างล่าง (shell-show-map) */
@@ -485,6 +534,13 @@
   }
 }
 
+@keyframes appear {
+  from {
+    translate: 0 6px;
+    opacity: 0;
+  }
+}
+
 @keyframes barrier {
   to {
     background-position: 45px 0;
@@ -506,6 +562,12 @@
 @keyframes rise {
   from {
     translate: 0 100%;
+  }
+}
+
+@keyframes shade {
+  from {
+    opacity: 0;
   }
 }
 

@@ -10,7 +10,7 @@ const TOGGLES = [
 type ToggleProps = { label: string; checked: boolean; onChange: (checked: boolean) => void }
 
 /** เครื่องหมายถูกบอกว่าเลือกอยู่ ไม่ใช้สีอย่างเดียว */
-const Mark = () => <Check aria-hidden size={16} strokeWidth={3} className="hidden shrink-0 group-has-checked:block" />
+const Mark = () => <Check aria-hidden size={16} strokeWidth={3} className="pin hidden shrink-0 group-has-checked:block" />
 
 /** ชิปแถวเดียว จอเล็กเลื่อนข้าง จอกว้างไม่มีนิ้วให้ปัดจึงขึ้นบรรทัดใหม่ เว้นบนล่างให้พื้นที่แตะและกรอบ focus */
 export const CHIP_ROW = '-mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 py-1.5 [scrollbar-width:none] lg:flex-wrap'

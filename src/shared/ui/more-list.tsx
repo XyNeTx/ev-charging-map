@@ -22,8 +22,8 @@ export function MoreList<T>({ items, keyOf, always, children }: Props<T>) {
   return (
     <>
       <ul ref={list} className="divide-y divide-line">
-        {shown.map((item) => (
-          <li key={keyOf(item)}>{children(item)}</li>
+        {shown.map((item, i) => (
+          <li key={keyOf(item)} className={all && i >= FIRST ? 'appear' : undefined}>{children(item)}</li>
         ))}
       </ul>
       {shown.length < items.length && (

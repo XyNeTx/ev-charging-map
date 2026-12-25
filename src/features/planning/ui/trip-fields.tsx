@@ -67,12 +67,12 @@ export function RoundTripSwitch({ checked, onChange }: { checked: boolean; onCha
   return (
     <label className={`${TILE} cursor-pointer has-focus-visible:outline-4 has-focus-visible:outline-offset-3 ${checked ? 'border-info bg-info/10' : 'border-ink'}`}>
       <input type="checkbox" role="switch" checked={checked} aria-checked={checked} onChange={(e) => onChange(e.target.checked)} className="sr-only" />
-      <span aria-hidden className={`grid size-6 shrink-0 place-items-center rounded-full text-surface ${checked ? 'bg-info' : 'bg-control'}`}>
+      <span aria-hidden className={`grid size-6 shrink-0 place-items-center rounded-full text-surface transition-colors ${checked ? 'bg-info' : 'bg-control'}`}>
         <Undo2 size={14} strokeWidth={3} className="-rotate-90" />
       </span>
       <span className="min-w-0 flex-1 font-semibold">ไป-กลับ</span>
-      <span aria-hidden className={`w-9 shrink-0 rounded-full p-0.5 ${checked ? 'bg-info' : 'bg-control'}`}>
-        <span className={`block size-4 rounded-full bg-surface ${checked ? 'translate-x-4' : ''}`} />
+      <span aria-hidden className={`w-9 shrink-0 rounded-full p-0.5 transition-colors ${checked ? 'bg-info' : 'bg-control'}`}>
+        <span className={`block size-4 rounded-full bg-surface transition-transform ${checked ? 'translate-x-4' : ''}`} />
       </span>
     </label>
   )

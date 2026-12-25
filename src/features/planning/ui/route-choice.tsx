@@ -79,6 +79,6 @@ const Fact = ({ value, unit, better }: FactProps) => (
   <span className="flex flex-wrap items-baseline gap-x-1.5 py-0.5 text-note">
     <span className="text-lead leading-tight font-bold">{value}</span>
     <span>{unit}</span>
-    {better && <span className="rounded-md bg-ink px-1.5 font-semibold text-surface group-has-checked:bg-surface group-has-checked:text-sign">{better}</span>}
+    {better && <span className="rounded-md bg-ink px-1.5 font-semibold text-surface transition-colors group-has-checked:bg-surface group-has-checked:text-sign">{better}</span>}
   </span>
 )

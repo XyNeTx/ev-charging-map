@@ -26,7 +26,7 @@ export function ChangeSheet({ trip, stops, index, onPick, onClose }: Props) {
   const list = (rows: readonly ChangeOption[]) => (
     <MoreList items={rows} keyOf={({ point }) => `${point.station.key} ${point.leg}`} always={({ point }) => point === current}>
       {({ point, arrive }) => (
-        <button type="button" onClick={() => (point === current ? onClose() : onPick(point))} className="flex w-full flex-wrap items-center justify-end gap-x-3 py-2.5 text-left">
+        <button type="button" onClick={() => (point === current ? onClose() : onPick(point))} className="flex w-full flex-wrap items-center justify-end gap-x-3 rounded-control py-2.5 text-left hover:bg-ground">
           <span className="min-w-0 flex-[1_1_11rem]">
             <PointSummary trip={trip} point={point}>
               {point === current && <span className="block text-note font-semibold text-sign">แวะอยู่</span>}

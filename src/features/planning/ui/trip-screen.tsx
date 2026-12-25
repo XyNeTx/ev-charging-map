@@ -475,7 +475,7 @@ export function TripScreen({ findRoutes, findClimbs, nearby, searchElsewhere, lo
               {legs && (
                 <>
                   {text && (
-                    <output className={`sign m-1 flex items-center gap-3 px-3 py-2 leading-snug ${answerBoard(text.tone)}`}>
+                    <output className={`appear sign m-1 flex items-center gap-3 px-3 py-2 leading-snug ${answerBoard(text.tone)}`}>
                       <AnswerMark tone={text.tone} />
                       <span className="min-w-0 flex-1">
                         <span className="block text-title font-semibold">{text.title}</span>
