@@ -11,7 +11,7 @@ import type { Station } from '../src/features/stations/domain/schema.ts'
 import { canUse } from '../src/features/stations/domain/usable.ts'
 import { answerText } from '../src/features/planning/ui/trip-answer.tsx'
 import { fallbackText, gapText } from '../src/features/planning/ui/point-text.ts'
-import { shortName, staleNote, stationWarnings, usableHeads } from '../src/features/stations/ui/labels.ts'
+import { powerText, shortName, staleNote, stationWarnings } from '../src/features/stations/ui/labels.ts'
 import { beside, northRoute, osmStation, reversed, station } from './builders.ts'
 
 const NOW = new Date('2026-12-23T12:00:00+07:00')
@@ -237,12 +237,15 @@ describe('ข้อความของจุดชาร์จ', () => {
     expect(shortName(named({ name: 'PEA VOLTAตาก', operator: 'PEA VOLTA' }))).toBe('PEA VOLTAตาก')
     expect(shortName(named({ name: 'EleX', operator: 'EleX' }))).toBe('EleX')
   })
-  test('บอกหัวที่ใช้ได้โดยไม่เดาจำนวน', () => {
-    expect(usableHeads(verified([...dc(50, 2), ...dc(null, 1)]), 'CCS2')).toBe('ใช้ได้ 3 หัว แรงสุด 50 kW')
-    expect(usableHeads(verified(dc(null, null)), 'CCS2')).toBe('ใช้ได้ ไม่ทราบจำนวนหัว')
-    expect(usableHeads(verified(dc(50, 2)), 'CHAdeMO')).toBe('ใช้กับรถคันนี้ไม่ได้')
-    expect(usableHeads(verified([]), 'CCS2')).toBe('ไม่ทราบชนิดหัว')
-    expect(usableHeads(verified([unknownDc]), 'CCS2')).toBe('ไม่ทราบชนิดหัว')
+  test('บอกความเร็วและจำนวนหัวโดยไม่เดาส่วนที่ไม่รู้', () => {
+    expect(powerText(verified([...dc(50, 2), ...dc(null, 1)]), 'CCS2')).toBe('50 kW · 3 หัว')
+    expect(powerText(verified(dc(120, null)), 'CCS2')).toBe('120 kW')
+    expect(powerText(verified(dc(null, null)), 'CCS2')).toBe('ไม่ทราบกำลังไฟและจำนวนหัว')
+    expect(powerText(verified([]), null)).toBe('ไม่ทราบกำลังไฟและจำนวนหัว')
+  })
+  test('หัวไม่ตรงกับรถ บอกของทั้งจุดคู่กับคำเตือน', () => {
+    expect(powerText(verified(dc(50, 2)), 'CHAdeMO')).toBe('50 kW · 2 หัว')
+    expect(stationWarnings(verified(dc(50, 2)), 'CHAdeMO')).toEqual(['CCS2 ใช้ชาร์จ DC กับรถคันนี้ไม่ได้'])
   })
 })
 

@@ -5,6 +5,7 @@ import { Hanging } from '../../../shared/ui/hanging.tsx'
 import { useReducedMotion } from '../../../shared/ui/use-media.ts'
 import { canAdd, isConfirmed } from '../../stations/domain/usable.ts'
 import { shortName, waitText } from '../../stations/ui/labels.ts'
+import { PowerLine } from '../../stations/ui/station-facts.tsx'
 import type { Answer, Segment } from '../application/plan-view.ts'
 import type { OnRoute } from '../domain/along.ts'
 import { shownPercent } from '../domain/battery.ts'
@@ -186,6 +187,7 @@ export function PlanScreen({ trip, answer, text, title, names, evaluation, segme
                         <Badge>{i + 1}</Badge>
                         <span className="min-w-0 flex-[1_1_7rem]">
                           <span className="block font-medium">{shortName(point.station)}</span>
+                          <PowerLine station={point.station} connector={trip.dcConnector} />
                           <span className="block text-note">{`กม. ${point.km.toFixed(0)}`}</span>
                         </span>
                         <span className="text-note">
@@ -284,6 +286,7 @@ function StopCard({ trip, number, stop: { point, arrive, chargeTo, status }, km,
             <Badge>{number}</Badge>
             <span className="min-w-0 flex-1">{shortName(station)}</span>
           </h2>
+          <PowerLine station={station} connector={trip.dcConnector} />
           <p>{whereText(point, trip)}</p>
         </div>
       </div>
