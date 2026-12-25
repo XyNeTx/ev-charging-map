@@ -23,7 +23,7 @@ const REASONS: Record<FetchFailure, string> = {
 
 export function LookupBusy() {
   return (
-    <output className="barrier barrier-busy block">
+    <output className="appear barrier barrier-busy block">
       <span className="block px-4 pt-3 font-semibold">กำลังหาเส้นทาง</span>
       <span className="block px-4 pb-3 text-muted">แก้ข้อมูลด้านบนได้ระหว่างรอ</span>
     </output>
@@ -32,7 +32,7 @@ export function LookupBusy() {
 
 export function LookupFailed({ failure, onRetry }: { failure: FetchFailure; onRetry: () => void }) {
   return (
-    <div role="alert" className="barrier">
+    <div role="alert" className="appear barrier">
       <div className="grid gap-2 px-4 py-3">
         <p className="text-lead font-semibold">หาเส้นทางไม่ได้ตอนนี้</p>
         <p>{`${REASONS[failure]} ข้อมูลที่กรอกยังอยู่ครบ`}</p>
@@ -144,7 +144,7 @@ export function ClimbNotice({ state, onRetry }: ClimbNoticeProps) {
     )
   }
   if (state === 'no-rate') return <Caution>ยังไม่รวมการขึ้นเขา เพราะยังไม่ได้ใส่ค่าขึ้นเขาในข้อมูลรถ</Caution>
-  return <output className="block rounded-control bg-surface px-3 py-2">{state === 'loading' ? 'กำลังรวมการขึ้นเขา' : 'รวมการขึ้นเขาแล้ว จุดแวะจึงต่างจากแผนทางราบ'}</output>
+  return <output className="appear block rounded-control bg-surface px-3 py-2">{state === 'loading' ? 'กำลังรวมการขึ้นเขา' : 'รวมการขึ้นเขาแล้ว จุดแวะจึงต่างจากแผนทางราบ'}</output>
 }
 
 /** climbM = ไต่รวมทั้งทริป null = คิดบนทางราบ */

@@ -244,15 +244,15 @@ function Strip({ kms, stops, names, card, onPick }: StripProps) {
     if (button && nav.current) nav.current.scrollLeft = button.offsetLeft - nav.current.clientWidth / 2
   }, [card])
   return (
-    <nav ref={nav} aria-label="ทุกจุดในแผน" className="relative mx-2 flex low:col-span-2 items-center overflow-x-auto py-1.5 [scrollbar-width:none]">
+    <nav ref={nav} aria-label="ทุกจุดในแผน" className="relative mx-2 flex low:col-span-2 items-center overflow-x-auto py-1.5 motion-safe:scroll-smooth [scrollbar-width:none]">
       {kms.map((km, i) => {
         const stop = stops[i - 1]
         const name = stop ? `จุดแวะที่ ${i} ${shortName(stop.point.station)}` : i === 0 ? `ต้นทาง ${names.from}` : `ปลายทาง ${names.end}`
         const color = !stop ? 'size-4.5 rounded-full border-ink bg-surface' : `h-7 min-w-7 rounded-lg border-surface px-1 text-surface ${isConfirmed(stop.point.station) ? 'bg-sign' : 'border-dashed bg-unsure'}`
         return [
-          i > 0 && <span key={`line-${i}`} aria-hidden style={{ flexGrow: Math.max(1, km - (kms[i - 1] ?? 0)) }} className={`-mx-2 h-1.5 min-w-3 basis-0 ${i <= card ? 'bg-caution' : 'bg-surface'}`} />,
+          i > 0 && <span key={`line-${i}`} aria-hidden style={{ flexGrow: Math.max(1, km - (kms[i - 1] ?? 0)) }} className={`-mx-2 h-1.5 min-w-3 basis-0 transition-colors ${i <= card ? 'bg-caution' : 'bg-surface'}`} />,
           <button key={`card-${i}`} data-card={i} type="button" aria-label={name} aria-current={i === card ? 'step' : undefined} onClick={() => onPick(i)} className="relative grid size-11 shrink-0 place-items-center outline-offset-0!">
-            <span className={`grid place-items-center border-2 text-[min(0.875rem,18px)] leading-none font-bold ${color} ${i === card ? 'ring-4 ring-ink' : ''}`}>{stop && i}</span>
+            <span className={`grid place-items-center border-2 transition-shadow text-[min(0.875rem,18px)] leading-none font-bold ${color} ${i === card ? 'ring-4 ring-ink' : ''}`}>{stop && i}</span>
           </button>,
         ]
       })}

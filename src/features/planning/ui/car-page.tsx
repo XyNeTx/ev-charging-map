@@ -52,8 +52,12 @@ export function CarPage({ car, vehicles, onSave }: Props) {
     const wrong = CAR_FIELDS.find((f) => result.errors[f])
     const field = e.currentTarget.querySelector<HTMLElement>(`[name="${wrong}"]`)
     // ช่องที่ผิดอาจอยู่ในส่วนที่พับไว้ ต้องกางก่อนจึง focus ได้
-    field?.closest('details')?.setAttribute('open', '')
+    const fold = field?.closest('details')
+    // ระหว่างที่ค่อยๆ กาง focus ไม่ได้ จึงกางทันทีโดยถอดคลาสที่ทำให้เคลื่อนไหวไว้ก่อน
+    fold?.classList.remove('fold')
+    fold?.setAttribute('open', '')
     field?.focus()
+    fold?.classList.add('fold')
   }
 
   const describe = (field: CarField, hint?: string) => ({ name: field, defaultValue: initial[field], 'aria-invalid': errors[field] !== undefined, 'aria-describedby': errors[field] !== undefined || hint !== undefined ? `${field}-note` : undefined })
@@ -147,7 +151,7 @@ function Row({ field, label, hint, error, children }: RowProps) {
         {children}
       </label>
       {note !== undefined && (
-        <p id={`${field}-note`} className={`mt-1 text-note ${error === undefined ? 'text-muted' : 'text-danger'}`}>
+        <p id={`${field}-note`} className={`mt-1 text-note ${error === undefined ? 'text-muted' : 'appear text-danger'}`}>
           {note}
         </p>
       )}

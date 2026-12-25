@@ -19,7 +19,7 @@ type Props = {
 
 export function LocateNotice({ state, onRetry, onPickOnMap }: Props) {
   if (state.status === 'idle') return null
-  if (state.status === 'busy') return <output className="block rounded-control bg-ground px-3 py-2">กำลังหาตำแหน่ง ถ้าเบราว์เซอร์ถาม ให้กดอนุญาต</output>
+  if (state.status === 'busy') return <output className="appear block rounded-control bg-ground px-3 py-2">กำลังหาตำแหน่ง ถ้าเบราว์เซอร์ถาม ให้กดอนุญาต</output>
   return (
     <Caution alert>
       <p>{reason(state.problem)}</p>

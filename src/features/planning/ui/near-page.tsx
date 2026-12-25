@@ -122,10 +122,10 @@ export function NearPage({ mode, here, locating, car, startPercent, now, station
           )}
         </div>
         {mode === 'map' && expanded && (
-          <>
+          <div className="appear grid gap-3">
             {battery}
             {reachNote}
-          </>
+          </div>
         )}
         {mode !== 'map' && battery && (
           <Fold title={rangeText ?? `แบตตอนนี้ ${startPercent}%`}>
@@ -185,7 +185,7 @@ function NearestList({ onlyReachable, here, car, startPercent, now, stations, fi
       <ul className="mt-1.5 divide-y divide-line border-t border-line">
         {rows?.map((n) => (
           <li key={n.station.key}>
-            <button type="button" onClick={() => onOpen(n)} className="flex w-full flex-wrap items-center justify-end gap-x-3 py-2.5 text-left">
+            <button type="button" onClick={() => onOpen(n)} className="flex w-full flex-wrap items-center justify-end gap-x-3 rounded-control py-2.5 text-left hover:bg-ground">
               <span className="min-w-0 flex-[1_1_11rem]">
                 <span className="block text-lead leading-snug font-semibold">{shortName(n.station)}</span>
                 <span className="block">{driveText(n, n.minutes === null)}</span>

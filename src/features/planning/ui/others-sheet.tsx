@@ -42,7 +42,7 @@ function StationRow({ trip, point, arrive, onOpen, onAdd }: StationRowProps) {
   const name = shortName(point.station)
   return (
     <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 py-2.5">
-      <button type="button" onClick={() => onOpen(point)} className="min-w-0 flex-[1_1_8rem] text-left">
+      <button type="button" onClick={() => onOpen(point)} className="min-w-0 flex-[1_1_8rem] rounded-control text-left hover:bg-ground">
         <PointSummary trip={trip} point={point} />
       </button>
       <ArriveNumber trip={trip} arrive={arrive} />
