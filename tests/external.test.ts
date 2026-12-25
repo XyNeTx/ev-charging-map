@@ -40,6 +40,12 @@ describe('รวมจุดภายนอก', () => {
   test('ที่เดียวกันใช้ข้อมูลเดิม ไม่ว่าจากจุดที่ตรวจแล้วหรือ OSM', () => {
     expect(merge([ext(beside(50.2)), ext({ id: 'feed/b', operator: null, name: 'ทดสอบ', ...beside(60.1) })]).map((s) => s.key)).toEqual(['test-a', 'node/1'])
   })
+  test('จุดที่ระบุว่าเป็นคนละแห่ง ขึ้นหมุดของตัวเอง และจุดเดิมไม่ยืมหัว', () => {
+    const own = [station({ operator: 'EV Station PluZ', chargers: [], ...beside(50) })]
+    const near = (id: string) => merge([ext({ id, ...beside(50.05) })], own, []).map((s) => [s.key, s.chargers.length])
+    expect(near('ext/14.735639,100.102898/PEAVOLTA')).toEqual([['test-a', 0], ['ext/14.735639,100.102898/PEAVOLTA', 1]])
+    expect(near('feed/a')).toEqual([['test-a', 1]])
+  })
   test('นับเป็นยืนยันแล้วและแผนเลือกได้ แต่ชนิดหัวที่ไม่รู้ยังต้องเตือน', () => {
     const [unknown, ccs2] = [ext(), ext({ chargers: [{ type: 'DC', connector: 'CCS2', kw: 120, count: 2 }] })].map((s) => merge([s]).find((x) => x.key === 'feed/a')!)
     expect(unknown).toMatchObject({ verified: false, access: null })
