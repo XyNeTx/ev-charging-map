@@ -30,6 +30,7 @@ async function importFile(path: string): Promise<void> {
   const r = await importExternal(store, inputs, thailand, new Date(), dryRun)
   console.log(`${dryRun ? 'ลองเท่านั้น ยังไม่บันทึก ' : ''}เพิ่ม ${r.added.length} แก้ ${r.updated.length} เหมือนเดิม ${r.unchanged.length} มีอยู่แล้ว ${r.duplicates.length}`)
   for (const id of [...r.added, ...r.updated]) console.log(`  ${id}`)
+  for (const l of r.lent) console.log(`  เติมหัวให้จุดเดิม ${l.name} = ${l.existing}`)
   for (const d of r.duplicates) console.log(`  มีอยู่แล้ว ${d.name} = ${d.existing}`)
 }
 

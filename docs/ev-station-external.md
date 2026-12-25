@@ -47,7 +47,7 @@ curl -X POST "https://ev-charging-map-zeta.vercel.app/api/admin/ev-station-exter
 
 | ตอบ | ความหมาย |
 |---|---|
-| 200 | `added`, `updated`, `unchanged`, `duplicates` (มีจุดนี้แล้ว ไม่เก็บ `existing` คือ id เดิม) |
+| 200 | `added`, `updated`, `unchanged`, `duplicates` (มีจุดนี้แล้ว ไม่เก็บ `existing` คือ id เดิม), `lent` (จุดเดิมไม่มีข้อมูลหัว DC จึงเก็บไว้ให้จุดเดิมใช้กำลังไฟและจำนวนหัว ไม่ขึ้นเป็นหมุดใหม่) |
 | 401 | key ผิดหรือยังไม่ได้ตั้ง |
 | 409 | มีคนบันทึกพร้อมกัน ส่งชุดเดิมใหม่ได้ |
 | 413 | เกิน 500 จุด |
