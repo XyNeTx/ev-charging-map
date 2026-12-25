@@ -1,9 +1,13 @@
 import { X } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { leave } from './leave.ts'
 import { useDrag } from './use-drag.ts'
 
 /** ลากหัวแผ่นลงเกินนี้ = ปิด */
 const CLOSE_PX = 90
+const LEAVE_MS = 200
+/** ฉากมืดของ <dialog> หายไปพร้อมการปิด ใช้เงาสีเดียวกับ .sheet::backdrop แทน */
+const shade = (alpha: number) => `0 0 0 100vmax rgb(23 25 28 / ${alpha})`
 
 type Props = {
   title: string
@@ -41,14 +45,17 @@ function followVisibleArea(dialog: HTMLElement): () => void {
 export function Sheet({ title, tone = 'sign', typing = false, onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
-  const move = (down: number) => {
-    if (ref.current) ref.current.style.translate = `0 ${Math.max(0, down)}px`
+  const move = (down: number, following: boolean) => {
+    if (!ref.current) return
+    // ตามนิ้วทันที ปล่อยแล้วจึงเลื่อนกลับนุ่มๆ
+    ref.current.style.transition = following ? 'none' : ''
+    ref.current.style.translate = `0 ${Math.max(0, down)}px`
   }
   const { handlers } = useDrag({
-    onMove: move,
+    onMove: (down) => move(down, true),
     onEnd: (down) => {
       if (down !== null && down > CLOSE_PX) onClose()
-      else move(0)
+      else move(0, false)
     },
   })
   useLayoutEffect(() => {
@@ -59,6 +66,14 @@ export function Sheet({ title, tone = 'sign', typing = false, onClose, children 
     return () => {
       unfollow?.()
       dialog.close()
+      leave(
+        dialog,
+        [
+          { translate: dialog.style.translate || '0 0', boxShadow: shade(0.6) },
+          { translate: '0 100%', boxShadow: shade(0) },
+        ],
+        LEAVE_MS,
+      )
     }
   }, [typing])
   return (
@@ -69,7 +84,7 @@ export function Sheet({ title, tone = 'sign', typing = false, onClose, children 
         e.preventDefault()
         onClose()
       }}
-      className={`sheet ${typing ? 'sheet-typing' : 'top-auto bottom-0 h-[92dvh]'} fixed inset-x-0 mx-auto flex max-h-none w-full max-w-[37.5rem] flex-col overflow-hidden rounded-t-panel bg-surface text-ink lg:mr-0 lg:ml-26 lg:max-w-[420px]`}
+      className={`sheet ${typing ? 'sheet-typing' : 'top-auto bottom-0 h-[92dvh]'} fixed inset-x-0 z-20 mx-auto flex max-h-none w-full max-w-[37.5rem] flex-col overflow-hidden rounded-t-panel bg-surface text-ink lg:mr-0 lg:ml-26 lg:max-w-[420px]`}
     >
       <header {...handlers} className={`relative flex touch-none items-center justify-between gap-3 pt-3.5 pb-2 pr-3 pl-4 lg:pt-2 text-surface select-none [--focus:var(--color-surface)] ${tone === 'info' ? 'bg-info' : 'bg-sign'}`}>
         <span aria-hidden className="grip absolute inset-x-0 top-1 lg:hidden" />

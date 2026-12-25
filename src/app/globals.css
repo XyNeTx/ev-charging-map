@@ -436,6 +436,7 @@
 
   .sheet {
     animation: rise 200ms var(--ease-main);
+    transition: translate 200ms var(--ease-main);
   }
   /* อยู่ในส่วนที่มองเห็นเหนือแป้นพิมพ์ ห้ามเลื่อนขึ้นตอนเปิด เพราะ Safari จะเลื่อนหน้าไปหาช่องพิมพ์ที่ยังอยู่ใต้จอ */
   .sheet-typing {
@@ -447,6 +448,7 @@
   }
   .sheet::backdrop {
     background: rgb(23 25 28 / 0.6);
+    animation: shade 200ms;
   }
   .toast {
     animation: rise 180ms var(--ease-main);
@@ -560,6 +562,12 @@
 @keyframes rise {
   from {
     translate: 0 100%;
+  }
+}
+
+@keyframes shade {
+  from {
+    opacity: 0;
   }
 }
 
