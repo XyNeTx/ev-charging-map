@@ -55,13 +55,38 @@ describe('รวมจุดภายนอก', () => {
   })
 })
 
+const only = (operator: string | null, chargers: ExternalStation['chargers']) => merge([ext({ operator, name: 'ทดสอบ', chargers })], [], [])[0]!
+const types = (s: ReturnType<typeof only>) => s.chargers.map((c) => c.connector)
+
+describe('ชนิดหัวจากสถิติของเครือข่าย', () => {
+  const dc = { type: 'DC' as const, connector: null, kw: 120, count: 2 }
+  const ac = { type: 'AC' as const, connector: null, kw: 22, count: 1 }
+
+  test('เครือข่ายที่ไม่มี CHAdeMO ได้ CCS2 แต่ยังเตือนให้เช็ก', () => {
+    const got = only('SPARK EV', [dc])
+    expect(got).toMatchObject({ chargers: [{ ...dc, connector: 'CCS2' }], networkConnector: true, caution: 'ชนิดหัวมาจากสถิติของผู้ให้บริการ ไม่ใช่รายสาขา เช็กในแอปก่อนไป' })
+    expect([canUse(got, 'CCS2'), needsCheck(got, 'CCS2')]).toEqual([true, true])
+  })
+  test('เครือข่ายที่มี CHAdeMO แม้หัวเดียว ได้แค่ชนิดหัว AC', () => {
+    const got = only('EV Station PluZ', [dc, ac])
+    expect(types(got)).toEqual([null, 'Type2'])
+    expect(got).toMatchObject({ networkConnector: true, caution: null })
+  })
+  test('ไม่อยู่ในสถิติไม่เติม และไม่ทับชนิดที่รู้แล้ว', () => {
+    expect([types(only('iGreen+', [dc, ac])), types(only(null, [dc]))]).toEqual([[null, null], [null]])
+    const known = only('EA Anywhere', [{ ...dc, connector: 'CHAdeMO' }])
+    expect(types(known)).toEqual(['CHAdeMO'])
+    expect(known.networkConnector).toBeUndefined()
+  })
+})
+
 const pluz = (id: string, km: number, over = {}) => station({ id, name: id, operator: 'EV Station PluZ', access: null, chargers: [], ...beside(km), ...over })
 const find = (list: ReturnType<typeof merge>, key: string) => list.find((s) => s.key === key)!
 
 describe('ยืมกำลังไฟจากจุดภายนอกที่ซ้ำ', () => {
   test('จุดที่ไม่มีข้อมูลหัวได้กำลังไฟ แต่ไม่ได้ชนิดหัว', () => {
     const got = find(merge([ext({ ...beside(50), chargers: [{ type: 'DC', connector: 'CCS2', kw: null, cabinetKw: 180, count: 6 }, { type: 'AC', connector: 'Type2', kw: 22, count: 1 }] })], [pluz('test-a', 50)]), 'test-a')
-    expect(got.chargers).toEqual(cabinet)
+    expect(got.chargers).toEqual([...cabinet, { type: 'AC', connector: 'Type2', kw: 22, count: 1 }])
     expect(got).toMatchObject({ caution: null, outsidePower: true })
     expect([canUse(got, 'CCS2'), canPlan(got, 'CCS2')]).toEqual([false, true])
   })
@@ -109,6 +134,12 @@ describe('อ่านไฟล์นำเข้า', () => {
   })
 })
 
+const add = (over: Parameters<typeof station>[0], ...rows: Record<string, unknown>[]) => {
+  const own = stationSets({ checked: [station({ operator: 'เจ้าทดสอบ', access: null, chargers: [], ...beside(50), ...over })] })
+  const { external, result } = addExternal(own, read(...rows), now)
+  return { result, map: mergeStations(own.checked, [], new Set(), [], external) }
+}
+
 describe('เพิ่มจุดภายนอก', () => {
   const sets = stationSets({ checked: [station(beside(50))], candidates: [candidate({ name: 'ตัดทิ้ง', operator: 'เจ้าทดสอบ', status: 'rejected', ...beside(70) })], external: [ext()] })
   test('ส่งซ้ำได้ผลเดิม และจุดที่ไม่ได้ส่งยังอยู่', () => {
@@ -122,6 +153,24 @@ describe('เพิ่มจุดภายนอก', () => {
     const { result } = addExternal(sets, read({ operator: 'ผู้ให้บริการทดสอบ', ...beside(50.1) }, beside(70.1), {}, beside(80.1), {}), now)
     expect(result.added).toHaveLength(1)
     expect(result.duplicates.map((d) => d.existing)).toEqual(['test-a', 'test-c', ...Array<string>(2).fill(result.added[0]!)])
+  })
+  describe('จุดเดิมไม่มีข้อมูลหัว DC', () => {
+    const heads = { chargers: [{ type: 'DC', cabinetKw: 180, count: 6 }] }
+
+    test('รับหัวให้จุดเดิม ไม่ขึ้นหมุดใหม่ และรับครั้งเดียว', () => {
+      const { result, map } = add({}, { ...heads, ...beside(50.1) }, { ...heads, name: 'ซ้ำ', ...beside(50.2) })
+      expect(result).toMatchObject({ lent: [{ name: 'จุดใหม่', existing: 'test-a' }], duplicates: [{ name: 'ซ้ำ', existing: 'test-a' }] })
+      expect(result.added).toHaveLength(1)
+      expect(map.map((s) => [s.key, s.chargers, s.outsidePower])).toEqual([['test-a', cabinet, true]])
+    })
+    test.each([
+      ['ไม่ได้ส่งหัว DC มา', {}, {}],
+      ['จุดเดิมปิดแล้ว', { status: 'closed' as const }, heads],
+      ['จุดเดิมคนทั่วไปใช้ไม่ได้', { access: 'restricted' as const }, heads],
+      ['จุดเดิมมีหัว DC แล้ว', { chargers: cabinet }, heads],
+    ])('ไม่รับ: %s', (_name, over, row) => {
+      expect(add(over, { ...row, ...beside(50.1) }).result).toMatchObject({ added: [], lent: [], duplicates: [{ existing: 'test-a' }] })
+    })
   })
   test('แก้ด้วย id และบอกเมื่อไม่พบ id', () => {
     const { external, result } = addExternal(sets, read({ id: 'feed/a', ...beside(10) }, { id: 'ext/ไม่มี' }), now)

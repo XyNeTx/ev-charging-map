@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { lat, lng, text } from '../../../shared/schema-fields.ts'
-import { sameVenue, type Spot } from './merge.ts'
+import { canBorrow, mergeStations, rejectedOsmIds, sameVenue, spanKm, type Spot } from './merge.ts'
 import { chargerSchema, externalStationSchema, type ExternalStation } from './schema.ts'
 import type { StationSets } from './sets.ts'
 
@@ -28,6 +28,8 @@ export type ExternalResult = {
   unchanged: string[]
   /** ไม่เก็บ เพราะมีจุดนี้อยู่แล้ว existing = id ของจุดเดิม */
   duplicates: { name: string; existing: string }[]
+  /** ส่วนหนึ่งของ added ที่ไม่ใช่จุดใหม่ แต่เก็บไว้ให้จุดเดิมที่ไม่มีข้อมูลหัว DC ยืมหัว existing = id ของจุดเดิม */
+  lent: { name: string; existing: string }[]
   /** id ที่ส่งมาไม่มีอยู่ */
   unknown: string[]
 }
@@ -51,7 +53,17 @@ const content = ({ name, operator, lat: y, lng: x, chargers, openHours, source }
 export function addExternal(sets: StationSets, inputs: readonly ExternalInput[], now: Date): { external: ExternalStation[]; result: ExternalResult } {
   const external = new Map(sets.external.map((s) => [s.id, s]))
   const known = knownSpots(sets)
-  const result: ExternalResult = { added: [], updated: [], unchanged: [], duplicates: [], unknown: [] }
+  const result: ExternalResult = { added: [], updated: [], unchanged: [], duplicates: [], lent: [], unknown: [] }
+  const merged = mergeStations(sets.checked, sets.osm.stations, rejectedOsmIds(sets.candidates), sets.open.stations, sets.external)
+  /** จุดที่ปิดหรือตัดทิ้ง และจุดใหม่ในชุดนี้ ไม่ใช่จุดที่จะให้ยืม */
+  const closed = new Set([...sets.checked, ...sets.candidates].flatMap((s) => (s.status === 'closed' || s.status === 'rejected' ? [s.id] : [])))
+  const lentTo = new Set<string>()
+  /** จุดบนแผนที่ที่ใกล้สุดของที่เดียวกัน เมื่อยังไม่มีหัว DC และยังไม่มีใครให้ยืม */
+  const borrower = (input: Omit<ExternalInput, 'id'>) => {
+    if (!input.chargers.some((c) => c.type === 'DC') || known.some((k) => (closed.has(k.id) || result.added.includes(k.id)) && sameVenue(k, input))) return undefined
+    const [spot] = merged.filter((m) => sameVenue(m, input)).toSorted((a, b) => spanKm(a, input) - spanKm(b, input))
+    return spot && canBorrow(spot) && (spot.verified || spot.from !== 'external') && !lentTo.has(spot.key) ? spot.key : undefined
+  }
   const seen = new Set<string>()
   for (const { id: given, ...input } of inputs) {
     const id = given ?? newId(input)
@@ -61,7 +73,8 @@ export function addExternal(sets: StationSets, inputs: readonly ExternalInput[],
       continue
     }
     const twin = seen.has(id) ? id : old ? undefined : known.find((k) => sameVenue(k, input))?.id
-    if (twin !== undefined) {
+    const lend = twin === undefined || twin === id ? undefined : borrower(input)
+    if (twin !== undefined && lend === undefined) {
       result.duplicates.push({ name: input.name, existing: twin })
       continue
     }
@@ -72,7 +85,10 @@ export function addExternal(sets: StationSets, inputs: readonly ExternalInput[],
     }
     const station = { ...input, id, updatedAt: now.toISOString() }
     external.set(id, station)
-    if (!old) known.push(station)
+    if (lend !== undefined) {
+      lentTo.add(lend)
+      result.lent.push({ name: input.name, existing: lend })
+    } else if (!old) known.push(station)
     result[old ? 'updated' : 'added'].push(id)
   }
   return { external: [...external.values()], result }

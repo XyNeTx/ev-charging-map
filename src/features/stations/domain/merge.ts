@@ -1,5 +1,5 @@
 import { distanceKm } from '../../../shared/geo/distance.ts'
-import { brandOf } from './brand.ts'
+import { brandOf, type BrandId } from './brand.ts'
 import type { StationPlacesFile, Surroundings } from './place.ts'
 import type { Candidate, ExternalStation, OpenStation, OsmStation, Station } from './schema.ts'
 
@@ -10,8 +10,10 @@ export type MapStation = Shared &
   Surroundings & {
     /** เรื่องที่แหล่งข้อมูลขัดกันหรือไม่แน่ใจ ต้องบอกผู้ใช้ */
     caution: string | null
-    /** กำลังไฟและจำนวนหัว DC ยืมมาจากจุดภายนอก ไม่ใช่จากแหล่งของจุดนี้ */
+    /** กำลังไฟและจำนวนหัวยืมมาจากจุดภายนอก ไม่ใช่จากแหล่งของจุดนี้ */
     outsidePower?: true
+    /** ชนิดหัวมาจากสถิติทั้งเครือข่าย ไม่ใช่รายสาขา */
+    networkConnector?: true
   } & (
    
     | { verified: true; key: string; name: string; station: Station }
@@ -39,12 +41,12 @@ const OWN_SITES: Readonly<Record<string, { publisher: string; url: string }>> = 
 const WRONG_PLACE: ReadonlySet<string> = new Set(['alltheplaces/ptt_th/15297'])
 
 const PEA_TWO_PINS = 'PEA ลงตำแหน่งไว้สองที่ไม่ตรงกัน เช็กในแอป PEA VOLTA ก่อนไป'
-const TRAT_HEADS = 'ชนิดหัวมาจากสถิติของผู้ให้บริการ ไม่ใช่รายสาขา เช็กในแอปก่อนไป'
+const NETWORK_HEADS = 'ชนิดหัวมาจากสถิติของผู้ให้บริการ ไม่ใช่รายสาขา เช็กในแอปก่อนไป'
 
 /** จุดตรวจแล้วที่หลักฐานบางเรื่องยังไม่แน่ แผนยังใช้ได้แต่เลือกจุดอื่นก่อน */
 const CHECKED_CAUTION: ReadonlyMap<string, string> = new Map([
   ...['186', '187', '262'].map((n) => [`pea-volta-no-${n}`, PEA_TWO_PINS] as const),
-  ...['03', '07', '08', '10', '11', '15', '24'].map((n) => [`trat-${n}`, TRAT_HEADS] as const),
+  ...['03', '07', '08', '10', '11', '15', '24'].map((n) => [`trat-${n}`, NETWORK_HEADS] as const),
   ['pea-volta-no-386', 'PEA บอกว่าเป็นตู้ 120 kW แต่ไม่บอกชนิดหัว จุดแบบเดียวกันเป็น CCS2 เช็กในแอปก่อนไป'],
   ['ptt-khaem-son', 'เว็บ ปตท. ไม่ได้ลงว่าปั๊มนี้มีที่ชาร์จ ข้อมูลมาจากเว็บรวมสถานี เช็กในแอปก่อนไป'],
 ])
@@ -75,11 +77,28 @@ function fromOwnSite({ id, name, operator, placeName, lat, lng, updatedAt }: Ope
   }
 }
 
+/**
+ * ตาราง EVAT 30 ก.ย. 2026 (evat.or.th) นับหัวของแต่ละเครือข่ายทั้งประเทศ แยกเป็น CCS2, CHAdeMO และ Type 2
+ * หัว AC ทุกหัวในตารางเป็น Type 2 ส่วนเครือข่ายใน CCS2_ONLY ไม่มี CHAdeMO เลย
+ */
+const CCS2_ONLY: ReadonlySet<BrandId> = new Set(['ea', 'spark', 'mg', 'altervim', 'chargeplus', 'gwm'])
+const TYPE2_ONLY: ReadonlySet<BrandId> = new Set([...CCS2_ONLY, 'pluz', 'elex', 'pea', 'rever', 'evolt', 'mea', 'onion', 'galvanic'])
+
+/** เติมชนิดหัวที่ไม่รู้จากสถิติของเครือข่าย หัว DC ต้องเตือน เพราะแผนใช้เลือกจุด */
+function withNetworkConnector(s: MapStation): MapStation {
+  const brand = brandOf(s)
+  const fills = (c: Shared['chargers'][number]) => c.connector === null && (c.type === 'DC' ? CCS2_ONLY : TYPE2_ONLY).has(brand)
+  const filled = s.chargers.filter(fills)
+  if (filled.length === 0) return s
+  const chargers = s.chargers.map((c) => (fills(c) ? { ...c, connector: c.type === 'DC' ? ('CCS2' as const) : ('Type2' as const) } : c))
+  return { ...s, chargers, networkConnector: true, caution: s.caution ?? (filled.some((c) => c.type === 'DC') ? NETWORK_HEADS : null) }
+}
+
 export type Spot = { operator: string | null; name: string | null; lat: number; lng: number }
 
 const shared = ({ operator, placeName, lat, lng, access, chargers, openHours }: Shared): Shared => ({ operator, placeName, lat, lng, access, chargers, openHours })
 
-const spanKm = (a: Spot, b: Spot) => distanceKm([a.lng, a.lat], [b.lng, b.lat])
+export const spanKm = (a: Spot, b: Spot) => distanceKm([a.lng, a.lat], [b.lng, b.lat])
 
 /** ดูละติจูดก่อน เพราะเทียบทุกคู่แล้วสูตรระยะทางช้า */
 const within = (a: Spot, b: Spot, km: number) => Math.abs(a.lat - b.lat) * LAT_DEGREE_KM <= km && spanKm(a, b) <= km
@@ -121,16 +140,20 @@ function teslaDoubt(s: Spot, stations: readonly Station[]): string | null {
   return beside ? 'อยู่ติดที่ชาร์จเฉพาะรถ Tesla น่าจะเป็นหัวเดียวกัน' : null
 }
 
+/** ยืมหัวจากจุดภายนอกได้ ไม่รวมจุดที่คนทั่วไปใช้ไม่ได้ */
+export const canBorrow = ({ chargers, access }: Pick<MapStation, 'chargers' | 'access'>) => !chargers.some((c) => c.type === 'DC') && access !== 'restricted' && access !== 'customer'
+
 /**
- * หัว DC ของจุดภายนอกที่ซ้ำกับจุดที่มีอยู่ ให้จุดที่ใกล้สุดจุดเดียว เพราะปั๊มขาเข้ากับขาออกอยู่ใกล้กัน
+ * หัวของจุดภายนอกที่มี DC และซ้ำกับจุดที่มีอยู่ ให้จุดที่ใกล้สุดจุดเดียว เพราะปั๊มขาเข้ากับขาออกอยู่ใกล้กัน
  * ไม่เอาชนิดหัวมาด้วย เพราะจุดเดิมน่าเชื่อถือกว่าและไม่ได้บอกไว้
  */
 function outsideHeads(known: readonly Spot[], external: readonly Omit<ExternalStation, 'source'>[]): ReadonlyMap<Spot, Shared['chargers']> {
   const found = new Map<Spot, { km: number; chargers: Shared['chargers'] }>()
   for (const e of external) {
-    const chargers = e.chargers.filter((c) => c.type === 'DC').map((c) => ({ ...c, connector: null }))
+    if (!e.chargers.some((c) => c.type === 'DC')) continue
+    const chargers = e.chargers.map((c) => ({ ...c, connector: null }))
     const [spot] = known.filter((k) => sameVenue(k, e)).toSorted((a, b) => spanKm(a, e) - spanKm(b, e))
-    if (!spot || chargers.length === 0) continue
+    if (!spot) continue
     const km = spanKm(spot, e)
     if (km < (found.get(spot)?.km ?? Infinity)) found.set(spot, { km, chargers })
   }
@@ -147,7 +170,7 @@ export const rejectedOsmIds = (candidates: readonly Candidate[]): ReadonlySet<st
  * 2. รายชื่อจากเว็บของเจ้าของปั๊ม แต่ละชื่อเป็นคนละปั๊มแม้อยู่ใกล้กัน เช่น ขาเข้ากับขาออก
  * 3. OSM
  * 4. ชุดข้อมูลสถานที่อื่น ใส่เฉพาะที่ที่แหล่งก่อนหน้าไม่มี
- * 5. จุดภายนอก ใส่เฉพาะที่ที่แหล่งก่อนหน้าไม่มี แต่ละชื่อเป็นคนละแห่ง ที่ซ้ำให้ยืมหัว DC เมื่อจุดเดิมไม่มีหัว DC
+ * 5. จุดภายนอก ใส่เฉพาะที่ที่แหล่งก่อนหน้าไม่มี แต่ละชื่อเป็นคนละแห่ง ที่ซ้ำให้ยืมหัวเมื่อจุดเดิมไม่มีหัว DC
  */
 export function mergeStations(stations: readonly Station[], osm: readonly OsmStation[], rejected: ReadonlySet<string>, open: readonly OpenStation[] = [], external: readonly Omit<ExternalStation, 'source'>[] = []): MapStation[] {
   const own = open.flatMap((o) => fromOwnSite(o) ?? []).filter((o) => !stations.some((s) => sameVenue(s, o)))
@@ -165,11 +188,13 @@ export function mergeStations(stations: readonly Station[], osm: readonly OsmSta
   const outside = external.filter((c) => !known.some((k) => sameVenue(k, c)))
   const borrowed = outsideHeads(known, external)
   const withPower = (spot: Spot, s: MapStation): MapStation => {
-    const chargers = borrowed.get(spot)
-    if (!chargers || s.chargers.some((c) => c.type === 'DC') || s.access === 'restricted' || s.access === 'customer') return s
+    const lent = borrowed.get(spot)
+    if (!lent || !canBorrow(s)) return s
+    // จุดเดิมรู้หัว AC อยู่แล้ว ยืมแค่ DC จะได้ไม่นับ AC ซ้ำ
+    const chargers = s.chargers.length === 0 ? lent : lent.filter((c) => c.type === 'DC')
     return { ...s, chargers: [...s.chargers, ...chargers], outsidePower: true }
   }
-  return [
+  const merged: MapStation[] = [
     ...stations.filter((s) => s.status !== 'closed').map((s) => withPower(s, { ...shared(s), ...UNKNOWN_PLACE, caution: CHECKED_CAUTION.get(s.id) ?? null, verified: true, key: s.id, name: s.name, station: s })),
     ...own.map((o): MapStation => {
       const { station, caution } = withOsmHeads(o, heads.get(o.id))
@@ -185,6 +210,7 @@ export function mergeStations(stations: readonly Station[], osm: readonly OsmSta
     }),
     ...outside.map((c): MapStation => ({ ...shared({ ...c, placeName: null, access: null }), ...UNKNOWN_PLACE, caution: teslaDoubt(c, stations), verified: false, key: c.id, name: c.name, from: 'external', editedAt: c.updatedAt })),
   ]
+  return merged.map(withNetworkConnector)
 }
 
 /** เติมประเภทสถานที่และร้านรอบๆ จุดที่ยังไม่มีในไฟล์คงเป็นไม่รู้ */
